@@ -130,7 +130,7 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
 
     <section class="sc-card">
       <header class="px-4 py-3 border-b border-sc-n200"><h2 class="font-semibold">{{ tt('care.todayEntries') }}</h2></header>
-      <table class="sc-table">
+      <div class="overflow-x-auto"><table class="sc-table">
         <thead><tr><th>{{ tt('common.time') }}</th><th>{{ tt('common.child') }}</th><th>{{ tt('care.whatHappened') }}</th><th>{{ tt('common.notes') }}</th></tr></thead>
         <tbody>
           <tr v-for="l in logs" :key="l.id">
@@ -147,7 +147,7 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
           </tr>
           <tr v-if="!logs?.length"><td colspan="4" class="text-center py-8 text-sc-n500">{{ tt('care.nothingYet') }}</td></tr>
         </tbody>
-      </table>
+      </table></div>
     </section>
   </div>
 </template>

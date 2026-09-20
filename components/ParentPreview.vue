@@ -57,7 +57,7 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
 
         <section v-if="p.invoices.length">
           <h3 class="font-semibold text-sc-n900 mb-2">Recent invoices</h3>
-          <table class="sc-table">
+          <div class="overflow-x-auto"><table class="sc-table">
             <thead><tr><th>Invoice</th><th>Child</th><th class="text-right">Total</th><th>Status</th></tr></thead>
             <tbody>
               <tr v-for="(i,j) in p.invoices" :key="j">
@@ -66,7 +66,7 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
                 <td><span :class="i.status==='PAID' ? 'sc-chip-success' : 'sc-chip-warning'">{{ i.status.toLowerCase() }}</span></td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
         </section>
 
         <section v-if="p.memos.length">

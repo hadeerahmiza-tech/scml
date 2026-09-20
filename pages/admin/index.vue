@@ -106,7 +106,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
           <h2 class="font-semibold">{{ t('dashboard.classroomOccupancy') }}</h2>
           <NuxtLink to="/admin/classes" class="text-[13px] text-sc-orange-700">{{ t('common.view') }}</NuxtLink>
         </header>
-        <table class="sc-table">
+        <div class="overflow-x-auto"><table class="sc-table">
           <thead><tr><th>{{ t('common.classroom') }}</th><th>{{ t('children.program') }}</th><th class="w-40"></th><th class="text-right">{{ t('classes.enrolled') }}</th></tr></thead>
           <tbody>
             <tr v-for="r in s?.classrooms" :key="r.id">
@@ -121,7 +121,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
               <td class="text-right tnum">{{ r.enrolled }}/{{ r.capacity }}</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <section class="sc-card">

@@ -148,7 +148,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
 
         <section>
           <h3 class="font-semibold text-sc-n900 mb-2">Recent days</h3>
-          <table class="sc-table">
+          <div class="overflow-x-auto"><table class="sc-table">
             <thead><tr><th>Date</th><th>In</th><th>Out</th><th>Temp</th><th>Collected by</th></tr></thead>
             <tbody>
               <tr v-for="(a,i) in c.attendance" :key="i">
@@ -163,7 +163,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
               </tr>
               <tr v-if="!c.attendance.length"><td colspan="5" class="text-center py-4 text-sc-n500">No attendance yet.</td></tr>
             </tbody>
-          </table>
+          </table></div>
         </section>
 
         <section v-if="c.care.length">

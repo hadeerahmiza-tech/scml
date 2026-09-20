@@ -8,6 +8,13 @@ if (import.meta.client) { const t = setInterval(refreshBadges, 30000); onUnmount
 watch(() => route.path, () => refreshBadges())
 const b = computed(() => badges.value || {})
 
+// Off-canvas on phones, always-on from lg up. Closes on navigation so a tap
+// on a nav item does not leave the panel covering the page it just opened.
+const sidebarOpen = ref(false)
+watch(() => route.fullPath, () => { sidebarOpen.value = false })
+const totalBadges = computed(() =>
+  Object.values(b.value).reduce((n, v) => n + (Number(v) || 0), 0))
+
 const nav = computed(() => [
   { group: t('nav.daily'), items: [
     { to: isAdmin.value ? '/admin' : '/teacher', label: t('nav.dashboard'), icon: '▤', show: true },
@@ -45,9 +52,18 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
 
 <template>
   <div data-skin="console" class="min-h-screen flex">
-    <aside class="w-60 shrink-0 bg-white border-r border-sc-n200 flex flex-col">
-      <div class="h-14 flex items-center px-4 border-b border-sc-n200">
+    <!-- dim the page behind the drawer, and let a tap outside close it -->
+    <div v-if="sidebarOpen" class="fixed inset-0 bg-black/40 z-40 lg:hidden" @click="sidebarOpen = false" />
+
+    <aside
+      class="w-60 shrink-0 bg-white border-r border-sc-n200 flex flex-col
+             fixed inset-y-0 left-0 z-50 transition-transform duration-200
+             lg:static lg:translate-x-0 lg:transition-none"
+      :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
+      <div class="h-14 flex items-center px-4 border-b border-sc-n200 gap-2">
         <img src="/img/logo/sicomel-logo-transparent.png" alt="Si Comel" class="h-8 w-auto" />
+        <button class="ml-auto w-9 h-9 rounded-md hover:bg-sc-n100 grid place-items-center lg:hidden"
+                aria-label="Close menu" @click="sidebarOpen = false">✕</button>
       </div>
       <nav class="flex-1 overflow-y-auto py-3">
         <div v-for="g in nav" :key="g.group" class="mb-4">
@@ -72,16 +88,21 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
     </aside>
 
     <div class="flex-1 min-w-0 flex flex-col">
-      <header class="h-14 bg-white border-b border-sc-n200 flex items-center px-6 gap-3 shrink-0">
-        <h1 class="text-base font-semibold">{{ route.meta.title || '' }}</h1>
-        <div class="ml-auto flex items-center gap-2">
+      <header class="h-14 bg-white border-b border-sc-n200 flex items-center px-4 sm:px-6 gap-2 sm:gap-3 shrink-0">
+        <button class="relative w-9 h-9 -ml-1 rounded-md hover:bg-sc-n100 grid place-items-center lg:hidden"
+                aria-label="Open menu" :aria-expanded="sidebarOpen" @click="sidebarOpen = true">
+          <span class="text-lg leading-none">☰</span>
+          <span v-if="totalBadges" class="absolute top-1 right-1 w-2 h-2 rounded-full bg-sc-danger-700" />
+        </button>
+        <h1 class="text-base font-semibold truncate">{{ route.meta.title || '' }}</h1>
+        <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
           <LanguageToggle />
-          <NuxtLink to="/kiosk" class="sc-btn-secondary h-9">{{ t('account.openKiosk') }}</NuxtLink>
+          <NuxtLink to="/kiosk" class="sc-btn-secondary h-9 hidden md:inline-flex">{{ t('account.openKiosk') }}</NuxtLink>
           <NotificationBell />
           <AccountMenu />
         </div>
       </header>
-      <main class="flex-1 p-6 overflow-y-auto"><slot /></main>
+      <main class="flex-1 p-4 sm:p-6 overflow-y-auto"><slot /></main>
     </div>
   </div>
 </template>
