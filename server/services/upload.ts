@@ -3,7 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { prisma } from '../utils/prisma'
 import { putFile } from './storage'
 
-const MAX = 10 * 1024 * 1024
+// Vercel refuses a request body over 4.5 MB before this code runs, so keep our
+// own ceiling below that and say something useful if it is ever reached.
+const MAX = 4 * 1024 * 1024
 
 /** JPEG/PNG/WebP/GIF by magic bytes — never by the filename the browser sent. */
 function sniff(b: Buffer): string | null {
@@ -19,7 +21,10 @@ function sniff(b: Buffer): string | null {
  * phone photo of a child means dropping the GPS coordinates of where it was taken.
  */
 export async function storeImage(buf: Buffer, originalName: string, userId: number) {
-  if (buf.length > MAX) throw createError({ statusCode: 400, message: 'That image is larger than 10 MB.' })
+  if (buf.length > MAX) throw createError({
+    statusCode: 413,
+    message: 'That image is too large to upload. Try taking the photo at a lower resolution.',
+  })
   const mime = sniff(buf)
   if (!mime) throw createError({ statusCode: 400, message: 'That file is not an image we can read. Use JPEG, PNG or WebP.' })
 

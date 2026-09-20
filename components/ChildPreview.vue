@@ -19,11 +19,13 @@ async function addPickup() {
   finally { busy.value=false }
 }
 const photoBusy = ref(false); const photoErr = ref('')
+const { prepare } = useImagePrep()
 async function uploadPhoto(e) {
-  const file = e.target.files?.[0]
-  if (!file) return
+  const chosen = e.target.files?.[0]
+  if (!chosen) return
   photoErr.value = ''; photoBusy.value = true
   try {
+    const file = await prepare(chosen)
     const fd = new FormData()
     fd.append('childId', props.childId)
     fd.append('photo', file)

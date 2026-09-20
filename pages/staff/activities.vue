@@ -32,8 +32,17 @@ function toggleKid(id) {
 }
 
 const MAX_PHOTOS = 3
-const upload = reactive({ activityId: null, files: [], busy: false, result: null })
-function pickFiles(e) { upload.files = Array.from(e.target.files || []).slice(0, MAX_PHOTOS) }
+const { prepareAll } = useImagePrep()
+const upload = reactive({ activityId: null, files: [], busy: false, result: null, prep: '' })
+
+async function pickFiles(e) {
+  const chosen = Array.from(e.target.files || []).slice(0, MAX_PHOTOS)
+  if (!chosen.length) { upload.files = []; return }
+  upload.prep = tt('activities.uploading')
+  // Shrink before upload: phone photos are far larger than the platform accepts.
+  upload.files = await prepareAll(chosen, (n, total) => { upload.prep = `${n}/${total}` })
+  upload.prep = ''
+}
 async function removePhoto(photoId) {
   if (!confirm('Remove this photo?')) return
   await $fetch('/api/staff/photo-delete', { method: 'POST', body: { photoId } })
@@ -237,6 +246,7 @@ async function save() {
             </div>
             <div class="flex gap-2">
               <button class="sc-btn-secondary h-8" @click="upload.activityId = null">{{ tt('common.close') }}</button>
+              <span v-if="upload.prep" class="sc-hint self-center">{{ upload.prep }}</span>
               <button class="sc-btn-primary h-8" :disabled="upload.busy || !upload.files.length" @click="sendPhotos">
                 {{ upload.busy ? tt('activities.uploading') : `${tt('activities.upload')} ${upload.files.length}` }}
               </button>
