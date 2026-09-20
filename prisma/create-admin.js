@@ -41,7 +41,9 @@ const user = await prisma.user.create({
 // Settings the app reads on day one; the centre edits them later.
 for (const [key, value] of [
   ['fever_threshold', 37.5],
-  ['attendance_mode', 'HYBRID'],
+  // No card reader yet, so the kiosk opens straight to the manual class grid.
+  // Change to 'HYBRID' in Settings once the ESP32 is installed.
+  ['attendance_mode', 'MANUAL'],
   ['centre_name', 'Taska Si Comel'],
   ['audit_retention_days', 2555],
 ]) {

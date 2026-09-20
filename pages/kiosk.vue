@@ -18,6 +18,9 @@ const simUid = ref('')
 const simTemp = ref('36.6')
 
 const online = computed(() => (devices.value || []).some(d => d.online))
+// With no device registered at all, this is a manual-only centre: say that plainly
+// rather than reporting a reader as "offline".
+const noDevice = computed(() => (devices.value || []).length === 0)
 const counts = computed(() => {
   const b = board.value || []
   return {
@@ -98,7 +101,8 @@ async function simulate(action, body = {}) {
         <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
       </select>
       <div class="ml-auto flex items-center gap-3 text-[13px]">
-        <span :class="online ? 'sc-chip-success' : 'sc-chip-warning'">
+        <span v-if="noDevice" class="sc-chip-neutral">○ Manual check-in</span>
+        <span v-else :class="online ? 'sc-chip-success' : 'sc-chip-warning'">
           {{ online ? '● ' + tt('attendance.readerOnline') : '○ ' + tt('attendance.readerOffline') }}
         </span>
         <NuxtLink to="/admin" class="sc-btn-secondary h-9">Exit kiosk</NuxtLink>
@@ -106,7 +110,7 @@ async function simulate(action, body = {}) {
       </div>
     </header>
 
-    <div v-if="!online" class="bg-sc-honey-100 text-sc-warning-700 px-6 py-2 text-[13px] border-b border-sc-n200">
+    <div v-if="!online && !noDevice" class="bg-sc-honey-100 text-sc-warning-700 px-6 py-2 text-[13px] border-b border-sc-n200">
       The card reader is not responding. Tap a child below to check them in by hand — records are saved exactly the same way.
     </div>
 
