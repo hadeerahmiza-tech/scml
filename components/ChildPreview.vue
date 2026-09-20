@@ -38,8 +38,8 @@ async function removePickup(id) {
   await $fetch('/api/admin/pickups', { method:'POST', body:{ childId: props.childId, remove: id } })
   await refresh()
 }
-const t = (x) => x ? new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'
-const d = (x) => new Date(x).toLocaleDateString('en-GB')
+const t = (x) => x ? new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone:'Asia/Kuala_Lumpur' }) : '—'
+const d = (x) => new Date(x).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' })
 const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉', DRINK:'○', BATH:'≋', MEDICATION:'✚' }
 </script>
 

@@ -73,7 +73,7 @@ async function save() {
           <thead><tr><th>{{ t('common.date') }}</th><th>{{ t('progress.domain') }}</th><th>{{ t('progress.level') }}</th><th>{{ t('common.notes') }}</th></tr></thead>
           <tbody>
             <tr v-for="o in obs" :key="o.id">
-              <td class="tnum text-sc-n500">{{ new Date(o.observed_on).toLocaleDateString('en-GB') }}</td>
+              <td class="tnum text-sc-n500">{{ new Date(o.observed_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</td>
               <td class="font-medium text-sc-n900">{{ o.domain.name_en }}</td>
               <td><span :class="levelChip[o.level]">{{ o.level.toLowerCase() }}</span></td>
               <td class="text-sc-n700">{{ o.note || '—' }}</td>

@@ -46,7 +46,7 @@ async function reject() {
             <td class="text-right tnum font-semibold">{{ money(p.amount) }}</td>
             <td class="text-[12px] text-sc-n500">{{ p.method.replace('_',' ').toLowerCase() }}</td>
             <td class="tnum">{{ p.reference }}</td>
-            <td class="tnum text-sc-n500">{{ new Date(p.paid_at).toLocaleDateString('en-GB') }}</td>
+            <td class="tnum text-sc-n500">{{ new Date(p.paid_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</td>
             <td>
               <span :class="chip[p.status]">{{ p.status.toLowerCase() }}</span>
               <div v-if="p.receipt_no" class="text-[11px] text-sc-n500 tnum">{{ p.receipt_no }}</div>

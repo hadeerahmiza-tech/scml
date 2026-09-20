@@ -68,7 +68,7 @@ async function save() {
 
     <section class="sc-card p-5">
       <h2 class="font-semibold mb-1">Security</h2>
-      <p class="sc-hint mb-3">Last signed in {{ me?.last_login_at ? new Date(me.last_login_at).toLocaleString('en-GB') : '—' }}</p>
+      <p class="sc-hint mb-3">Last signed in {{ me?.last_login_at ? new Date(me.last_login_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) : '—' }}</p>
       <NuxtLink to="/change-password" class="sc-btn-secondary">Change my password</NuxtLink>
     </section>
   </div>

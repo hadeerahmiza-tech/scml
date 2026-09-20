@@ -20,7 +20,7 @@ async function ack(partyId) {
         <span :class="sev[i.severity]">{{ i.severity.toLowerCase() }}</span>
         <strong class="text-sc-ink">{{ i.type.toLowerCase() }}</strong>
         <span v-if="i.first_aid" class="sc-chip-warning">first aid given</span>
-        <span class="text-[12px] text-sc-n500 ml-auto">{{ new Date(i.happened_at).toLocaleString('en-GB') }}</span>
+        <span class="text-[12px] text-sc-n500 ml-auto">{{ new Date(i.happened_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
       </div>
       <p class="text-[14px] text-sc-n700">{{ i.description }}</p>
       <p v-if="i.action_taken" class="text-[13px] text-sc-n700 bg-sc-n50 rounded-md p-2 mt-2"><strong>What we did:</strong> {{ i.action_taken }}</p>

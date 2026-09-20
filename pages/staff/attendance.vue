@@ -12,7 +12,7 @@ const edit = ref(null); const newTime = ref(''); const reason = ref(''); const e
 
 const stateChip = { NOT_IN: 'sc-chip-neutral', NEED_TEMP: 'sc-chip-warning', IN: 'sc-chip-success', OUT: 'sc-chip-info', ABSENT: 'sc-chip-neutral' }
 const stateWord = computed(() => ({ NOT_IN: tt('attendance.notIn'), NEED_TEMP: tt('attendance.needTemp'), IN: tt('attendance.in'), OUT: tt('attendance.out'), ABSENT: tt('attendance.absent') }))
-const t = (d) => d ? new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'
+const t = (d) => d ? new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone:'Asia/Kuala_Lumpur' }) : '—'
 
 function openEdit(c) {
   edit.value = c; err.value = ''; reason.value = ''
@@ -37,7 +37,7 @@ async function saveEdit() {
   <div class="space-y-4">
     <div class="flex items-center gap-3 flex-wrap">
       <h1 class="text-xl font-semibold">{{ tt('attendance.register') }}</h1>
-      <span class="sc-chip-neutral">{{ new Date().toLocaleDateString('en-GB') }}</span>
+      <span class="sc-chip-neutral">{{ new Date().toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
       <div class="ml-auto flex gap-2">
         <NuxtLink to="/kiosk" class="sc-btn-primary">{{ tt('account.openKiosk') }}</NuxtLink>
         <a v-if="isAdmin" href="/api/admin/export?report=attendance" class="sc-btn-secondary">↧ Export</a>

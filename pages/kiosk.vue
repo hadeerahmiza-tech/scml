@@ -218,7 +218,7 @@ async function simulate(action, body = {}) {
         </template>
 
         <template v-else>
-          <p class="text-sc-n500">Checked out at {{ new Date(selected.check_out_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}) }}
+          <p class="text-sc-n500">Checked out at {{ new Date(selected.check_out_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' }) }}
              {{ selected.picked_up_by ? 'with ' + selected.picked_up_by : '' }}.</p>
         </template>
 

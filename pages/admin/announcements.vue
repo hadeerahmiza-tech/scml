@@ -56,7 +56,7 @@ const tone = { CELEBRATION:'bg-sc-honey-100 border-sc-honey', IMPORTANT:'bg-sc-o
           <span class="sc-chip-warning">pending</span>
           <h3 class="font-semibold text-sc-n900">{{ a.title }}</h3>
           <span class="sc-chip-honey">{{ a.classroom || 'everyone' }}</span>
-          <span class="text-[12px] text-sc-n500 ml-auto">by {{ a.author }} · {{ new Date(a.created_at).toLocaleDateString('en-GB') }}</span>
+          <span class="text-[12px] text-sc-n500 ml-auto">by {{ a.author }} · {{ new Date(a.created_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
         </div>
         <p class="text-[13px] text-sc-n700 whitespace-pre-line">{{ a.body }}</p>
         <div v-if="rejecting === a.id" class="mt-3 flex gap-2 flex-wrap">
@@ -106,7 +106,7 @@ const tone = { CELEBRATION:'bg-sc-honey-100 border-sc-honey', IMPORTANT:'bg-sc-o
         <span v-if="a.pinned" class="sc-chip-neutral">pinned</span>
         <span v-if="a.is_banner" class="sc-chip-warning">banner</span>
         <span class="sc-chip-honey">{{ a.classroom || 'everyone' }}</span>
-        <span class="text-[12px] text-sc-n500 ml-auto">{{ new Date(a.created_at).toLocaleDateString('en-GB') }}</span>
+        <span class="text-[12px] text-sc-n500 ml-auto">{{ new Date(a.created_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
       </div>
       <p class="text-[13px] text-sc-n700 mt-1 whitespace-pre-line">{{ a.body }}</p>
       <p v-if="a.rejection_reason" class="text-[13px] text-sc-danger-700 bg-[#FCEAE7] rounded-md p-2 mt-2">

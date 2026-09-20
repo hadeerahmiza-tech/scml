@@ -24,7 +24,7 @@ const open = ref(null)
         <img :src="`/api/files/${open.file_id}`" :alt="open.activity" class="w-full rounded-xl" />
         <div class="text-white mt-2 text-center">
           <div class="font-semibold">{{ open.activity }}</div>
-          <div class="text-[13px] opacity-80">{{ open.mine.join(', ') }} · {{ new Date(open.date).toLocaleDateString('en-GB') }}</div>
+          <div class="text-[13px] opacity-80">{{ open.mine.join(', ') }} · {{ new Date(open.date).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
         </div>
       </div>
     </div>

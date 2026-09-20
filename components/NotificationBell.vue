@@ -33,7 +33,7 @@ if (import.meta.client) { const t = setInterval(refresh, 30000); onUnmounted(() 
               <div class="min-w-0">
                 <div class="text-[13px] font-medium text-sc-n900">{{ n.title }}</div>
                 <div class="text-[12px] text-sc-n500 line-clamp-2">{{ n.body }}</div>
-                <div class="text-[11px] text-sc-n500 mt-0.5">{{ new Date(n.created_at).toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) }}</div>
+                <div class="text-[11px] text-sc-n500 mt-0.5">{{ new Date(n.created_at).toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' }) }}</div>
               </div>
             </div>
           </button>

@@ -20,7 +20,7 @@ const icon = { CELEBRATION: '🎉', IMPORTANT: '❗', INFO: 'ℹ' }
             <span v-if="a.classroom" class="sc-chip-honey">{{ a.classroom }}</span>
           </div>
           <p class="text-[14px] text-sc-n700 mt-1 whitespace-pre-line">{{ a.body }}</p>
-          <div class="text-[12px] text-sc-n500 mt-2">{{ new Date(a.created_at).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }) }}</div>
+          <div class="text-[12px] text-sc-n500 mt-2">{{ new Date(a.created_at).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Kuala_Lumpur' }) }}</div>
         </div>
       </div>
     </article>

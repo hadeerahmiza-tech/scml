@@ -33,13 +33,13 @@ const chip = { EARLY_PICKUP: 'sc-chip-danger', MEDICATION: 'sc-chip-danger', ABS
           <span :class="chip[m.type] || 'sc-chip-info'">{{ m.type.replace('_',' ').toLowerCase() }}</span>
           <strong class="text-sc-n900">{{ m.child }}</strong>
           <span class="sc-chip-honey">{{ m.classroom }}</span>
-          <span class="text-[12px] text-sc-n500">{{ new Date(m.for_date).toLocaleDateString('en-GB') }}</span>
+          <span class="text-[12px] text-sc-n500">{{ new Date(m.for_date).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
           <span v-if="m.pickup_time" class="sc-chip-warning tnum">{{ t('memos.pickupAt') }} {{ m.pickup_time }}</span>
           <span class="ml-auto" :class="m.status==='NEW' ? 'sc-chip-warning' : 'sc-chip-success'">{{ m.status.toLowerCase() }}</span>
         </div>
         <p class="text-sc-n700">{{ m.body }}</p>
         <p v-if="m.pickup_by" class="text-[13px] text-sc-warning-700 mt-1">{{ t('memos.collectedBy') }}: {{ m.pickup_by }}</p>
-        <p class="text-[12px] text-sc-n500 mt-1">{{ t('memos.from') }} {{ m.parent }} · {{ new Date(m.created_at).toLocaleString('en-GB') }}</p>
+        <p class="text-[12px] text-sc-n500 mt-1">{{ t('memos.from') }} {{ m.parent }} · {{ new Date(m.created_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</p>
 
         <p v-if="m.staff_reply" class="text-[13px] bg-sc-n50 rounded-md p-2 mt-2"><strong>{{ t('memos.replySent') }}</strong> {{ m.staff_reply }}</p>
 

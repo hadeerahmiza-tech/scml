@@ -222,7 +222,7 @@ const verdictClass = { CREATE: 'sc-chip-success', UPDATE: 'sc-chip-warning', UNC
             <td class="text-right tnum">{{ b.created_count }}</td>
             <td class="text-right tnum">{{ b.updated_count }}</td>
             <td class="text-right tnum">{{ b.error_count }}</td>
-            <td class="text-[12px] text-sc-n500">{{ new Date(b.created_at).toLocaleString('en-GB') }}</td>
+            <td class="text-[12px] text-sc-n500">{{ new Date(b.created_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</td>
             <td class="text-right">
               <button v-if="b.can_undo" class="sc-btn-ghost h-8" @click="undo(b.id)">Undo</button>
               <span v-else-if="b.status==='COMPLETED'" class="text-[12px] text-sc-n500">Undo window passed</span>

@@ -61,7 +61,7 @@ async function reject(c) {
             <span v-if="c.allergies" class="sc-chip-danger">⚠ {{ c.allergies }}</span>
           </div>
           <div class="text-[13px] text-sc-n500">
-            {{ ageWord(c.ageMonths) }} old · born {{ new Date(c.dob).toLocaleDateString('en-GB') }} ·
+            {{ ageWord(c.ageMonths) }} old · born {{ new Date(c.dob).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }} ·
             {{ c.gender.toLowerCase() }} · MyKid {{ c.mykid_no }}
           </div>
           <div class="text-[13px] text-sc-n700 mt-1">

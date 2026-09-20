@@ -201,7 +201,7 @@ async function save() {
             </div>
           </div>
           <div class="text-right text-[12px] text-sc-n500 shrink-0">
-            <div class="tnum">{{ new Date(a.date).toLocaleDateString('en-GB') }}</div>
+            <div class="tnum">{{ new Date(a.date).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
             <div v-if="a.start_time" class="tnum">{{ a.start_time }}–{{ a.end_time }}</div>
             <div class="mt-1">{{ a.participants.length }} children</div>
           </div>

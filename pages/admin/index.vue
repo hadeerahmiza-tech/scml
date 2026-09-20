@@ -16,7 +16,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
     <div>
       <h1 class="text-xl font-semibold">{{ t('dashboard.centreOverview') }}</h1>
       <p class="text-[13px] text-sc-n700">{{ t('common.signedInAs') }} {{ user?.full_name }}</p>
-      <p class="sc-hint">{{ new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) }}</p>
+      <p class="sc-hint">{{ new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Kuala_Lumpur' }) }}</p>
     </div>
 
     <div v-if="banner" class="sc-card p-4 flex items-start gap-3"
@@ -81,7 +81,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
         </div>
         <Sparkbars :data="s?.trend || []" :height="80" />
         <div class="flex justify-between text-[11px] text-sc-n500 mt-1">
-          <span>{{ s?.trend?.[0] ? new Date(s.trend[0].date).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}) : '' }}</span>
+          <span>{{ s?.trend?.[0] ? new Date(s.trend[0].date).toLocaleDateString('en-GB',{day:'2-digit',month:'short', timeZone:'Asia/Kuala_Lumpur' }) : '' }}</span>
           <span>today</span>
         </div>
       </section>
@@ -155,7 +155,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
                           'sc-chip-neutral': a.severity==='NOTICE', 'sc-chip-info': a.severity==='INFO' }">{{ a.severity.toLowerCase() }}</span>
           <span class="text-[13px] text-sc-n900">{{ a.action.replaceAll('_',' ').toLowerCase() }}</span>
           <span class="text-[12px] text-sc-n500 truncate">{{ a.entity_label || a.entity }}</span>
-          <span class="text-[12px] text-sc-n500 ml-auto shrink-0">{{ a.actor_name }} · {{ new Date(a.created_at).toLocaleDateString('en-GB') }}</span>
+          <span class="text-[12px] text-sc-n500 ml-auto shrink-0">{{ a.actor_name }} · {{ new Date(a.created_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
         </li>
       </ul>
     </section>

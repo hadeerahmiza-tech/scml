@@ -51,7 +51,7 @@ async function submit() {
         <div class="flex items-start gap-2 flex-wrap">
           <div>
             <div class="font-semibold text-sc-n900">{{ i.child }}</div>
-            <div class="text-[12px] text-sc-n500">{{ i.invoice_no }} · {{ i.period }} · due {{ new Date(i.due_on).toLocaleDateString('en-GB') }}</div>
+            <div class="text-[12px] text-sc-n500">{{ i.invoice_no }} · {{ i.period }} · due {{ new Date(i.due_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
           </div>
           <div class="ml-auto text-right">
             <div class="text-xl font-semibold tnum">{{ money(i.total) }}</div>

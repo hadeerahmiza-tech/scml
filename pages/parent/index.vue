@@ -16,7 +16,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
 const stateWord = computed(() => ({ NOT_IN: t('parent.notArrivedYet'), NEED_TEMP: t('attendance.in'), IN: t('parent.atCentre'), OUT: t('parent.goneHome'), ABSENT: t('attendance.absent') }))
 const stateChip = { NOT_IN: 'sc-chip-neutral', NEED_TEMP: 'sc-chip-warning', IN: 'sc-chip-success', OUT: 'sc-chip-info', ABSENT: 'sc-chip-neutral' }
 const levelChip = { ACHIEVED: 'sc-chip-success', DEVELOPING: 'sc-chip-warning', EMERGING: 'sc-chip-neutral' }
-const hm = (x) => x ? new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null
+const hm = (x) => x ? new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone:'Asia/Kuala_Lumpur' }) : null
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
 </script>
 
@@ -24,7 +24,7 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
   <div class="space-y-5">
     <div>
       <h1 class="font-brand text-2xl text-sc-ink">{{ t('dashboard.hello') }}, {{ user?.full_name }}</h1>
-      <p class="sc-hint">{{ new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' }) }}</p>
+      <p class="sc-hint">{{ new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', timeZone:'Asia/Kuala_Lumpur' }) }}</p>
     </div>
 
     <div v-if="banner" class="sc-card p-4 bg-sc-honey-100 border-sc-honey" style="border-radius:12px">
@@ -134,7 +134,7 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
               <li v-for="(o, j) in k.progress" :key="j" class="border-l-2 border-sc-honey pl-3">
                 <div class="text-[13px]"><strong>{{ o.domain }}</strong> — <span class="text-sc-n500">{{ o.level.toLowerCase() }}</span></div>
                 <p v-if="o.note" class="text-[13px] text-sc-n700">{{ o.note }}</p>
-                <div class="text-[11px] text-sc-n500">{{ new Date(o.observed_on).toLocaleDateString('en-GB') }}</div>
+                <div class="text-[11px] text-sc-n500">{{ new Date(o.observed_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
               </li>
             </ul>
           </details>
@@ -156,7 +156,7 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
               <div class="flex flex-wrap gap-1 mt-1">
                 <span v-for="dm in a.domains" :key="dm" class="sc-chip-neutral">{{ dm }}</span>
               </div>
-              <div class="text-[11px] text-sc-n500 mt-1">{{ new Date(a.date).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }) }} · {{ a.classroom }}</div>
+              <div class="text-[11px] text-sc-n500 mt-1">{{ new Date(a.date).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short', timeZone:'Asia/Kuala_Lumpur' }) }} · {{ a.classroom }}</div>
             </li>
           </ul>
           <p v-else class="text-sc-n500 text-[13px]">Nothing recorded yet this week.</p>
@@ -182,7 +182,7 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
         <li v-for="i in d.invoices" :key="i.id" class="py-2 flex items-center gap-2">
           <div>
             <div class="text-[13px] font-medium text-sc-n900">{{ i.child }}</div>
-            <div class="text-[12px] text-sc-n500">{{ i.invoice_no }} · {{ t('fees.due') }} {{ new Date(i.due_on).toLocaleDateString('en-GB') }}</div>
+            <div class="text-[12px] text-sc-n500">{{ i.invoice_no }} · {{ t('fees.due') }} {{ new Date(i.due_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
           </div>
           <div class="ml-auto text-right">
             <div class="font-semibold tnum">{{ money(i.total - i.paid) }}</div>

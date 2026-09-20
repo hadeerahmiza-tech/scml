@@ -97,7 +97,7 @@ const statusWord = computed(() => ({ NEW: t('notes.sent'), ACKNOWLEDGED: t('note
           <div class="flex items-center gap-2 flex-wrap mb-1">
             <span class="sc-chip-honey">{{ m.type.replace('_',' ').toLowerCase() }}</span>
             <span class="text-[13px] font-medium text-sc-n900">{{ m.child.nickname || m.child.full_name }}</span>
-            <span class="text-[12px] text-sc-n500">{{ new Date(m.for_date).toLocaleDateString('en-GB') }}</span>
+            <span class="text-[12px] text-sc-n500">{{ new Date(m.for_date).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
             <span :class="statusChip[m.status]" class="ml-auto">{{ statusWord[m.status] }}</span>
           </div>
           <p class="text-[13px] text-sc-n700">{{ m.body }}</p>

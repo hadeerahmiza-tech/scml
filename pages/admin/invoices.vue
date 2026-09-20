@@ -68,7 +68,7 @@ async function run(commit) {
             <td>{{ i.child }}</td>
             <td><span class="sc-chip-honey">{{ i.classroom }}</span></td>
             <td class="tnum">{{ i.period }}</td>
-            <td class="tnum text-sc-n500">{{ new Date(i.due_on).toLocaleDateString('en-GB') }}</td>
+            <td class="tnum text-sc-n500">{{ new Date(i.due_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</td>
             <td class="text-right tnum">{{ money(i.total) }}</td>
             <td class="text-right tnum">{{ money(i.paid) }}</td>
             <td>

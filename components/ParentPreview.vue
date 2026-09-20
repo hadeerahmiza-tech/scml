@@ -2,7 +2,7 @@
 const props = defineProps({ userId: Number })
 const emit = defineEmits(['close'])
 const { data: p, pending } = await useFetch('/api/admin/parent-detail', { query: { id: props.userId } })
-const d = (x) => x ? new Date(x).toLocaleDateString('en-GB') : '—'
+const d = (x) => x ? new Date(x).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) : '—'
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
 </script>
 

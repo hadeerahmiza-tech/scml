@@ -120,7 +120,7 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
           <strong class="text-sc-n900">{{ i.type.toLowerCase() }}</strong>
           <span v-if="i.first_aid" class="sc-chip-warning">{{ t('incidents.firstAid') }}</span>
           <span v-if="i.classroom" class="sc-chip-honey">{{ i.classroom }}</span>
-          <span class="text-[12px] text-sc-n500 ml-auto tnum">{{ new Date(i.happened_at).toLocaleString('en-GB') }}</span>
+          <span class="text-[12px] text-sc-n500 ml-auto tnum">{{ new Date(i.happened_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
         </div>
         <p class="text-sc-n700 text-[14px]">{{ i.description }}</p>
         <p v-if="i.action_taken" class="text-[13px] text-sc-n500 mt-1"><strong>{{ t('incidents.action') }}:</strong> {{ i.action_taken }}</p>

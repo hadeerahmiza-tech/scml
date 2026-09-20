@@ -16,7 +16,7 @@ const stateWord = computed(() => ({ NOT_IN: t('attendance.notIn'), NEED_TEMP: t(
         <h1 class="text-xl font-semibold">{{ t('dashboard.goodDay') }}, {{ user?.full_name }}</h1>
         <p class="sc-hint">
           {{ d?.classrooms?.map(r => r.name).join(' · ') || 'No classrooms assigned yet' }}
-          · {{ new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' }) }}
+          · {{ new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', timeZone:'Asia/Kuala_Lumpur' }) }}
         </p>
       </div>
       <div class="ml-auto flex gap-2">

@@ -99,7 +99,7 @@ const tab = ref('staff')
             <td>{{ u.classrooms.join(', ') || '—' }}</td>
             <td>
               <span v-if="u.must_change_pw" class="sc-chip-warning">{{ t('people.invitationPending') }}</span>
-              <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">{{ t('people.lastIn') }} {{ new Date(u.last_login_at).toLocaleDateString('en-GB') }}</span>
+              <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">{{ t('people.lastIn') }} {{ new Date(u.last_login_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
               <span v-else class="text-[12px] text-sc-n500">{{ t('people.neverSignedIn') }}</span>
             </td>
             <td class="text-right">

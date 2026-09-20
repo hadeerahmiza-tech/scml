@@ -48,7 +48,7 @@ async function undo() {
 }
 const intakeWord = computed(() => ({ NONE: tt('care.nothing'), SOME: tt('care.some'), MOST: tt('care.most'), ALL: tt('care.allOfIt') }))
 const typeIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉', DRINK:'○', BATH:'≋', MEDICATION:'✚' }
-const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })
+const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' })
 </script>
 
 <template>

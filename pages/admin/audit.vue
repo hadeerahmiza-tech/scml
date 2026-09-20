@@ -46,7 +46,7 @@ function reset() { Object.assign(f, { q:'', severity:'', action:'', actor:'', fr
         <tbody>
           <template v-for="r in data?.rows" :key="r.id">
             <tr>
-              <td class="tnum text-sc-n500 whitespace-nowrap">{{ new Date(r.created_at).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) }}</td>
+              <td class="tnum text-sc-n500 whitespace-nowrap">{{ new Date(r.created_at).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' }) }}</td>
               <td>
                 <div class="text-sc-n900">{{ r.actor_name }}</div>
                 <div class="text-[12px] text-sc-n500">{{ r.actor_role }}</div>
