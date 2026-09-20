@@ -1,4 +1,5 @@
 <script setup>
+const { t } = useLang()
 definePageMeta({ title: 'Incidents' })
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: children } = await useFetch('/api/admin/children')
@@ -34,8 +35,8 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
 <template>
   <div class="space-y-4">
     <div class="flex items-center gap-3">
-      <h1 class="text-xl font-semibold">Incident register</h1>
-      <button class="sc-btn-primary ml-auto" @click="show = !show">{{ show ? 'Close' : '+ Record an incident' }}</button>
+      <h1 class="text-xl font-semibold">{{ t('incidents.title') }}</h1>
+      <button class="sc-btn-primary ml-auto" @click="show = !show">{{ show ? t('common.close') : '+ ' + t('incidents.record') }}</button>
     </div>
     <p v-if="ok" class="sc-card border-sc-success-700 bg-[#E8F5EF] text-sc-success-700 p-3">✓ {{ ok }}</p>
     <p v-if="err" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ err }}</p>
@@ -43,47 +44,47 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
     <section v-if="show" class="sc-card p-5 space-y-4">
       <div class="grid sm:grid-cols-4 gap-3">
         <div>
-          <label class="sc-label" for="ty">What kind</label>
+          <label class="sc-label" for="ty">{{ t('incidents.kind') }}</label>
           <select id="ty" v-model="f.type" class="sc-input"><option v-for="t in types" :key="t" :value="t">{{ t.toLowerCase() }}</option></select>
         </div>
         <div>
-          <label class="sc-label" for="sv">How serious</label>
+          <label class="sc-label" for="sv">{{ t('incidents.howSerious') }}</label>
           <select id="sv" v-model="f.severity" class="sc-input">
-            <option value="MINOR">Minor</option><option value="MODERATE">Moderate</option><option value="SERIOUS">Serious</option>
+            <option value="MINOR">{{ t('incidents.minor') }}</option><option value="MODERATE">{{ t('incidents.moderate') }}</option><option value="SERIOUS">{{ t('incidents.serious') }}</option>
           </select>
         </div>
-        <div><label class="sc-label" for="ha">When</label><input id="ha" v-model="f.happenedAt" type="datetime-local" class="sc-input" /></div>
-        <div><label class="sc-label" for="lo">Where</label><input id="lo" v-model="f.location" class="sc-input" placeholder="e.g. Play area" /></div>
+        <div><label class="sc-label" for="ha">{{ t('incidents.when') }}</label><input id="ha" v-model="f.happenedAt" type="datetime-local" class="sc-input" /></div>
+        <div><label class="sc-label" for="lo">{{ t('incidents.where') }}</label><input id="lo" v-model="f.location" class="sc-input" placeholder="e.g. Play area" /></div>
       </div>
 
       <div>
         <div class="flex items-center gap-2 mb-2">
-          <span class="sc-label !mb-0">Children involved</span>
-          <button class="sc-btn-ghost h-8" @click="addParty">+ Add another child</button>
+          <span class="sc-label !mb-0">{{ t('incidents.involved') }}</span>
+          <button class="sc-btn-ghost h-8" @click="addParty">+ {{ t('incidents.addChild') }}</button>
         </div>
         <div v-for="(p, i) in f.parties" :key="i" class="grid sm:grid-cols-12 gap-2 items-end mb-2 p-2 border border-sc-n200 rounded-md">
           <div class="sm:col-span-4">
-            <label class="sc-label">Child</label>
+            <label class="sc-label">{{ t('common.child') }}</label>
             <select v-model="p.childId" class="sc-input">
-              <option value="">Choose…</option>
+              <option value="">{{ t('common.chooseOne') }}</option>
               <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }}</option>
             </select>
           </div>
           <div class="sm:col-span-3">
-            <label class="sc-label">Their part</label>
+            <label class="sc-label">{{ t('incidents.theirPart') }}</label>
             <select v-model="p.role" class="sc-input">
-              <option value="AFFECTED">Was hurt / affected</option>
-              <option value="INITIATOR">Caused it</option>
-              <option value="WITNESS">Witness</option>
+              <option value="AFFECTED">{{ t('incidents.wasHurt') }}</option>
+              <option value="INITIATOR">{{ t('incidents.causedIt') }}</option>
+              <option value="WITNESS">{{ t('incidents.witness') }}</option>
             </select>
           </div>
           <div class="sm:col-span-3">
-            <label class="sc-label">Injury</label>
+            <label class="sc-label">{{ t('incidents.injury') }}</label>
             <input v-model="p.injury" class="sc-input" placeholder="e.g. red mark on left arm" />
           </div>
           <div class="sm:col-span-2 flex items-center gap-2 pb-2">
             <label class="flex items-center gap-1.5 text-[12px]">
-              <input type="checkbox" v-model="p.revealToOthers" /> Reveal name
+              <input type="checkbox" v-model="p.revealToOthers" /> {{ t('incidents.revealName') }}
             </label>
             <button class="text-sc-danger-700 text-[13px] ml-auto" @click="removeParty(i)">✕</button>
           </div>
@@ -94,20 +95,20 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
       </div>
 
       <div>
-        <label class="sc-label" for="de">What happened</label>
+        <label class="sc-label" for="de">{{ t('incidents.whatHappened') }}</label>
         <textarea id="de" v-model="f.description" rows="3" class="sc-input h-auto py-2"
                   placeholder="Both families read this. Say &quot;the other child&quot; rather than a name unless that name is revealed." />
       </div>
       <div>
-        <label class="sc-label" for="ac">What you did about it</label>
-        <textarea id="ac" v-model="f.action_taken" rows="2" class="sc-input h-auto py-2" placeholder="Comforted, cleaned the area, applied a cold compress…" />
+        <label class="sc-label" for="ac">{{ t('incidents.actionTaken') }}</label>
+        <textarea id="ac" v-model="f.action_taken" rows="2" class="sc-input h-auto py-2" :placeholder="t('incidents.actionPlaceholder')" />
       </div>
-      <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="f.firstAid" /> First aid was given</label>
+      <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="f.firstAid" /> {{ t('incidents.firstAid') }}</label>
 
       <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
-        <button class="sc-btn-secondary" @click="show=false">Cancel</button>
+        <button class="sc-btn-secondary" @click="show=false">{{ t('common.cancel') }}</button>
         <button class="sc-btn-primary" :disabled="busy || !f.description || !f.parties.some(p=>p.childId)" @click="save">
-          {{ busy ? 'Saving…' : 'Record and notify families' }}
+          {{ busy ? t('common.saving') : t('incidents.saveNotify') }}
         </button>
       </div>
     </section>
@@ -117,21 +118,21 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
         <div class="flex items-center gap-2 flex-wrap mb-2">
           <span :class="sev[i.severity]">{{ i.severity.toLowerCase() }}</span>
           <strong class="text-sc-n900">{{ i.type.toLowerCase() }}</strong>
-          <span v-if="i.first_aid" class="sc-chip-warning">first aid given</span>
+          <span v-if="i.first_aid" class="sc-chip-warning">{{ t('incidents.firstAid') }}</span>
           <span v-if="i.classroom" class="sc-chip-honey">{{ i.classroom }}</span>
           <span class="text-[12px] text-sc-n500 ml-auto tnum">{{ new Date(i.happened_at).toLocaleString('en-GB') }}</span>
         </div>
         <p class="text-sc-n700 text-[14px]">{{ i.description }}</p>
-        <p v-if="i.action_taken" class="text-[13px] text-sc-n500 mt-1"><strong>Action:</strong> {{ i.action_taken }}</p>
+        <p v-if="i.action_taken" class="text-[13px] text-sc-n500 mt-1"><strong>{{ t('incidents.action') }}:</strong> {{ i.action_taken }}</p>
         <ul class="flex flex-wrap gap-2 mt-2">
           <li v-for="(p, j) in i.parties" :key="j" class="sc-chip-neutral">
             {{ p.nickname || p.child }} · {{ p.role.toLowerCase() }}
             <span v-if="!p.reveal" title="Other families see this child as &quot;another child&quot;">🔒</span>
-            <span v-if="p.acknowledged" class="text-sc-success-700">✓ seen</span>
+            <span v-if="p.acknowledged" class="text-sc-success-700">✓ {{ t('incidents.seen') }}</span>
           </li>
         </ul>
       </article>
-      <div v-if="!incidents?.length" class="sc-card p-10 text-center text-sc-n500">No incidents recorded. Long may it last.</div>
+      <div v-if="!incidents?.length" class="sc-card p-10 text-center text-sc-n500">{{ t('incidents.none') }}</div>
     </div>
   </div>
 </template>

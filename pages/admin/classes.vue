@@ -1,4 +1,5 @@
 <script setup>
+const { t } = useLang()
 definePageMeta({ title: 'Classrooms' })
 const { data: rooms, refresh } = await useFetch('/api/admin/classes')
 const { data: users } = await useFetch('/api/admin/users', { query: { role: 'TEACHER' } })
@@ -18,29 +19,29 @@ async function save() {
 <template>
   <div class="space-y-4">
     <div class="flex items-center gap-3">
-      <h1 class="text-xl font-semibold">Classrooms</h1>
+      <h1 class="text-xl font-semibold">{{ t('classes.title') }}</h1>
       <span class="sc-chip-neutral">{{ rooms?.length || 0 }}</span>
       <div class="ml-auto flex gap-2">
-        <button class="sc-btn-primary" @click="showAdd = true">+ Add a classroom</button>
-        <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ Import</NuxtLink>
-        <a href="/api/admin/export?report=classrooms" class="sc-btn-secondary">↧ Export</a>
+        <button class="sc-btn-primary" @click="showAdd = true">+ {{ t('classes.addClassroom') }}</button>
+        <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ {{ t('nav.import') }}</NuxtLink>
+        <a href="/api/admin/export?report=classrooms" class="sc-btn-secondary">↧ {{ t('children.exportBtn') }}</a>
       </div>
     </div>
     <div v-if="showAdd" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="showAdd=false">
       <div class="sc-card p-6 w-full max-w-lg space-y-3">
-        <h2 class="text-lg font-semibold">Add a classroom</h2>
+        <h2 class="text-lg font-semibold">{{ t('classes.addClassroom') }}</h2>
         <p v-if="err" class="text-[13px] text-sc-danger-700">⚠ {{ err }}</p>
         <div class="grid sm:grid-cols-2 gap-3">
-          <div><label class="sc-label" for="nm">Name</label><input id="nm" v-model="f.name" class="sc-input" placeholder="e.g. Rama-rama" /></div>
+          <div><label class="sc-label" for="nm">{{ t('common.name') }}</label><input id="nm" v-model="f.name" class="sc-input" placeholder="e.g. Rama-rama" /></div>
           <div>
-            <label class="sc-label" for="pg">Programme</label>
+            <label class="sc-label" for="pg">{{ t('classes.programme') }}</label>
             <select id="pg" v-model="f.program" class="sc-input"><option v-for="p in programs" :key="p" :value="p">{{ p }}</option></select>
           </div>
-          <div><label class="sc-label" for="cp">Capacity</label><input id="cp" v-model="f.capacity" type="number" class="sc-input tnum" /></div>
-          <div><label class="sc-label" for="nt">Notes</label><input id="nt" v-model="f.notes" class="sc-input" /></div>
+          <div><label class="sc-label" for="cp">{{ t('classes.capacity') }}</label><input id="cp" v-model="f.capacity" type="number" class="sc-input tnum" /></div>
+          <div><label class="sc-label" for="nt">{{ t('common.notes') }}</label><input id="nt" v-model="f.notes" class="sc-input" /></div>
         </div>
         <div>
-          <span class="sc-label">Teachers</span>
+          <span class="sc-label">{{ t('classes.teachers') }}</span>
           <div class="flex flex-wrap gap-2">
             <label v-for="u in users" :key="u.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
                    :class="f.teacherIds.includes(u.id) ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
@@ -49,15 +50,15 @@ async function save() {
           </div>
         </div>
         <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
-          <button class="sc-btn-secondary" @click="showAdd=false">Cancel</button>
-          <button class="sc-btn-primary" :disabled="busy || !f.name" @click="save">Add classroom</button>
+          <button class="sc-btn-secondary" @click="showAdd=false">{{ t('common.cancel') }}</button>
+          <button class="sc-btn-primary" :disabled="busy || !f.name" @click="save">{{ t('classes.addClassroom') }}</button>
         </div>
       </div>
     </div>
 
     <div class="sc-card overflow-x-auto">
       <table class="sc-table">
-        <thead><tr><th>Classroom</th><th>Program</th><th class="text-right">Enrolled</th><th class="text-right">Capacity</th><th>Teachers</th><th>Notes</th></tr></thead>
+        <thead><tr><th>{{ t('common.classroom') }}</th><th>{{ t('children.program') }}</th><th class="text-right">{{ t('classes.enrolled') }}</th><th class="text-right">{{ t('classes.capacity') }}</th><th>{{ t('classes.teachers') }}</th><th>{{ t('common.notes') }}</th></tr></thead>
         <tbody>
           <tr v-for="r in rooms" :key="r.id">
             <td class="font-medium text-sc-n900">{{ r.name }}</td>

@@ -1,6 +1,7 @@
 <script setup>
 definePageMeta({ title: 'Activities' })
 const route = useRoute()
+const { t: tt } = useLang()
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: domains } = await useFetch('/api/staff/domains')
 const filter = reactive({ classroomId: '', childId: '' })
@@ -68,9 +69,9 @@ async function save() {
 <template>
   <div class="space-y-4">
     <div class="flex items-center gap-3 flex-wrap">
-      <h1 class="text-xl font-semibold">Activities</h1>
+      <h1 class="text-xl font-semibold">{{ tt('activities.title') }}</h1>
       <button class="sc-btn-primary ml-auto" @click="showForm = !showForm">
-        {{ showForm ? 'Close' : '✎ Record an activity' }}
+        {{ showForm ? tt('common.close') : '✎ ' + tt('activities.record') }}
       </button>
     </div>
 
@@ -80,57 +81,57 @@ async function save() {
     <!-- entry form: whole class, or one specific child -->
     <section v-if="showForm" class="sc-card p-5 space-y-4">
       <div>
-        <span class="sc-label">Who is this for?</span>
+        <span class="sc-label">{{ tt('activities.whoFor') }}</span>
         <div class="flex gap-2">
           <label class="flex-1 flex items-start gap-2 p-3 rounded-md border cursor-pointer"
                  :class="f.scope==='CLASS' ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'">
             <input type="radio" value="CLASS" v-model="f.scope" class="mt-0.5" />
-            <span><span class="font-medium text-sc-n900 block">A whole class</span>
-            <span class="sc-hint">One entry appears on every participating child's timeline.</span></span>
+            <span><span class="font-medium text-sc-n900 block">{{ tt('activities.wholeClass') }}</span>
+            <span class="sc-hint">{{ tt('activities.wholeClassHint') }}</span></span>
           </label>
           <label class="flex-1 flex items-start gap-2 p-3 rounded-md border cursor-pointer"
                  :class="f.scope==='INDIVIDUAL' ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'">
             <input type="radio" value="INDIVIDUAL" v-model="f.scope" class="mt-0.5" />
-            <span><span class="font-medium text-sc-n900 block">One specific child</span>
-            <span class="sc-hint">For a one-to-one session or something only that child did.</span></span>
+            <span><span class="font-medium text-sc-n900 block">{{ tt('activities.oneChild') }}</span>
+            <span class="sc-hint">{{ tt('activities.oneChildHint') }}</span></span>
           </label>
         </div>
       </div>
 
       <div class="grid sm:grid-cols-3 gap-3">
         <div v-if="f.scope==='CLASS'">
-          <label class="sc-label" for="cl">Classroom</label>
+          <label class="sc-label" for="cl">{{ tt('common.classroom') }}</label>
           <select id="cl" v-model="f.classroomId" class="sc-input">
-            <option value="">Choose…</option>
+            <option value="">{{ tt('common.chooseOne') }}</option>
             <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }} ({{ r.enrolled }})</option>
           </select>
         </div>
         <div v-else>
-          <label class="sc-label" for="ch">Child</label>
+          <label class="sc-label" for="ch">{{ tt('common.child') }}</label>
           <select id="ch" v-model="f.childId" class="sc-input">
-            <option value="">Choose…</option>
+            <option value="">{{ tt('common.chooseOne') }}</option>
             <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom?.name }}</option>
           </select>
         </div>
-        <div><label class="sc-label" for="dt">Date</label><input id="dt" v-model="f.date" type="date" class="sc-input" /></div>
+        <div><label class="sc-label" for="dt">{{ tt('common.date') }}</label><input id="dt" v-model="f.date" type="date" class="sc-input" /></div>
         <div class="grid grid-cols-2 gap-2">
-          <div><label class="sc-label" for="st">From</label><input id="st" v-model="f.startTime" type="time" class="sc-input" /></div>
-          <div><label class="sc-label" for="et">To</label><input id="et" v-model="f.endTime" type="time" class="sc-input" /></div>
+          <div><label class="sc-label" for="st">{{ tt('activities.from') }}</label><input id="st" v-model="f.startTime" type="time" class="sc-input" /></div>
+          <div><label class="sc-label" for="et">{{ tt('activities.to') }}</label><input id="et" v-model="f.endTime" type="time" class="sc-input" /></div>
         </div>
       </div>
 
       <div>
-        <label class="sc-label" for="ti">What did they do?</label>
-        <input id="ti" v-model="f.title" class="sc-input" placeholder="e.g. Water play and sponge painting" />
+        <label class="sc-label" for="ti">{{ tt('activities.whatDid') }}</label>
+        <input id="ti" v-model="f.title" class="sc-input" :placeholder="tt('activities.titlePlaceholder')" />
       </div>
       <div>
-        <label class="sc-label" for="de">Notes for parents</label>
+        <label class="sc-label" for="de">{{ tt('activities.notesForParents') }}</label>
         <textarea id="de" v-model="f.description" rows="3" class="sc-input h-auto py-2"
-                  placeholder="What happened, what the children enjoyed, anything a parent would want to know." />
+                  :placeholder="tt('activities.notesPlaceholder')" />
       </div>
 
       <div>
-        <span class="sc-label">Learning domains (Kurikulum PERMATA Negara)</span>
+        <span class="sc-label">{{ tt('activities.domains') }}</span>
         <div class="flex flex-wrap gap-2">
           <button v-for="d in domains" :key="d.id" type="button"
                   class="px-3 py-1.5 rounded-full text-[13px] border transition-colors"
@@ -143,8 +144,8 @@ async function save() {
       </div>
 
       <div v-if="f.scope==='CLASS' && classKids.length">
-        <span class="sc-label">Who took part? ({{ f.participantIds.length }} of {{ classKids.length }})</span>
-        <p class="sc-hint mb-2">Everyone is ticked by default. Untick anyone who was absent, and add a note for an individual child if you want.</p>
+        <span class="sc-label">{{ tt('activities.whoTookPart') }} ({{ f.participantIds.length }} / {{ classKids.length }})</span>
+        <p class="sc-hint mb-2">{{ tt('activities.participantsHint') }}</p>
         <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(230px,1fr))">
           <div v-for="k in classKids" :key="k.id" class="border rounded-md p-2"
                :class="f.participantIds.includes(k.id) ? 'border-sc-n300' : 'border-sc-n200 opacity-50'">
@@ -153,15 +154,15 @@ async function save() {
               <span class="text-[13px] font-medium text-sc-n900">{{ k.nickname || k.full_name }}</span>
             </label>
             <input v-if="f.participantIds.includes(k.id)" v-model="f.notes[k.id]"
-                   class="sc-input h-8 mt-1.5 text-[12px]" placeholder="Note just for this child (optional)" />
+                   class="sc-input h-8 mt-1.5 text-[12px]" :placeholder="tt('activities.childNote')" />
           </div>
         </div>
       </div>
 
       <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
-        <button class="sc-btn-secondary" @click="showForm=false">Cancel</button>
+        <button class="sc-btn-secondary" @click="showForm=false">{{ tt('common.cancel') }}</button>
         <button class="sc-btn-primary" :disabled="busy || !f.title || (f.scope==='CLASS' ? !f.classroomId : !f.childId)" @click="save">
-          {{ busy ? 'Saving…' : 'Save and notify parents' }}
+          {{ busy ? tt('common.saving') : tt('activities.saveNotify') }}
         </button>
       </div>
     </section>
@@ -169,16 +170,16 @@ async function save() {
     <!-- filters + list -->
     <div class="sc-card p-3 flex gap-3 flex-wrap items-end">
       <div class="min-w-[200px]">
-        <label class="sc-label" for="fc">Classroom</label>
+        <label class="sc-label" for="fc">{{ tt('common.classroom') }}</label>
         <select id="fc" v-model="filter.classroomId" class="sc-input">
-          <option value="">All classrooms</option>
+          <option value="">{{ tt('common.allClassrooms') }}</option>
           <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
         </select>
       </div>
       <div class="min-w-[220px]">
-        <label class="sc-label" for="fk">Child</label>
+        <label class="sc-label" for="fk">{{ tt('common.child') }}</label>
         <select id="fk" v-model="filter.childId" class="sc-input">
-          <option value="">Any child</option>
+          <option value="">{{ tt('activities.anyChild') }}</option>
           <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }}</option>
         </select>
       </div>
@@ -217,10 +218,10 @@ async function save() {
           </div>
           <button v-if="upload.activityId !== a.id && (a.photos?.length || 0) < MAX_PHOTOS" class="sc-btn-ghost h-8"
                   @click="upload.activityId = a.id; upload.result = null; upload.files = []">
-            + Add photos ({{ a.photos?.length || 0 }}/{{ MAX_PHOTOS }})
+            + {{ tt('activities.addPhotos') }} ({{ a.photos?.length || 0 }}/{{ MAX_PHOTOS }})
           </button>
           <span v-else-if="upload.activityId !== a.id" class="sc-hint">
-            {{ MAX_PHOTOS }} photos added — remove one to change it.
+            {{ MAX_PHOTOS }} {{ tt('activities.photoLimit') }}
           </span>
           <div v-else class="space-y-2">
             <input type="file" accept="image/*" multiple class="sc-input py-2 h-auto" @change="pickFiles" />
@@ -231,20 +232,20 @@ async function save() {
             <div v-if="upload.result" class="text-[13px] text-sc-success-700">
               ✓ {{ upload.result.uploaded }} photo(s) uploaded, {{ upload.result.tagged }} child(ren) tagged.
               <span v-if="upload.result.withheld?.length" class="text-sc-warning-700 block">
-                Not tagged (no photo consent): {{ upload.result.withheld.join(', ') }}
+                {{ tt('activities.notTagged') }}: {{ upload.result.withheld.join(', ') }}
               </span>
             </div>
             <div class="flex gap-2">
-              <button class="sc-btn-secondary h-8" @click="upload.activityId = null">Close</button>
+              <button class="sc-btn-secondary h-8" @click="upload.activityId = null">{{ tt('common.close') }}</button>
               <button class="sc-btn-primary h-8" :disabled="upload.busy || !upload.files.length" @click="sendPhotos">
-                {{ upload.busy ? 'Uploading…' : `Upload ${upload.files.length} photo(s)` }}
+                {{ upload.busy ? tt('activities.uploading') : `${tt('activities.upload')} ${upload.files.length}` }}
               </button>
             </div>
           </div>
         </div>
 
         <details v-if="a.participants.some(p=>p.note)" class="mt-2">
-          <summary class="text-[13px] text-sc-orange-700 cursor-pointer">Individual notes</summary>
+          <summary class="text-[13px] text-sc-orange-700 cursor-pointer">{{ tt('activities.individualNotes') }}</summary>
           <ul class="mt-1 text-[13px] text-sc-n700 space-y-0.5">
             <li v-for="p in a.participants.filter(p=>p.note)" :key="p.id">
               <strong>{{ p.nickname || p.name }}:</strong> {{ p.note }}
@@ -253,8 +254,8 @@ async function save() {
         </details>
       </article>
       <div v-if="!acts?.length" class="sc-card p-10 text-center">
-        <p class="text-sc-n500 mb-3">No activities recorded yet.</p>
-        <button class="sc-btn-primary" @click="showForm=true">Record the first one</button>
+        <p class="text-sc-n500 mb-3">{{ tt('activities.none') }}</p>
+        <button class="sc-btn-primary" @click="showForm=true">{{ tt('activities.recordFirst') }}</button>
       </div>
     </div>
   </div>

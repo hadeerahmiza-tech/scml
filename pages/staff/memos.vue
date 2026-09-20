@@ -1,4 +1,5 @@
 <script setup>
+const { t } = useLang()
 definePageMeta({ title: 'Parent notes' })
 const status = ref('')
 const { data: memos, refresh } = await useFetch('/api/staff/memos', { query: { status } })
@@ -17,13 +18,13 @@ const chip = { EARLY_PICKUP: 'sc-chip-danger', MEDICATION: 'sc-chip-danger', ABS
 <template>
   <div class="space-y-4">
     <div class="flex items-center gap-3">
-      <h1 class="text-xl font-semibold">Notes from parents</h1>
+      <h1 class="text-xl font-semibold">{{ t('memos.title') }}</h1>
       <select v-model="status" class="sc-input w-44 ml-auto">
-        <option value="">All</option><option value="NEW">Not yet seen</option>
-        <option value="ACKNOWLEDGED">Acknowledged</option><option value="DONE">Done</option>
+        <option value="">{{ t('common.all') }}</option><option value="NEW">{{ t('memos.notYetSeen') }}</option>
+        <option value="ACKNOWLEDGED">{{ t('memos.acknowledged') }}</option><option value="DONE">{{ t('memos.done') }}</option>
       </select>
     </div>
-    <p class="sc-hint">Parents send these at drop-off. Acknowledging one tells the parent it has been read.</p>
+    <p class="sc-hint">{{ t('memos.sub') }}</p>
 
     <ul class="space-y-3">
       <li v-for="m in memos" :key="m.id" class="sc-card p-4"
@@ -32,23 +33,23 @@ const chip = { EARLY_PICKUP: 'sc-chip-danger', MEDICATION: 'sc-chip-danger', ABS
           <span :class="chip[m.type] || 'sc-chip-info'">{{ m.type.replace('_',' ').toLowerCase() }}</span>
           <strong class="text-sc-n900">{{ m.child }}</strong>
           <span class="sc-chip-honey">{{ m.classroom }}</span>
-          <span class="text-[12px] text-sc-n500">for {{ new Date(m.for_date).toLocaleDateString('en-GB') }}</span>
-          <span v-if="m.pickup_time" class="sc-chip-warning tnum">pick-up {{ m.pickup_time }}</span>
+          <span class="text-[12px] text-sc-n500">{{ new Date(m.for_date).toLocaleDateString('en-GB') }}</span>
+          <span v-if="m.pickup_time" class="sc-chip-warning tnum">{{ t('memos.pickupAt') }} {{ m.pickup_time }}</span>
           <span class="ml-auto" :class="m.status==='NEW' ? 'sc-chip-warning' : 'sc-chip-success'">{{ m.status.toLowerCase() }}</span>
         </div>
         <p class="text-sc-n700">{{ m.body }}</p>
-        <p v-if="m.pickup_by" class="text-[13px] text-sc-warning-700 mt-1">Collected by: {{ m.pickup_by }}</p>
-        <p class="text-[12px] text-sc-n500 mt-1">From {{ m.parent }} · {{ new Date(m.created_at).toLocaleString('en-GB') }}</p>
+        <p v-if="m.pickup_by" class="text-[13px] text-sc-warning-700 mt-1">{{ t('memos.collectedBy') }}: {{ m.pickup_by }}</p>
+        <p class="text-[12px] text-sc-n500 mt-1">{{ t('memos.from') }} {{ m.parent }} · {{ new Date(m.created_at).toLocaleString('en-GB') }}</p>
 
-        <p v-if="m.staff_reply" class="text-[13px] bg-sc-n50 rounded-md p-2 mt-2"><strong>Reply sent:</strong> {{ m.staff_reply }}</p>
+        <p v-if="m.staff_reply" class="text-[13px] bg-sc-n50 rounded-md p-2 mt-2"><strong>{{ t('memos.replySent') }}</strong> {{ m.staff_reply }}</p>
 
         <div v-if="m.status !== 'DONE'" class="flex gap-2 mt-3 flex-wrap">
-          <input v-model="reply[m.id]" class="sc-input flex-1 min-w-[200px] h-9" placeholder="Reply to the parent (optional)" />
-          <button class="sc-btn-secondary h-9" :disabled="busy===m.id" @click="ack(m)">Acknowledge</button>
-          <button class="sc-btn-primary h-9" :disabled="busy===m.id" @click="ack(m, true)">Mark done</button>
+          <input v-model="reply[m.id]" class="sc-input flex-1 min-w-[200px] h-9" :placeholder="t('memos.replyPlaceholder')" />
+          <button class="sc-btn-secondary h-9" :disabled="busy===m.id" @click="ack(m)">{{ t('memos.acknowledge') }}</button>
+          <button class="sc-btn-primary h-9" :disabled="busy===m.id" @click="ack(m, true)">{{ t('memos.markDone') }}</button>
         </div>
       </li>
-      <li v-if="!memos?.length" class="sc-card p-10 text-center text-sc-n500">No notes.</li>
+      <li v-if="!memos?.length" class="sc-card p-10 text-center text-sc-n500">{{ t('memos.noNotes') }}</li>
     </ul>
   </div>
 </template>

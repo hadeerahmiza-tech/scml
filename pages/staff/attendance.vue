@@ -39,7 +39,7 @@ async function saveEdit() {
       <h1 class="text-xl font-semibold">{{ tt('attendance.register') }}</h1>
       <span class="sc-chip-neutral">{{ new Date().toLocaleDateString('en-GB') }}</span>
       <div class="ml-auto flex gap-2">
-        <NuxtLink to="/kiosk" class="sc-btn-primary">Open kiosk</NuxtLink>
+        <NuxtLink to="/kiosk" class="sc-btn-primary">{{ tt('account.openKiosk') }}</NuxtLink>
         <a v-if="isAdmin" href="/api/admin/export?report=attendance" class="sc-btn-secondary">↧ Export</a>
       </div>
     </div>
@@ -55,7 +55,7 @@ async function saveEdit() {
     <div class="sc-card overflow-x-auto">
       <table class="sc-table">
         <thead>
-          <tr><th>Child</th><th>Classroom</th><th>State</th><th>Check in</th><th>Method</th><th>Temp</th><th>Check out</th><th>Collected by</th><th></th></tr>
+          <tr><th>{{ tt('common.child') }}</th><th>{{ tt('common.classroom') }}</th><th>{{ tt('common.status') }}</th><th>{{ tt('attendance.checkIn') }}</th><th>{{ tt('attendance.method') }}</th><th>{{ tt('attendance.temperature') }}</th><th>{{ tt('attendance.checkOut') }}</th><th>{{ tt('attendance.collectedBy') }}</th><th></th></tr>
         </thead>
         <tbody>
           <tr v-for="c in board" :key="c.id">
@@ -86,20 +86,20 @@ async function saveEdit() {
 
     <div v-if="edit" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="edit=null">
       <div class="sc-card p-5 w-full max-w-md space-y-3">
-        <h2 class="font-semibold">Correct check-in time — {{ edit.name }}</h2>
+        <h2 class="font-semibold">{{ tt('attendance.correctTime') }} — {{ edit.name }}</h2>
         <p class="sc-hint">Recorded {{ t(edit.check_in_at) }}. Changing a saved time is written to the audit log with your name and reason.</p>
         <div>
-          <label class="sc-label" for="nt">Corrected time</label>
+          <label class="sc-label" for="nt">{{ tt('common.time') }}</label>
           <input id="nt" v-model="newTime" type="time" class="sc-input tnum" />
         </div>
         <div>
-          <label class="sc-label" for="rw">Reason (required)</label>
+          <label class="sc-label" for="rw">{{ tt('common.reason') }}</label>
           <input id="rw" v-model="reason" class="sc-input" placeholder="e.g. Mother confirmed arrival was 7:50" />
         </div>
         <p v-if="err" class="text-[13px] text-sc-danger-700">⚠ {{ err }}</p>
         <div class="flex gap-2 justify-end">
-          <button class="sc-btn-secondary" @click="edit=null">Cancel</button>
-          <button class="sc-btn-primary" :disabled="reason.trim().length<3" @click="saveEdit">Save correction</button>
+          <button class="sc-btn-secondary" @click="edit=null">{{ tt('common.cancel') }}</button>
+          <button class="sc-btn-primary" :disabled="reason.trim().length<3" @click="saveEdit">{{ tt('common.save') }}</button>
         </div>
       </div>
     </div>

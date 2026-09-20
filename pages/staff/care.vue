@@ -20,14 +20,14 @@ const allPicked = computed(() => picked.value.length === present.value.length &&
 function toggle(id) { const i = picked.value.indexOf(id); i === -1 ? picked.value.push(id) : picked.value.splice(i, 1) }
 function pickAll() { picked.value = allPicked.value ? [] : present.value.map(c => c.id) }
 
-const quick = [
-  { type: 'NAP', label: 'Nap start', icon: '☾' },
-  { type: 'NAPPY', label: 'Nappy change', icon: '◻' },
-  { type: 'TOILET', label: 'Toilet', icon: '◇' },
-  { type: 'MILK', label: 'Milk', icon: '◉' },
-  { type: 'DRINK', label: 'Water', icon: '○' },
-  { type: 'BATH', label: 'Bath', icon: '≋' },
-]
+const quick = computed(() => [
+  { type: 'NAP', label: tt('care.napStart'), icon: '☾' },
+  { type: 'NAPPY', label: tt('care.nappy'), icon: '◻' },
+  { type: 'TOILET', label: tt('care.toilet'), icon: '◇' },
+  { type: 'MILK', label: tt('care.milk'), icon: '◉' },
+  { type: 'DRINK', label: tt('care.water'), icon: '○' },
+  { type: 'BATH', label: tt('care.bath'), icon: '≋' },
+])
 
 async function log(type, extra = {}) {
   if (!picked.value.length) { msg.value = 'Choose at least one child first.'; return }
@@ -46,7 +46,7 @@ async function undo() {
   lastBatch.value = null
   await refresh()
 }
-const intakeWord = { NONE: 'none', SOME: 'some', MOST: 'most', ALL: 'all' }
+const intakeWord = computed(() => ({ NONE: tt('care.nothing'), SOME: tt('care.some'), MOST: tt('care.most'), ALL: tt('care.allOfIt') }))
 const typeIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉', DRINK:'○', BATH:'≋', MEDICATION:'✚' }
 const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })
 </script>
@@ -60,18 +60,18 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
         <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
       </select>
     </div>
-    <p class="sc-hint">Meals, naps, nappies and drinks. Tap the children, then tap what happened — one tap covers the whole class.</p>
+    <p class="sc-hint">{{ tt('care.sub') }}</p>
 
     <div v-if="msg" class="sc-card p-3 flex items-center gap-3 border-sc-success-700 bg-[#E8F5EF]">
       <span class="text-sc-success-700 font-medium">{{ msg }}</span>
-      <button v-if="lastBatch" class="sc-btn-secondary h-8 ml-auto" @click="undo">Undo</button>
+      <button v-if="lastBatch" class="sc-btn-secondary h-8 ml-auto" @click="undo">{{ tt('care.undo') }}</button>
     </div>
 
     <section class="sc-card p-4">
       <div class="flex items-center gap-2 mb-3">
-        <h2 class="font-semibold">Who?</h2>
-        <span class="sc-chip-neutral">{{ picked.length }} selected</span>
-        <button class="sc-btn-ghost h-8 ml-auto" @click="pickAll">{{ allPicked ? 'Clear' : 'Select everyone here' }}</button>
+        <h2 class="font-semibold">{{ tt('care.who') }}</h2>
+        <span class="sc-chip-neutral">{{ picked.length }} {{ tt('care.selected') }}</span>
+        <button class="sc-btn-ghost h-8 ml-auto" @click="pickAll">{{ allPicked ? tt('care.clear') : tt('care.selectEveryone') }}</button>
       </div>
       <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(150px,1fr))">
         <button v-for="c in present" :key="c.id" class="border rounded-md p-2 text-left transition-colors"
@@ -87,51 +87,51 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
           <span v-if="c.allergies" class="sc-chip-danger mt-1">⚠ {{ c.allergies }}</span>
         </button>
       </div>
-      <p v-if="!present.length" class="text-sc-n500 text-[13px] py-4 text-center">No children are checked in right now.</p>
+      <p v-if="!present.length" class="text-sc-n500 text-[13px] py-4 text-center">{{ tt('care.nobodyIn') }}</p>
     </section>
 
     <section class="sc-card p-4 space-y-3">
-      <h2 class="font-semibold">What happened?</h2>
-      <input v-model="detail" class="sc-input" placeholder="Optional note — applies to everyone selected" />
+      <h2 class="font-semibold">{{ tt('care.whatHappened') }}</h2>
+      <input v-model="detail" class="sc-input" :placeholder="tt('care.detailPlaceholder')" />
       <div class="flex flex-wrap gap-2">
         <button v-for="q in quick" :key="q.type" class="sc-btn-secondary" :disabled="busy || !picked.length" @click="log(q.type)">
           {{ q.icon }} {{ q.label }}
         </button>
-        <button class="sc-btn-primary" :disabled="!picked.length" @click="showMeal = !showMeal">🍽 Meal…</button>
+        <button class="sc-btn-primary" :disabled="!picked.length" @click="showMeal = !showMeal">🍽 {{ tt('care.meal') }}…</button>
       </div>
 
       <div v-if="showMeal" class="border border-sc-n200 rounded-md p-3 space-y-3">
         <div class="flex gap-3 items-end">
           <div>
-            <label class="sc-label" for="ms">Which meal</label>
+            <label class="sc-label" for="ms">{{ tt('care.whichMeal') }}</label>
             <select id="ms" v-model="meal.slot" class="sc-input w-48">
-              <option value="BREAKFAST">Breakfast</option><option value="MORNING_SNACK">Morning snack</option>
-              <option value="LUNCH">Lunch</option><option value="AFTERNOON_SNACK">Afternoon snack</option>
+              <option value="BREAKFAST">{{ tt('care.breakfast') }}</option><option value="MORNING_SNACK">{{ tt('care.morningSnack') }}</option>
+              <option value="LUNCH">{{ tt('care.lunch') }}</option><option value="AFTERNOON_SNACK">{{ tt('care.afternoonSnack') }}</option>
             </select>
           </div>
         </div>
         <div>
-          <span class="sc-label">How much did each child eat?</span>
+          <span class="sc-label">{{ tt('care.howMuch') }}</span>
           <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(200px,1fr))">
             <div v-for="id in picked" :key="id" class="flex items-center gap-2">
               <span class="text-[13px] w-24 truncate">{{ present.find(c=>c.id===id)?.nickname }}</span>
               <select v-model="meal.intake[id]" class="sc-input h-8 flex-1">
-                <option value="ALL">All of it</option><option value="MOST">Most</option>
-                <option value="SOME">Some</option><option value="NONE">None</option>
+                <option value="ALL">{{ tt('care.allOfIt') }}</option><option value="MOST">{{ tt('care.most') }}</option>
+                <option value="SOME">{{ tt('care.some') }}</option><option value="NONE">{{ tt('care.nothing') }}</option>
               </select>
             </div>
           </div>
         </div>
         <button class="sc-btn-primary" :disabled="busy" @click="log('MEAL', { mealSlot: meal.slot, intake: meal.intake, intake_all: 'SOME' })">
-          Save meal for {{ picked.length }} child(ren)
+          {{ tt('care.saveMeal') }} {{ picked.length }}
         </button>
       </div>
     </section>
 
     <section class="sc-card">
-      <header class="px-4 py-3 border-b border-sc-n200"><h2 class="font-semibold">Today's entries</h2></header>
+      <header class="px-4 py-3 border-b border-sc-n200"><h2 class="font-semibold">{{ tt('care.todayEntries') }}</h2></header>
       <table class="sc-table">
-        <thead><tr><th>Time</th><th>Child</th><th>What</th><th>Detail</th></tr></thead>
+        <thead><tr><th>{{ tt('common.time') }}</th><th>{{ tt('common.child') }}</th><th>{{ tt('care.whatHappened') }}</th><th>{{ tt('common.notes') }}</th></tr></thead>
         <tbody>
           <tr v-for="l in logs" :key="l.id">
             <td class="tnum text-sc-n500">{{ t(l.at) }}</td>
@@ -141,11 +141,11 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
               <span v-if="l.meal_slot" class="sc-chip-honey ml-1">{{ l.meal_slot.replace('_',' ').toLowerCase() }}</span>
             </td>
             <td class="text-sc-n700">
-              <span v-if="l.intake">ate {{ intakeWord[l.intake] }}</span>
+              <span v-if="l.intake">{{ tt('care.ate') }} {{ intakeWord[l.intake] }}</span>
               <span v-if="l.detail"> · {{ l.detail }}</span>
             </td>
           </tr>
-          <tr v-if="!logs?.length"><td colspan="4" class="text-center py-8 text-sc-n500">Nothing logged today yet.</td></tr>
+          <tr v-if="!logs?.length"><td colspan="4" class="text-center py-8 text-sc-n500">{{ tt('care.nothingYet') }}</td></tr>
         </tbody>
       </table>
     </section>

@@ -1,4 +1,5 @@
 <script setup>
+const { t } = useLang()
 definePageMeta({ title: 'People' })
 const { data: users, refresh } = await useFetch('/api/admin/users')
 const { data: rooms } = await useFetch('/api/admin/classes')
@@ -23,11 +24,11 @@ const tab = ref('staff')
 <template>
   <div class="space-y-4">
     <div class="flex items-center gap-3">
-      <h1 class="text-xl font-semibold">People</h1>
+      <h1 class="text-xl font-semibold">{{ t('people.title') }}</h1>
       <div class="ml-auto flex gap-2">
-        <button class="sc-btn-primary" @click="showAdd = true">+ Add a person</button>
-        <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ Import staff</NuxtLink>
-        <a href="/api/admin/export?report=staff" class="sc-btn-secondary">↧ Export</a>
+        <button class="sc-btn-primary" @click="showAdd = true">+ {{ t('people.addPerson') }}</button>
+        <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ {{ t('people.importStaff') }}</NuxtLink>
+        <a href="/api/admin/export?report=staff" class="sc-btn-secondary">↧ {{ t('children.exportBtn') }}</a>
       </div>
     </div>
     <p v-if="ok" class="sc-card border-sc-success-700 bg-[#E8F5EF] text-sc-success-700 p-3">✓ {{ ok }}</p>
@@ -37,23 +38,23 @@ const tab = ref('staff')
 
     <div v-if="showAdd" class="fixed inset-0 bg-black/40 overflow-y-auto p-4 z-50" @click.self="showAdd=false">
       <div class="sc-card p-6 w-full max-w-2xl mx-auto my-4 space-y-3">
-        <h2 class="text-lg font-semibold">Add a person</h2>
+        <h2 class="text-lg font-semibold">{{ t('people.addPerson') }}</h2>
         <p class="sc-hint">For one person. For a whole staff list, use <NuxtLink to="/admin/import" class="text-sc-orange-700">Import</NuxtLink>.</p>
         <div class="grid sm:grid-cols-2 gap-3">
           <div>
-            <label class="sc-label" for="ro">Role</label>
+            <label class="sc-label" for="ro">{{ t('people.role') }}</label>
             <select id="ro" v-model="f.role" class="sc-input">
               <option value="TEACHER">Teacher</option><option value="ADMIN">Admin</option><option value="PARENT">Parent</option>
             </select>
           </div>
-          <div><label class="sc-label" for="fn">Full name</label><input id="fn" v-model="f.full_name" class="sc-input" /></div>
-          <div><label class="sc-label" for="em">Email (their login)</label><input id="em" v-model="f.email" type="email" class="sc-input" /></div>
-          <div><label class="sc-label" for="ph">Phone</label><input id="ph" v-model="f.phone" class="sc-input tnum" /></div>
-          <div><label class="sc-label" for="ic">IC number</label><input id="ic" v-model="f.ic_number" class="sc-input tnum" /></div>
+          <div><label class="sc-label" for="fn">{{ t('common.name') }}</label><input id="fn" v-model="f.full_name" class="sc-input" /></div>
+          <div><label class="sc-label" for="em">{{ t('people.theirLogin') }}</label><input id="em" v-model="f.email" type="email" class="sc-input" /></div>
+          <div><label class="sc-label" for="ph">{{ t('common.phone') }}</label><input id="ph" v-model="f.phone" class="sc-input tnum" /></div>
+          <div><label class="sc-label" for="ic">{{ t('people.icNumber') }}</label><input id="ic" v-model="f.ic_number" class="sc-input tnum" /></div>
         </div>
 
         <div v-if="f.role !== 'PARENT'">
-          <span class="sc-label">Classrooms they teach</span>
+          <span class="sc-label">{{ t('people.classroomsTaught') }}</span>
           <div class="flex flex-wrap gap-2">
             <label v-for="r in rooms" :key="r.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
                    :class="f.classroomIds.includes(r.id) ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
@@ -63,7 +64,7 @@ const tab = ref('staff')
         </div>
 
         <div v-else>
-          <span class="sc-label">Link to children</span>
+          <span class="sc-label">{{ t('people.linkChildren') }}</span>
           <div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
             <label v-for="c in children" :key="c.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
                    :class="f.childIds.includes(c.id) ? 'bg-sc-honey-100 border-sc-honey text-sc-warning-700' : 'border-sc-n300'">
@@ -73,21 +74,21 @@ const tab = ref('staff')
         </div>
 
         <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
-          <button class="sc-btn-secondary" @click="showAdd=false">Cancel</button>
-          <button class="sc-btn-primary" :disabled="busy || !f.full_name || !f.email" @click="save">{{ busy ? 'Saving…' : 'Add person' }}</button>
+          <button class="sc-btn-secondary" @click="showAdd=false">{{ t('common.cancel') }}</button>
+          <button class="sc-btn-primary" :disabled="busy || !f.full_name || !f.email" @click="save">{{ busy ? t('common.saving') : t('people.addPerson') }}</button>
         </div>
       </div>
     </div>
 
     <div class="flex gap-1 border-b border-sc-n200">
-      <button v-for="t in [['staff','Staff',staff.length],['parents','Parents',parents.length]]" :key="t[0]"
+      <button v-for="t in [['staff', t('people.staff'), staff.length], ['parents', t('people.parents'), parents.length]]" :key="t[0]"
         class="px-4 py-2 text-sm border-b-2 -mb-px"
         :class="tab===t[0] ? 'border-sc-orange text-sc-orange-700 font-medium' : 'border-transparent text-sc-n500'"
         @click="tab=t[0]">{{ t[1] }} ({{ t[2] }})</button>
     </div>
     <div class="sc-card overflow-x-auto">
       <table class="sc-table">
-        <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th>Classrooms</th><th>Access</th><th></th></tr></thead>
+        <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('common.email') }}</th><th>{{ t('common.phone') }}</th><th>{{ t('people.role') }}</th><th>{{ t('common.status') }}</th><th>{{ t('people.classrooms') }}</th><th>{{ t('people.access') }}</th><th></th></tr></thead>
         <tbody>
           <tr v-for="u in (tab==='staff' ? staff : parents)" :key="u.id">
             <td class="font-medium text-sc-n900">{{ u.full_name }}</td>
@@ -97,9 +98,9 @@ const tab = ref('staff')
             <td><span :class="u.status==='ACTIVE' ? 'sc-chip-success' : u.status==='PENDING' ? 'sc-chip-warning' : 'sc-chip-danger'">{{ u.status.toLowerCase() }}</span></td>
             <td>{{ u.classrooms.join(', ') || '—' }}</td>
             <td>
-              <span v-if="u.must_change_pw" class="sc-chip-warning">Invitation pending</span>
-              <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">Last in {{ new Date(u.last_login_at).toLocaleDateString('en-GB') }}</span>
-              <span v-else class="text-[12px] text-sc-n500">Never signed in</span>
+              <span v-if="u.must_change_pw" class="sc-chip-warning">{{ t('people.invitationPending') }}</span>
+              <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">{{ t('people.lastIn') }} {{ new Date(u.last_login_at).toLocaleDateString('en-GB') }}</span>
+              <span v-else class="text-[12px] text-sc-n500">{{ t('people.neverSignedIn') }}</span>
             </td>
             <td class="text-right">
               <button class="sc-btn-ghost h-8 w-8 px-0" :title="`View ${u.full_name}`"

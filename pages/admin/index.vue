@@ -1,6 +1,7 @@
 <script setup>
 definePageMeta({ title: 'Dashboard' })
 const { user } = useAuth()
+const { t } = useLang()
 const { data: s } = await useFetch('/api/admin/stats')
 const { data: news } = await useFetch('/api/announcements')
 const { data: audit } = await useFetch('/api/admin/audit', { query: { limit: 8 } })
@@ -13,8 +14,8 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-xl font-semibold">Centre overview</h1>
-      <p class="text-[13px] text-sc-n700">Signed in as {{ user?.full_name }}</p>
+      <h1 class="text-xl font-semibold">{{ t('dashboard.centreOverview') }}</h1>
+      <p class="text-[13px] text-sc-n700">{{ t('common.signedInAs') }} {{ user?.full_name }}</p>
       <p class="sc-hint">{{ new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) }}</p>
     </div>
 
@@ -51,22 +52,22 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
     <!-- headline numbers -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="sc-card p-4">
-        <div class="text-[13px] text-sc-n500">Children enrolled</div>
+        <div class="text-[13px] text-sc-n500">{{ t('dashboard.childrenEnrolled') }}</div>
         <div class="text-3xl font-semibold mt-1">{{ h.children }}</div>
         <div class="text-[12px] text-sc-n500 mt-1">{{ h.classrooms }} classrooms</div>
       </div>
       <div class="sc-card p-4">
-        <div class="text-[13px] text-sc-n500">In today</div>
+        <div class="text-[13px] text-sc-n500">{{ t('dashboard.inToday') }}</div>
         <div class="text-3xl font-semibold mt-1 text-sc-success-700">{{ h.present }}</div>
         <div class="text-[12px] text-sc-n500 mt-1">{{ h.out }} gone home · {{ h.absent }} absent · {{ h.notArrived }} not arrived</div>
       </div>
       <div class="sc-card p-4">
-        <div class="text-[13px] text-sc-n500">People</div>
+        <div class="text-[13px] text-sc-n500">{{ t('dashboard.people') }}</div>
         <div class="text-3xl font-semibold mt-1">{{ h.staff }}</div>
         <div class="text-[12px] text-sc-n500 mt-1">staff · {{ h.parents }} parent accounts</div>
       </div>
       <div v-if="s?.finance" class="sc-card p-4">
-        <div class="text-[13px] text-sc-n500">Outstanding fees</div>
+        <div class="text-[13px] text-sc-n500">{{ t('dashboard.outstandingFees') }}</div>
         <div class="text-3xl font-semibold mt-1 tnum" :class="s.finance.outstanding > 0 ? 'text-sc-warning-700' : ''">{{ money(s.finance.outstanding) }}</div>
         <div class="text-[12px] text-sc-n500 mt-1">{{ money(s.finance.collected) }} collected of {{ money(s.finance.billed) }}</div>
       </div>
@@ -75,8 +76,8 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
     <div class="grid lg:grid-cols-3 gap-6">
       <section class="sc-card p-4 lg:col-span-2">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="font-semibold">Attendance, last 14 days</h2>
-          <NuxtLink to="/staff/attendance" class="text-[13px] text-sc-orange-700">Register</NuxtLink>
+          <h2 class="font-semibold">{{ t('dashboard.attendance14') }}</h2>
+          <NuxtLink to="/staff/attendance" class="text-[13px] text-sc-orange-700">{{ t('nav.attendance') }}</NuxtLink>
         </div>
         <Sparkbars :data="s?.trend || []" :height="80" />
         <div class="flex justify-between text-[11px] text-sc-n500 mt-1">
@@ -86,7 +87,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
       </section>
 
       <section class="sc-card p-4">
-        <h2 class="font-semibold mb-3">Age spread</h2>
+        <h2 class="font-semibold mb-3">{{ t('dashboard.ageSpread') }}</h2>
         <div class="space-y-2">
           <div v-for="b in s?.ageBands" :key="b.band" class="flex items-center gap-2">
             <span class="w-10 text-[12px] text-sc-n500 tnum">{{ b.band }}y</span>
@@ -102,11 +103,11 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
     <div class="grid lg:grid-cols-2 gap-6">
       <section class="sc-card">
         <header class="px-4 py-3 border-b border-sc-n200 flex items-center justify-between">
-          <h2 class="font-semibold">Classroom occupancy</h2>
-          <NuxtLink to="/admin/classes" class="text-[13px] text-sc-orange-700">Manage</NuxtLink>
+          <h2 class="font-semibold">{{ t('dashboard.classroomOccupancy') }}</h2>
+          <NuxtLink to="/admin/classes" class="text-[13px] text-sc-orange-700">{{ t('common.view') }}</NuxtLink>
         </header>
         <table class="sc-table">
-          <thead><tr><th>Classroom</th><th>Program</th><th class="w-40">Fill</th><th class="text-right">Enrolled</th></tr></thead>
+          <thead><tr><th>{{ t('common.classroom') }}</th><th>{{ t('children.program') }}</th><th class="w-40"></th><th class="text-right">{{ t('classes.enrolled') }}</th></tr></thead>
           <tbody>
             <tr v-for="r in s?.classrooms" :key="r.id">
               <td class="font-medium text-sc-n900">{{ r.name }}</td>
@@ -125,8 +126,8 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
 
       <section class="sc-card">
         <header class="px-4 py-3 border-b border-sc-n200 flex items-center justify-between">
-          <h2 class="font-semibold">Parent notes needing attention</h2>
-          <NuxtLink to="/staff/memos" class="text-[13px] text-sc-orange-700">All notes</NuxtLink>
+          <h2 class="font-semibold">{{ t('dashboard.notesNeedingAttention') }}</h2>
+          <NuxtLink to="/staff/memos" class="text-[13px] text-sc-orange-700">{{ t('common.all') }}</NuxtLink>
         </header>
         <ul class="divide-y divide-sc-n200 max-h-64 overflow-y-auto">
           <li v-for="m in memos?.slice(0,6)" :key="m.id" class="px-4 py-2.5">
@@ -138,15 +139,15 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
             </div>
             <p class="text-[13px] text-sc-n700 line-clamp-2">{{ m.body }}</p>
           </li>
-          <li v-if="!memos?.length" class="px-4 py-8 text-center text-sc-n500 text-[13px]">Nothing outstanding.</li>
+          <li v-if="!memos?.length" class="px-4 py-8 text-center text-sc-n500 text-[13px]">{{ t('dashboard.nothingOutstanding') }}</li>
         </ul>
       </section>
     </div>
 
     <section class="sc-card">
       <header class="px-4 py-3 border-b border-sc-n200 flex items-center justify-between">
-        <h2 class="font-semibold">Recent system activity</h2>
-        <NuxtLink to="/admin/audit" class="text-[13px] text-sc-orange-700">Audit log</NuxtLink>
+        <h2 class="font-semibold">{{ t('dashboard.recentActivity') }}</h2>
+        <NuxtLink to="/admin/audit" class="text-[13px] text-sc-orange-700">{{ t('nav.auditLog') }}</NuxtLink>
       </header>
       <ul class="divide-y divide-sc-n200">
         <li v-for="a in audit?.rows" :key="a.id" class="px-4 py-2.5 flex items-center gap-3">

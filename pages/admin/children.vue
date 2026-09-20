@@ -1,4 +1,5 @@
 <script setup>
+const { t } = useLang()
 definePageMeta({ title: 'Children' })
 const q = ref(''); const room = ref('')
 const { data: rooms } = await useFetch('/api/admin/classes')
@@ -26,28 +27,28 @@ function exportUnmasked() {
 <template>
   <div class="space-y-4">
     <div class="flex items-center gap-3 flex-wrap">
-      <h1 class="text-xl font-semibold">Children</h1>
+      <h1 class="text-xl font-semibold">{{ t('children.title') }}</h1>
       <span class="sc-chip-neutral">{{ children?.length || 0 }}</span>
       <div class="ml-auto flex gap-2">
         <template v-if="isAdmin">
-          <button class="sc-btn-primary" @click="showAdd = true">+ Add a child</button>
-          <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ Import from Excel</NuxtLink>
-          <a :href="exportUrl()" class="sc-btn-secondary">↧ Export</a>
-          <a :href="exportUrl('import')" class="sc-btn-secondary" title="Same columns as the import template, so you can edit and re-import">↧ Export in import format</a>
-          <button class="sc-btn-ghost" @click="showUnmask = true">Export with full IDs</button>
+          <button class="sc-btn-primary" @click="showAdd = true">+ {{ t('children.addChild') }}</button>
+          <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ {{ t('children.importExcel') }}</NuxtLink>
+          <a :href="exportUrl()" class="sc-btn-secondary">↧ {{ t('children.exportBtn') }}</a>
+          <a :href="exportUrl('import')" class="sc-btn-secondary" title="Same columns as the import template, so you can edit and re-import">↧ {{ t('children.exportImportFormat') }}</a>
+          <button class="sc-btn-ghost" @click="showUnmask = true">{{ t('children.exportFullIds') }}</button>
         </template>
       </div>
     </div>
 
     <div class="sc-card p-3 flex gap-3 flex-wrap items-end">
       <div class="flex-1 min-w-[220px]">
-        <label class="sc-label" for="s">Search</label>
-        <input id="s" v-model="q" class="sc-input" placeholder="Name, nickname or MyKid" />
+        <label class="sc-label" for="s">{{ t('common.search') }}</label>
+        <input id="s" v-model="q" class="sc-input" :placeholder="t('children.searchPlaceholder')" />
       </div>
       <div class="min-w-[180px]">
-        <label class="sc-label" for="r">Classroom</label>
+        <label class="sc-label" for="r">{{ t('common.classroom') }}</label>
         <select id="r" v-model="room" class="sc-input">
-          <option value="">All classrooms</option>
+          <option value="">{{ t('common.allClassrooms') }}</option>
           <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
         </select>
       </div>
@@ -57,8 +58,8 @@ function exportUnmasked() {
       <table class="sc-table">
         <thead>
           <tr>
-            <th>Child</th><th v-if="isAdmin">MyKid</th><th>Age</th><th>Classroom</th>
-            <th>Program</th><th>Guardian</th><th>Health</th><th v-if="isAdmin">Source</th><th></th>
+            <th>{{ t('common.child') }}</th><th v-if="isAdmin">{{ t('children.mykid') }}</th><th>{{ t('children.age') }}</th><th>{{ t('common.classroom') }}</th>
+            <th>{{ t('children.program') }}</th><th>{{ t('children.guardian') }}</th><th>{{ t('children.health') }}</th><th v-if="isAdmin">{{ t('children.source') }}</th><th></th>
           </tr>
         </thead>
         <tbody>
@@ -82,12 +83,12 @@ function exportUnmasked() {
             </td>
             <td>
               <span v-if="c.allergies" class="sc-chip-danger">⚠ {{ c.allergies }}</span>
-              <span v-if="!c.photo_consent" class="sc-chip-neutral ml-1">No photos</span>
+              <span v-if="!c.photo_consent" class="sc-chip-neutral ml-1">{{ t('children.noPhotos') }}</span>
             </td>
             <td v-if="isAdmin">
-              <span v-if="c.import_batch_id" class="sc-chip-info">Imported</span>
-              <span v-else-if="c.source==='PARENT'" class="sc-chip-honey">By parent</span>
-              <span v-else class="sc-chip-neutral">Manual</span>
+              <span v-if="c.import_batch_id" class="sc-chip-info">{{ t('children.imported') }}</span>
+              <span v-else-if="c.source==='PARENT'" class="sc-chip-honey">{{ t('children.byParent') }}</span>
+              <span v-else class="sc-chip-neutral">{{ t('children.manual') }}</span>
             </td>
             <td class="text-right">
               <button class="sc-btn-ghost h-8 w-8 px-0" :title="`View ${c.full_name}`"
@@ -96,9 +97,9 @@ function exportUnmasked() {
           </tr>
           <tr v-if="!children?.length">
             <td colspan="9" class="text-center py-12">
-              <div class="text-sc-n500 mb-3">No children yet.</div>
+              <div class="text-sc-n500 mb-3">{{ t('children.none') }}</div>
               <div class="flex gap-2 justify-center">
-                <button class="sc-btn-primary" @click="showAdd = true">+ Add a child</button>
+                <button class="sc-btn-primary" @click="showAdd = true">+ {{ t('children.addChild') }}</button>
                 <NuxtLink to="/admin/import" class="sc-btn-secondary">Import from Excel</NuxtLink>
               </div>
             </td>
@@ -119,12 +120,12 @@ function exportUnmasked() {
 
     <div v-if="showUnmask" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="showUnmask=false">
       <div class="sc-card p-5 w-full max-w-md">
-        <h2 class="font-semibold mb-1">Export with full ID numbers</h2>
-        <p class="sc-hint mb-3">MyKid numbers are masked by default. A full-ID export is recorded in the audit log against your name.</p>
-        <label class="sc-label" for="why">Reason (required)</label>
+        <h2 class="font-semibold mb-1">{{ t('children.unmaskTitle') }}</h2>
+        <p class="sc-hint mb-3">{{ t('children.unmaskHint') }}</p>
+        <label class="sc-label" for="why">{{ t('children.unmaskReason') }}</label>
         <input id="why" v-model="reason" class="sc-input" placeholder="e.g. JKM annual inspection submission" />
         <div class="flex gap-2 justify-end mt-4">
-          <button class="sc-btn-secondary" @click="showUnmask=false">Cancel</button>
+          <button class="sc-btn-secondary" @click="showUnmask=false">{{ t('common.cancel') }}</button>
           <button class="sc-btn-danger" :disabled="reason.trim().length<5" @click="exportUnmasked">Export with full IDs</button>
         </div>
       </div>
