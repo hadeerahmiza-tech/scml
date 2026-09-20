@@ -1,0 +1,206 @@
+<script setup>
+const props = defineProps({ childId: Number })
+const emit = defineEmits(['close'])
+const { data: c, pending, refresh } = await useFetch('/api/staff/child-detail', { query: { id: props.childId } })
+const { user } = useAuth()
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const adding = ref(false); const busy = ref(false); const err = ref('')
+const np = reactive({ name:'', relationship:'GRANDPARENT', phone:'', ic_number:'', nfc_uid:'', note:'' })
+const MAX = 3
+
+async function addPickup() {
+  err.value=''; busy.value=true
+  try {
+    await $fetch('/api/admin/pickups', { method:'POST', body:{ childId: props.childId, ...np } })
+    Object.assign(np, { name:'', phone:'', ic_number:'', nfc_uid:'', note:'' })
+    adding.value = false
+    await refresh()
+  } catch(e){ err.value = e?.data?.message || 'Could not add.' }
+  finally { busy.value=false }
+}
+const photoBusy = ref(false); const photoErr = ref('')
+async function uploadPhoto(e) {
+  const file = e.target.files?.[0]
+  if (!file) return
+  photoErr.value = ''; photoBusy.value = true
+  try {
+    const fd = new FormData()
+    fd.append('childId', props.childId)
+    fd.append('photo', file)
+    await $fetch('/api/staff/child-photo', { method: 'POST', body: fd })
+    await refresh()
+  } catch (err) { photoErr.value = err?.data?.message || 'Could not upload the photo.' }
+  finally { photoBusy.value = false; e.target.value = '' }
+}
+
+async function removePickup(id) {
+  if (!confirm('Remove this person from the authorised list?')) return
+  await $fetch('/api/admin/pickups', { method:'POST', body:{ childId: props.childId, remove: id } })
+  await refresh()
+}
+const t = (x) => x ? new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'
+const d = (x) => new Date(x).toLocaleDateString('en-GB')
+const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉', DRINK:'○', BATH:'≋', MEDICATION:'✚' }
+</script>
+
+<template>
+  <div class="fixed inset-0 bg-black/40 z-50 flex justify-end" @click.self="emit('close')">
+    <aside class="w-full max-w-lg bg-white h-full overflow-y-auto shadow-xl">
+      <header class="sticky top-0 bg-white border-b border-sc-n200 px-5 py-3 flex items-center gap-3 z-10">
+        <ChildAvatar :name="c?.nickname || c?.full_name || ''" :file-id="c?.photo_file_id" :size="40" />
+        <div class="min-w-0">
+          <h2 class="font-semibold text-sc-n900 truncate">{{ c?.full_name }}</h2>
+          <p class="text-[12px] text-sc-n500">{{ c?.classroom }} · {{ c?.age }}</p>
+        </div>
+        <button class="sc-btn-secondary h-8 ml-auto" @click="emit('close')">Close</button>
+      </header>
+
+      <div v-if="pending" class="p-5 text-sc-n500">Loading…</div>
+      <div v-else-if="c" class="p-5 space-y-5">
+        <p v-if="c.allergies" class="sc-chip-danger w-full justify-start">⚠ Allergy: {{ c.allergies }}</p>
+
+        <section class="flex items-center gap-4">
+          <ChildAvatar :name="c.nickname || c.full_name" :file-id="c.photo_file_id" :size="72" />
+          <div class="min-w-0">
+            <h3 class="font-semibold text-sc-n900 mb-1">Profile photo</h3>
+            <p v-if="!c.photo_consent" class="sc-hint">
+              No photo consent on file — turn it on before adding a photo.
+            </p>
+            <template v-else>
+              <label class="sc-btn-secondary h-8 cursor-pointer inline-flex">
+                {{ photoBusy ? 'Uploading…' : c.photo_file_id ? 'Replace photo' : 'Add photo' }}
+                <input type="file" accept="image/*" class="hidden" :disabled="photoBusy" @change="uploadPhoto" />
+              </label>
+              <p class="sc-hint mt-1">Location data is stripped automatically.</p>
+            </template>
+            <p v-if="photoErr" class="text-[13px] text-sc-danger-700 mt-1">⚠ {{ photoErr }}</p>
+          </div>
+        </section>
+
+        <section>
+          <h3 class="font-semibold text-sc-n900 mb-2">Who may collect {{ c.nickname }}</h3>
+          <ul class="space-y-2">
+            <li v-for="(g,i) in c.guardians" :key="'g'+i" class="border border-sc-n200 rounded-md p-2.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <strong class="text-sc-n900">{{ g.name }}</strong>
+                <span class="sc-chip-neutral">{{ g.relationship.toLowerCase() }}</span>
+                <span v-if="g.is_primary" class="sc-chip-honey">main contact</span>
+                <span v-if="!g.can_pickup" class="sc-chip-danger">not allowed to collect</span>
+              </div>
+              <div v-if="g.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ g.phone }}</div>
+            </li>
+            <li v-for="p in c.pickups" :key="'p'+p.id" class="border border-sc-n200 rounded-md p-2.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <strong class="text-sc-n900">{{ p.name }}</strong>
+                <span class="sc-chip-neutral">{{ p.relationship.toLowerCase() }}</span>
+                <span class="sc-chip-info">authorised #{{ p.priority }}</span>
+                <span v-if="p.has_card" class="sc-chip-success" title="Has an NFC card and can tap to collect">has card</span>
+                <span v-if="!p.is_active" class="sc-chip-danger">suspended</span>
+              </div>
+              <div v-if="p.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ p.phone }}</div>
+              <div v-if="p.note" class="text-[13px] text-sc-n700">{{ p.note }}</div>
+              <button v-if="isAdmin" class="text-[12px] text-sc-danger-700 mt-1" @click="removePickup(p.id)">Remove</button>
+            </li>
+          </ul>
+          <p v-if="!c.pickups.length" class="sc-hint mt-1">No extra authorised people. Only the guardians above may collect.</p>
+          <p v-if="!c.can_see_contact" class="sc-hint mt-2">Phone numbers and ID numbers are only shown to admins.</p>
+
+          <div v-if="isAdmin" class="mt-3">
+            <p v-if="err" class="text-[13px] text-sc-danger-700 mb-2">⚠ {{ err }}</p>
+            <button v-if="!adding && c.pickups.length < MAX" class="sc-btn-secondary h-9" @click="adding = true">
+              + Add an authorised person ({{ c.pickups.length }}/{{ MAX }})
+            </button>
+            <p v-else-if="!adding" class="sc-hint">Maximum of {{ MAX }} authorised people. Remove one to add another.</p>
+
+            <div v-if="adding" class="border border-sc-n200 rounded-md p-3 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="sc-label" for="pn">Name</label><input id="pn" v-model="np.name" class="sc-input h-9" /></div>
+                <div>
+                  <label class="sc-label" for="pr">Relationship</label>
+                  <select id="pr" v-model="np.relationship" class="sc-input h-9">
+                    <option>GRANDPARENT</option><option>AUNT</option><option>UNCLE</option>
+                    <option>SIBLING</option><option>DRIVER</option><option>NANNY</option><option>OTHER</option>
+                  </select>
+                </div>
+                <div><label class="sc-label" for="pp">Phone</label><input id="pp" v-model="np.phone" class="sc-input h-9 tnum" /></div>
+                <div><label class="sc-label" for="pi">IC number</label><input id="pi" v-model="np.ic_number" class="sc-input h-9 tnum" /></div>
+              </div>
+              <div>
+                <label class="sc-label" for="pu">NFC card UID</label>
+                <input id="pu" v-model="np.nfc_uid" class="sc-input h-9" placeholder="Optional — they tap this to collect" />
+                <p class="sc-hint mt-1">With a card they tap at the door and the child is checked out automatically.</p>
+              </div>
+              <div><label class="sc-label" for="po">Note</label><input id="po" v-model="np.note" class="sc-input h-9" placeholder="e.g. Tuesdays and Thursdays only" /></div>
+              <div class="flex gap-2 justify-end">
+                <button class="sc-btn-secondary h-9" @click="adding = false">Cancel</button>
+                <button class="sc-btn-primary h-9" :disabled="busy || !np.name || !np.phone" @click="addPickup">Add</button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="c.emergency.length" class="mt-3">
+            <h4 class="text-[13px] font-semibold text-sc-n700 mb-1">Emergency contact</h4>
+            <div v-for="(e,i) in c.emergency" :key="i" class="text-[13px]">
+              {{ e.name }} ({{ e.relationship.toLowerCase() }}) <span v-if="e.phone" class="tnum text-sc-n500">· {{ e.phone }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h3 class="font-semibold text-sc-n900 mb-2">Recent days</h3>
+          <table class="sc-table">
+            <thead><tr><th>Date</th><th>In</th><th>Out</th><th>Temp</th><th>Collected by</th></tr></thead>
+            <tbody>
+              <tr v-for="(a,i) in c.attendance" :key="i">
+                <td class="tnum text-sc-n500">{{ d(a.date) }}</td>
+                <td class="tnum">
+                  {{ t(a.check_in_at) }}
+                  <span v-if="a.check_in_method" class="sc-chip-neutral">{{ a.check_in_method }}</span>
+                </td>
+                <td class="tnum">{{ t(a.check_out_at) }}</td>
+                <td class="tnum"><span :class="a.is_fever && 'sc-chip-danger'">{{ a.temperature ? a.temperature + '°' : '—' }}</span></td>
+                <td class="text-[13px] text-sc-n700">{{ a.picked_up_by || (a.absent_reason ? 'absent — ' + a.absent_reason : '—') }}</td>
+              </tr>
+              <tr v-if="!c.attendance.length"><td colspan="5" class="text-center py-4 text-sc-n500">No attendance yet.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section v-if="c.care.length">
+          <h3 class="font-semibold text-sc-n900 mb-2">Care log</h3>
+          <ul class="space-y-1">
+            <li v-for="(l,i) in c.care" :key="i" class="text-[13px] flex gap-2">
+              <span>{{ careIcon[l.type] }}</span>
+              <span>{{ l.meal_slot ? l.meal_slot.replace('_',' ').toLowerCase() : l.type.toLowerCase() }}</span>
+              <span v-if="l.intake" class="text-sc-n500">ate {{ l.intake.toLowerCase() }}</span>
+              <span class="ml-auto text-sc-n500 tnum">{{ t(l.at) }}</span>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="c.openMemos.length">
+          <h3 class="font-semibold text-sc-n900 mb-2">Notes from the family</h3>
+          <div v-for="(m,i) in c.openMemos" :key="i" class="border-l-2 border-sc-orange pl-2 mb-2">
+            <span class="sc-chip-honey">{{ m.type.replace('_',' ').toLowerCase() }}</span>
+            <p class="text-[13px] text-sc-n700">{{ m.body }}</p>
+          </div>
+        </section>
+
+        <section>
+          <h3 class="font-semibold text-sc-n900 mb-2">Details</h3>
+          <dl class="text-[13px] space-y-1">
+            <div v-if="c.mykid_no" class="flex justify-between"><dt class="text-sc-n500">MyKid</dt><dd class="tnum">{{ c.mykid_no }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">Born</dt><dd class="tnum">{{ d(c.dob) }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">Programme</dt><dd>{{ c.program || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">Enrolled</dt><dd class="tnum">{{ d(c.enrolled_on) }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">Photo consent</dt><dd>{{ c.photo_consent ? 'yes' : 'no' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">NFC card</dt><dd>{{ c.has_card ? 'assigned' : 'none' }}</dd></div>
+            <div v-if="c.blood_type" class="flex justify-between"><dt class="text-sc-n500">Blood type</dt><dd>{{ c.blood_type }}</dd></div>
+          </dl>
+          <p v-if="c.medical_notes" class="text-[13px] mt-2"><strong>Medical:</strong> {{ c.medical_notes }}</p>
+          <p v-if="c.dietary_notes" class="text-[13px]"><strong>Diet:</strong> {{ c.dietary_notes }}</p>
+        </section>
+      </div>
+    </aside>
+  </div>
+</template>

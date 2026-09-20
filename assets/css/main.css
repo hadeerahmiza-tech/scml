@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens — Section 5.3 of the build instructions.
+   Console skin = corporate neutral. Family skin = warmer, for parents. */
+:root {
+  --sc-canvas: #F7F9FB;
+  --sc-surface: #FFFFFF;
+  --sc-radius: 8px;
+  --sc-text: #3C444D;
+  --sc-heading: #1B1F24;
+}
+[data-skin='family'] {
+  --sc-canvas: #FFFAF2;
+  --sc-radius: 12px;
+}
+
+html { color-scheme: light; }
+body {
+  background: var(--sc-canvas);
+  color: var(--sc-text);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { color: var(--sc-heading); font-weight: 600; }
+
+/* Numbers in tables must line up */
+.tnum, table td, table th { font-variant-numeric: tabular-nums; }
+
+/* Focus ring — never removed (Section 5.3) */
+*:focus-visible {
+  outline: 2px solid #B84A0F;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@layer components {
+  .sc-card {
+    @apply bg-white border border-sc-n200 rounded-lg;
+  }
+  /* Primary button uses orange-700: 5.22:1 on white. Brand orange fails AA for text. */
+  .sc-btn {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md font-medium text-sm
+           transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .sc-btn-primary { @apply sc-btn bg-sc-orange-700 text-white hover:bg-sc-orange-600; }
+  .sc-btn-secondary { @apply sc-btn bg-white text-sc-n700 border border-sc-n300 hover:bg-sc-n50; }
+  .sc-btn-ghost { @apply sc-btn text-sc-orange-700 hover:bg-sc-orange-50; }
+  .sc-btn-danger { @apply sc-btn bg-sc-danger-700 text-white hover:opacity-90; }
+
+  .sc-input {
+    @apply w-full h-10 px-3 rounded-md border border-sc-n300 bg-white text-sm text-sc-n900
+           placeholder:text-sc-n500 focus:border-sc-orange-700;
+  }
+  .sc-label { @apply block text-sm font-medium text-sc-n700 mb-1.5; }
+  .sc-hint { @apply text-[13px] text-sc-n500; }
+
+  .sc-table { @apply w-full text-sm border-collapse; }
+  .sc-table thead th {
+    @apply bg-sc-n100 text-left text-[13px] font-semibold text-sc-n700 px-3 py-2.5
+           border-b border-sc-n200 whitespace-nowrap;
+  }
+  .sc-table tbody td { @apply px-3 border-b border-sc-n200 text-sc-n700; height: 44px; }
+  .sc-table tbody tr:hover { @apply bg-sc-n50; }
+
+  .sc-chip {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium whitespace-nowrap;
+  }
+  /* Status chips always carry a word, never colour alone */
+  .sc-chip-success { @apply sc-chip bg-[#E8F5EF] text-sc-success-700; }
+  .sc-chip-warning { @apply sc-chip bg-sc-honey-100 text-sc-warning-700; }
+  .sc-chip-danger  { @apply sc-chip bg-[#FCEAE7] text-sc-danger-700; }
+  .sc-chip-info    { @apply sc-chip bg-[#E7F1F4] text-sc-info-700; }
+  .sc-chip-neutral { @apply sc-chip bg-sc-n100 text-sc-n700; }
+  .sc-chip-honey   { @apply sc-chip bg-sc-honey-100 text-sc-warning-700; }
+
+  /* Kindergarten accent #2: hexagon child avatars, and nowhere else */
+  .sc-hex {
+    clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+    @apply bg-sc-honey-100 object-cover;
+  }
+}

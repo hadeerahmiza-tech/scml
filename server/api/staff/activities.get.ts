@@ -1,0 +1,27 @@
+import { requireStaff } from '~~/server/utils/auth'
+import { prisma } from '~~/server/utils/prisma'
+export default defineEventHandler(async (event) => {
+  requireStaff(event)
+  const q = getQuery(event)
+  const where: any = { deleted_at: null }
+  if (q.classroomId) where.classroom_id = Number(q.classroomId)
+  if (q.childId) where.OR = [{ child_id: Number(q.childId) }, { participants: { some: { child_id: Number(q.childId) } } }]
+  if (q.date) where.date = new Date(String(q.date))
+  const acts = await prisma.activity.findMany({
+    where, orderBy: [{ date: 'desc' }, { id: 'desc' }], take: 100,
+    include: {
+      classroom: true, child: true,
+      domains: { include: { domain: true } },
+      participants: { include: { child: true } },
+      photos: true,
+    },
+  })
+  return acts.map((a) => ({
+    id: a.id, scope: a.scope, date: a.date, title: a.title, description: a.description,
+    start_time: a.start_time, end_time: a.end_time,
+    classroom: a.classroom?.name ?? null, child: a.child?.full_name ?? null,
+    domains: a.domains.map((d) => ({ code: d.domain.code, name: d.domain.name_en, bm: d.domain.name_bm })),
+    participants: a.participants.map((p) => ({ id: p.child_id, name: p.child.full_name, nickname: p.child.nickname, note: p.note })),
+    photos: a.photos.map((ph) => ({ id: ph.id, file_id: ph.file_id })),
+  }))
+})

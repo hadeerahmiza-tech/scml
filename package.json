@@ -1,0 +1,34 @@
+{
+  "name": "sicomel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "prisma generate && nuxt build",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "db:push": "prisma db push",
+    "db:seed": "node prisma/seed.js",
+    "db:studio": "prisma studio",
+    "setup": "prisma generate && prisma db push && node prisma/seed.js",
+    "vercel-build": "prisma generate && prisma migrate deploy && nuxt build",
+    "db:deploy": "prisma migrate deploy",
+    "db:migrate": "prisma migrate dev",
+    "create-admin": "node prisma/create-admin.js"
+  },
+  "devDependencies": {
+    "@nuxtjs/tailwindcss": "^6.12.2",
+    "nuxt": "^3.14.0",
+    "prisma": "^5.22.0"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "@vercel/blob": "^2.8.0",
+    "bcryptjs": "^2.4.3",
+    "dayjs": "^1.11.13",
+    "exceljs": "^4.4.0",
+    "jsonwebtoken": "^9.0.2",
+    "sharp": "^0.35.4",
+    "zod": "^3.23.8"
+  }
+}

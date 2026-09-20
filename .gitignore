@@ -1,0 +1,21 @@
+# dependencies & build output
+node_modules
+.nuxt
+.output
+dist
+.vercel
+
+# secrets — never commit these
+.env
+.env.*
+!.env.example
+
+# uploaded files (photos, spreadsheets) live in Blob storage in production
+storage/uploads/*
+storage/imports/*
+storage/exports/*
+!storage/**/.gitkeep
+
+# os noise
+.DS_Store
+*.log

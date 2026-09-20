@@ -1,0 +1,113 @@
+<script setup>
+definePageMeta({ title: 'People' })
+const { data: users, refresh } = await useFetch('/api/admin/users')
+const { data: rooms } = await useFetch('/api/admin/classes')
+const { data: children } = await useFetch('/api/admin/children')
+const showAdd = ref(false); const busy = ref(false); const err = ref(''); const ok = ref('')
+const preview = ref(null)
+const f = reactive({ full_name:'', email:'', phone:'', role:'TEACHER', ic_number:'', classroomIds:[], childIds:[], relationship:'MOTHER' })
+async function save() {
+  err.value=''; ok.value=''; busy.value=true
+  try {
+    const r = await $fetch('/api/admin/users', { method:'POST', body:{...f} })
+    ok.value = `${f.full_name} added. Starting password: ${r.starting_password} — they must change it at first sign-in.`
+    Object.assign(f, { full_name:'', email:'', phone:'', ic_number:'', classroomIds:[], childIds:[] })
+    showAdd.value = false; await refresh()
+  } catch(e){ err.value = e?.data?.message || 'Could not add.' }
+  finally { busy.value=false }
+}
+const staff = computed(() => (users.value || []).filter(u => u.role !== 'PARENT'))
+const parents = computed(() => (users.value || []).filter(u => u.role === 'PARENT'))
+const tab = ref('staff')
+</script>
+<template>
+  <div class="space-y-4">
+    <div class="flex items-center gap-3">
+      <h1 class="text-xl font-semibold">People</h1>
+      <div class="ml-auto flex gap-2">
+        <button class="sc-btn-primary" @click="showAdd = true">+ Add a person</button>
+        <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ Import staff</NuxtLink>
+        <a href="/api/admin/export?report=staff" class="sc-btn-secondary">↧ Export</a>
+      </div>
+    </div>
+    <p v-if="ok" class="sc-card border-sc-success-700 bg-[#E8F5EF] text-sc-success-700 p-3">✓ {{ ok }}</p>
+    <p v-if="err" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ err }}</p>
+
+    <ParentPreview v-if="preview" :user-id="preview" @close="preview = null" />
+
+    <div v-if="showAdd" class="fixed inset-0 bg-black/40 overflow-y-auto p-4 z-50" @click.self="showAdd=false">
+      <div class="sc-card p-6 w-full max-w-2xl mx-auto my-4 space-y-3">
+        <h2 class="text-lg font-semibold">Add a person</h2>
+        <p class="sc-hint">For one person. For a whole staff list, use <NuxtLink to="/admin/import" class="text-sc-orange-700">Import</NuxtLink>.</p>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="sc-label" for="ro">Role</label>
+            <select id="ro" v-model="f.role" class="sc-input">
+              <option value="TEACHER">Teacher</option><option value="ADMIN">Admin</option><option value="PARENT">Parent</option>
+            </select>
+          </div>
+          <div><label class="sc-label" for="fn">Full name</label><input id="fn" v-model="f.full_name" class="sc-input" /></div>
+          <div><label class="sc-label" for="em">Email (their login)</label><input id="em" v-model="f.email" type="email" class="sc-input" /></div>
+          <div><label class="sc-label" for="ph">Phone</label><input id="ph" v-model="f.phone" class="sc-input tnum" /></div>
+          <div><label class="sc-label" for="ic">IC number</label><input id="ic" v-model="f.ic_number" class="sc-input tnum" /></div>
+        </div>
+
+        <div v-if="f.role !== 'PARENT'">
+          <span class="sc-label">Classrooms they teach</span>
+          <div class="flex flex-wrap gap-2">
+            <label v-for="r in rooms" :key="r.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+                   :class="f.classroomIds.includes(r.id) ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
+              <input type="checkbox" :value="r.id" v-model="f.classroomIds" class="hidden" />{{ r.name }}
+            </label>
+          </div>
+        </div>
+
+        <div v-else>
+          <span class="sc-label">Link to children</span>
+          <div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
+            <label v-for="c in children" :key="c.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+                   :class="f.childIds.includes(c.id) ? 'bg-sc-honey-100 border-sc-honey text-sc-warning-700' : 'border-sc-n300'">
+              <input type="checkbox" :value="c.id" v-model="f.childIds" class="hidden" />{{ c.full_name }}
+            </label>
+          </div>
+        </div>
+
+        <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
+          <button class="sc-btn-secondary" @click="showAdd=false">Cancel</button>
+          <button class="sc-btn-primary" :disabled="busy || !f.full_name || !f.email" @click="save">{{ busy ? 'Saving…' : 'Add person' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex gap-1 border-b border-sc-n200">
+      <button v-for="t in [['staff','Staff',staff.length],['parents','Parents',parents.length]]" :key="t[0]"
+        class="px-4 py-2 text-sm border-b-2 -mb-px"
+        :class="tab===t[0] ? 'border-sc-orange text-sc-orange-700 font-medium' : 'border-transparent text-sc-n500'"
+        @click="tab=t[0]">{{ t[1] }} ({{ t[2] }})</button>
+    </div>
+    <div class="sc-card overflow-x-auto">
+      <table class="sc-table">
+        <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th>Classrooms</th><th>Access</th><th></th></tr></thead>
+        <tbody>
+          <tr v-for="u in (tab==='staff' ? staff : parents)" :key="u.id">
+            <td class="font-medium text-sc-n900">{{ u.full_name }}</td>
+            <td class="text-sc-n500">{{ u.email }}</td>
+            <td class="tnum text-sc-n500">{{ u.phone || '—' }}</td>
+            <td><span class="sc-chip-neutral">{{ u.role }}</span></td>
+            <td><span :class="u.status==='ACTIVE' ? 'sc-chip-success' : u.status==='PENDING' ? 'sc-chip-warning' : 'sc-chip-danger'">{{ u.status.toLowerCase() }}</span></td>
+            <td>{{ u.classrooms.join(', ') || '—' }}</td>
+            <td>
+              <span v-if="u.must_change_pw" class="sc-chip-warning">Invitation pending</span>
+              <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">Last in {{ new Date(u.last_login_at).toLocaleDateString('en-GB') }}</span>
+              <span v-else class="text-[12px] text-sc-n500">Never signed in</span>
+            </td>
+            <td class="text-right">
+              <button class="sc-btn-ghost h-8 w-8 px-0" :title="`View ${u.full_name}`"
+                      :aria-label="`View ${u.full_name}`" @click="preview = u.id"><IconView /></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>

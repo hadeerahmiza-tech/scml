@@ -1,0 +1,74 @@
+<script setup>
+definePageMeta({ title: 'Classrooms' })
+const { data: rooms, refresh } = await useFetch('/api/admin/classes')
+const { data: users } = await useFetch('/api/admin/users', { query: { role: 'TEACHER' } })
+const showAdd = ref(false); const busy = ref(false); const err = ref('')
+const f = reactive({ name:'', program:'TODDLER', capacity:12, notes:'', teacherIds:[] })
+const programs = ['BABY_1','BABY_2','TODDLER','PLAYSCHOOL','TADIKA','TRANSIT']
+async function save() {
+  err.value=''; busy.value=true
+  try {
+    await $fetch('/api/admin/classes', { method:'POST', body:{...f} })
+    Object.assign(f, { name:'', notes:'', teacherIds:[] })
+    showAdd.value=false; await refresh()
+  } catch(e){ err.value = e?.data?.message || 'Could not add.' }
+  finally { busy.value=false }
+}
+</script>
+<template>
+  <div class="space-y-4">
+    <div class="flex items-center gap-3">
+      <h1 class="text-xl font-semibold">Classrooms</h1>
+      <span class="sc-chip-neutral">{{ rooms?.length || 0 }}</span>
+      <div class="ml-auto flex gap-2">
+        <button class="sc-btn-primary" @click="showAdd = true">+ Add a classroom</button>
+        <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ Import</NuxtLink>
+        <a href="/api/admin/export?report=classrooms" class="sc-btn-secondary">↧ Export</a>
+      </div>
+    </div>
+    <div v-if="showAdd" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="showAdd=false">
+      <div class="sc-card p-6 w-full max-w-lg space-y-3">
+        <h2 class="text-lg font-semibold">Add a classroom</h2>
+        <p v-if="err" class="text-[13px] text-sc-danger-700">⚠ {{ err }}</p>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div><label class="sc-label" for="nm">Name</label><input id="nm" v-model="f.name" class="sc-input" placeholder="e.g. Rama-rama" /></div>
+          <div>
+            <label class="sc-label" for="pg">Programme</label>
+            <select id="pg" v-model="f.program" class="sc-input"><option v-for="p in programs" :key="p" :value="p">{{ p }}</option></select>
+          </div>
+          <div><label class="sc-label" for="cp">Capacity</label><input id="cp" v-model="f.capacity" type="number" class="sc-input tnum" /></div>
+          <div><label class="sc-label" for="nt">Notes</label><input id="nt" v-model="f.notes" class="sc-input" /></div>
+        </div>
+        <div>
+          <span class="sc-label">Teachers</span>
+          <div class="flex flex-wrap gap-2">
+            <label v-for="u in users" :key="u.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+                   :class="f.teacherIds.includes(u.id) ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
+              <input type="checkbox" :value="u.id" v-model="f.teacherIds" class="hidden" />{{ u.full_name }}
+            </label>
+          </div>
+        </div>
+        <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
+          <button class="sc-btn-secondary" @click="showAdd=false">Cancel</button>
+          <button class="sc-btn-primary" :disabled="busy || !f.name" @click="save">Add classroom</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc-card overflow-x-auto">
+      <table class="sc-table">
+        <thead><tr><th>Classroom</th><th>Program</th><th class="text-right">Enrolled</th><th class="text-right">Capacity</th><th>Teachers</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr v-for="r in rooms" :key="r.id">
+            <td class="font-medium text-sc-n900">{{ r.name }}</td>
+            <td><span class="sc-chip-neutral">{{ r.program }}</span></td>
+            <td class="text-right tnum">{{ r.enrolled }}</td>
+            <td class="text-right tnum text-sc-n500">{{ r.capacity }}</td>
+            <td>{{ r.teachers.join(', ') || '—' }}</td>
+            <td class="text-sc-n500">{{ r.notes || '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,74 @@
+import { requireAdmin } from '~~/server/utils/auth'
+import { prisma } from '~~/server/utils/prisma'
+import { record } from '~~/server/utils/audit'
+import bcrypt from 'bcryptjs'
+
+/** Manual entry — the same records the importer produces, one at a time. */
+export default defineEventHandler(async (event) => {
+  requireAdmin(event)
+  const b = await readBody(event)
+  const need = (k: string, label: string) => { if (!b[k]) throw createError({ statusCode: 400, message: `${label} is required.` }) }
+  need('full_name', 'Full name'); need('mykid_no', 'MyKid'); need('dob', 'Date of birth')
+  need('gender', 'Gender'); need('classroom_id', 'Classroom')
+
+  const dup = await prisma.child.findUnique({ where: { mykid_no: b.mykid_no } })
+  if (dup) throw createError({ statusCode: 409, message: `MyKid ${b.mykid_no} already belongs to ${dup.full_name}.` })
+  if (b.nfc_uid) {
+    const c = await prisma.child.findUnique({ where: { nfc_uid: b.nfc_uid } })
+    if (c) throw createError({ statusCode: 409, message: `That card is already assigned to ${c.full_name}.` })
+  }
+  const room = await prisma.classroom.findUnique({ where: { id: Number(b.classroom_id) } })
+  if (!room) throw createError({ statusCode: 400, message: 'That classroom does not exist.' })
+  const dob = new Date(b.dob)
+  if (dob > new Date()) throw createError({ statusCode: 400, message: 'Date of birth cannot be in the future.' })
+
+  const child = await prisma.child.create({
+    data: {
+      full_name: b.full_name.trim(), nickname: b.nickname?.trim() || b.full_name.trim().split(' ')[0],
+      mykid_no: b.mykid_no, dob, gender: b.gender, program: room.program, classroom_id: room.id,
+      enrolled_on: b.enrolled_on ? new Date(b.enrolled_on) : new Date(),
+      status: 'ACTIVE', nfc_uid: b.nfc_uid || null, photo_consent: !!b.photo_consent,
+      allergies: b.allergies || null, medical_notes: b.medical_notes || null,
+      dietary_notes: b.dietary_notes || null, blood_type: b.blood_type || null,
+    },
+  })
+
+  // Guardian, and a parent login if an email was given
+  if (b.guardian_name && b.guardian_phone) {
+    let userId: number | null = null
+    if (b.guardian_email) {
+      const u = await prisma.user.upsert({
+        where: { email: String(b.guardian_email).toLowerCase() },
+        update: {},
+        create: {
+          email: String(b.guardian_email).toLowerCase(), full_name: b.guardian_name,
+          role: 'PARENT', status: 'ACTIVE', phone: b.guardian_phone,
+          password_hash: bcrypt.hashSync('Parent@123', 10), must_change_pw: true,
+        },
+      })
+      userId = u.id
+    }
+    await prisma.childGuardian.create({
+      data: {
+        child_id: child.id, user_id: userId, name: b.guardian_name,
+        relationship: b.guardian_relationship || 'GUARDIAN', phone: b.guardian_phone,
+        email: b.guardian_email || null, ic_number: b.guardian_ic || null,
+        is_primary: true, is_billing: true,
+      },
+    })
+  }
+  if (b.emergency_name && b.emergency_phone) {
+    await prisma.childGuardian.create({
+      data: {
+        child_id: child.id, name: b.emergency_name, phone: b.emergency_phone,
+        relationship: b.emergency_relationship || 'OTHER', is_emergency: true,
+      },
+    })
+  }
+
+  await record(event, {
+    action: 'CHILD_CREATED', entity: 'Child', entityId: child.id, entityLabel: child.full_name,
+    after: { classroom: room.name, program: room.program, source: 'manual' },
+  })
+  return { ok: true, id: child.id }
+})

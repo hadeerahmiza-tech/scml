@@ -1,0 +1,261 @@
+<script setup>
+definePageMeta({ title: 'Activities' })
+const route = useRoute()
+const { data: rooms } = await useFetch('/api/admin/classes')
+const { data: domains } = await useFetch('/api/staff/domains')
+const filter = reactive({ classroomId: '', childId: '' })
+const { data: acts, refresh } = await useFetch('/api/staff/activities', { query: filter })
+const { data: children } = await useFetch('/api/admin/children')
+
+const showForm = ref(route.query.new === '1')
+const busy = ref(false); const err = ref(''); const ok = ref('')
+
+const f = reactive({
+  scope: 'CLASS', classroomId: '', childId: '', date: new Date().toISOString().slice(0,10),
+  title: '', description: '', startTime: '', endTime: '', domainIds: [],
+  participantIds: [], notes: {},
+})
+
+const classKids = computed(() =>
+  (children.value || []).filter(c => f.scope === 'CLASS' && String(c.classroom_id) === String(f.classroomId)))
+
+watch(() => [f.classroomId, f.scope], () => { f.participantIds = classKids.value.map(c => c.id) })
+
+function toggleDomain(id) {
+  const i = f.domainIds.indexOf(id)
+  i === -1 ? f.domainIds.push(id) : f.domainIds.splice(i, 1)
+}
+function toggleKid(id) {
+  const i = f.participantIds.indexOf(id)
+  i === -1 ? f.participantIds.push(id) : f.participantIds.splice(i, 1)
+}
+
+const MAX_PHOTOS = 3
+const upload = reactive({ activityId: null, files: [], busy: false, result: null })
+function pickFiles(e) { upload.files = Array.from(e.target.files || []).slice(0, MAX_PHOTOS) }
+async function removePhoto(photoId) {
+  if (!confirm('Remove this photo?')) return
+  await $fetch('/api/staff/photo-delete', { method: 'POST', body: { photoId } })
+  await refresh()
+}
+async function sendPhotos() {
+  if (!upload.files.length) return
+  upload.busy = true
+  try {
+    const fd = new FormData()
+    fd.append('activityId', upload.activityId)
+    upload.files.forEach(f => fd.append('photos', f))
+    upload.result = await $fetch('/api/staff/photos', { method: 'POST', body: fd })
+    upload.files = []
+    await refresh()
+  } catch (e) { err.value = e?.data?.message || 'Could not upload.' }
+  finally { upload.busy = false }
+}
+
+async function save() {
+  err.value = ''; ok.value = ''; busy.value = true
+  try {
+    const r = await $fetch('/api/staff/activities', { method: 'POST', body: { ...f } })
+    ok.value = `Saved. ${r.participants} child(ren) recorded, ${r.notified} parent(s) notified.`
+    Object.assign(f, { title: '', description: '', startTime: '', endTime: '', domainIds: [], notes: {} })
+    showForm.value = false
+    await refresh()
+  } catch (e) { err.value = e?.data?.message || 'Could not save the activity.' }
+  finally { busy.value = false }
+}
+</script>
+
+<template>
+  <div class="space-y-4">
+    <div class="flex items-center gap-3 flex-wrap">
+      <h1 class="text-xl font-semibold">Activities</h1>
+      <button class="sc-btn-primary ml-auto" @click="showForm = !showForm">
+        {{ showForm ? 'Close' : '✎ Record an activity' }}
+      </button>
+    </div>
+
+    <p v-if="ok" class="sc-card border-sc-success-700 bg-[#E8F5EF] text-sc-success-700 p-3">✓ {{ ok }}</p>
+    <p v-if="err" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ err }}</p>
+
+    <!-- entry form: whole class, or one specific child -->
+    <section v-if="showForm" class="sc-card p-5 space-y-4">
+      <div>
+        <span class="sc-label">Who is this for?</span>
+        <div class="flex gap-2">
+          <label class="flex-1 flex items-start gap-2 p-3 rounded-md border cursor-pointer"
+                 :class="f.scope==='CLASS' ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'">
+            <input type="radio" value="CLASS" v-model="f.scope" class="mt-0.5" />
+            <span><span class="font-medium text-sc-n900 block">A whole class</span>
+            <span class="sc-hint">One entry appears on every participating child's timeline.</span></span>
+          </label>
+          <label class="flex-1 flex items-start gap-2 p-3 rounded-md border cursor-pointer"
+                 :class="f.scope==='INDIVIDUAL' ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'">
+            <input type="radio" value="INDIVIDUAL" v-model="f.scope" class="mt-0.5" />
+            <span><span class="font-medium text-sc-n900 block">One specific child</span>
+            <span class="sc-hint">For a one-to-one session or something only that child did.</span></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid sm:grid-cols-3 gap-3">
+        <div v-if="f.scope==='CLASS'">
+          <label class="sc-label" for="cl">Classroom</label>
+          <select id="cl" v-model="f.classroomId" class="sc-input">
+            <option value="">Choose…</option>
+            <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }} ({{ r.enrolled }})</option>
+          </select>
+        </div>
+        <div v-else>
+          <label class="sc-label" for="ch">Child</label>
+          <select id="ch" v-model="f.childId" class="sc-input">
+            <option value="">Choose…</option>
+            <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom?.name }}</option>
+          </select>
+        </div>
+        <div><label class="sc-label" for="dt">Date</label><input id="dt" v-model="f.date" type="date" class="sc-input" /></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="sc-label" for="st">From</label><input id="st" v-model="f.startTime" type="time" class="sc-input" /></div>
+          <div><label class="sc-label" for="et">To</label><input id="et" v-model="f.endTime" type="time" class="sc-input" /></div>
+        </div>
+      </div>
+
+      <div>
+        <label class="sc-label" for="ti">What did they do?</label>
+        <input id="ti" v-model="f.title" class="sc-input" placeholder="e.g. Water play and sponge painting" />
+      </div>
+      <div>
+        <label class="sc-label" for="de">Notes for parents</label>
+        <textarea id="de" v-model="f.description" rows="3" class="sc-input h-auto py-2"
+                  placeholder="What happened, what the children enjoyed, anything a parent would want to know." />
+      </div>
+
+      <div>
+        <span class="sc-label">Learning domains (Kurikulum PERMATA Negara)</span>
+        <div class="flex flex-wrap gap-2">
+          <button v-for="d in domains" :key="d.id" type="button"
+                  class="px-3 py-1.5 rounded-full text-[13px] border transition-colors"
+                  :class="f.domainIds.includes(d.id) ? 'bg-sc-honey-100 border-sc-honey text-sc-warning-700 font-medium' : 'border-sc-n300 text-sc-n700'"
+                  @click="toggleDomain(d.id)">
+            {{ d.name_en }}
+            <span class="opacity-60">· {{ d.name_bm }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="f.scope==='CLASS' && classKids.length">
+        <span class="sc-label">Who took part? ({{ f.participantIds.length }} of {{ classKids.length }})</span>
+        <p class="sc-hint mb-2">Everyone is ticked by default. Untick anyone who was absent, and add a note for an individual child if you want.</p>
+        <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(230px,1fr))">
+          <div v-for="k in classKids" :key="k.id" class="border rounded-md p-2"
+               :class="f.participantIds.includes(k.id) ? 'border-sc-n300' : 'border-sc-n200 opacity-50'">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" :checked="f.participantIds.includes(k.id)" @change="toggleKid(k.id)" />
+              <span class="text-[13px] font-medium text-sc-n900">{{ k.nickname || k.full_name }}</span>
+            </label>
+            <input v-if="f.participantIds.includes(k.id)" v-model="f.notes[k.id]"
+                   class="sc-input h-8 mt-1.5 text-[12px]" placeholder="Note just for this child (optional)" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
+        <button class="sc-btn-secondary" @click="showForm=false">Cancel</button>
+        <button class="sc-btn-primary" :disabled="busy || !f.title || (f.scope==='CLASS' ? !f.classroomId : !f.childId)" @click="save">
+          {{ busy ? 'Saving…' : 'Save and notify parents' }}
+        </button>
+      </div>
+    </section>
+
+    <!-- filters + list -->
+    <div class="sc-card p-3 flex gap-3 flex-wrap items-end">
+      <div class="min-w-[200px]">
+        <label class="sc-label" for="fc">Classroom</label>
+        <select id="fc" v-model="filter.classroomId" class="sc-input">
+          <option value="">All classrooms</option>
+          <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+        </select>
+      </div>
+      <div class="min-w-[220px]">
+        <label class="sc-label" for="fk">Child</label>
+        <select id="fk" v-model="filter.childId" class="sc-input">
+          <option value="">Any child</option>
+          <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="space-y-3">
+      <article v-for="a in acts" :key="a.id" class="sc-card p-4">
+        <div class="flex items-start gap-3 flex-wrap">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-semibold text-sc-n900">{{ a.title }}</h3>
+              <span :class="a.scope==='INDIVIDUAL' ? 'sc-chip-info' : 'sc-chip-honey'">
+                {{ a.scope === 'INDIVIDUAL' ? a.child : a.classroom }}
+              </span>
+            </div>
+            <p v-if="a.description" class="text-[13px] text-sc-n700 mt-1">{{ a.description }}</p>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <span v-for="d in a.domains" :key="d.code" class="sc-chip-neutral">{{ d.name }}</span>
+            </div>
+          </div>
+          <div class="text-right text-[12px] text-sc-n500 shrink-0">
+            <div class="tnum">{{ new Date(a.date).toLocaleDateString('en-GB') }}</div>
+            <div v-if="a.start_time" class="tnum">{{ a.start_time }}–{{ a.end_time }}</div>
+            <div class="mt-1">{{ a.participants.length }} children</div>
+          </div>
+        </div>
+        <div class="mt-3 pt-2 border-t border-sc-n200">
+          <div v-if="a.photos?.length" class="flex gap-2 mb-2 flex-wrap">
+            <div v-for="ph in a.photos" :key="ph.id" class="relative">
+              <img :src="`/api/files/${ph.file_id}?thumb=1`" :alt="a.title"
+                   class="w-20 h-20 object-cover rounded-md border border-sc-n200" loading="lazy" />
+              <button class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-sc-danger-700 text-white
+                             text-[11px] grid place-items-center" title="Remove photo"
+                      @click="removePhoto(ph.id)">×</button>
+            </div>
+          </div>
+          <button v-if="upload.activityId !== a.id && (a.photos?.length || 0) < MAX_PHOTOS" class="sc-btn-ghost h-8"
+                  @click="upload.activityId = a.id; upload.result = null; upload.files = []">
+            + Add photos ({{ a.photos?.length || 0 }}/{{ MAX_PHOTOS }})
+          </button>
+          <span v-else-if="upload.activityId !== a.id" class="sc-hint">
+            {{ MAX_PHOTOS }} photos added — remove one to change it.
+          </span>
+          <div v-else class="space-y-2">
+            <input type="file" accept="image/*" multiple class="sc-input py-2 h-auto" @change="pickFiles" />
+            <p class="sc-hint">
+              Up to {{ MAX_PHOTOS }} photos per activity. Children without photo consent are never tagged.
+              Photos are stripped of location data and only reach the tagged children's parents.
+            </p>
+            <div v-if="upload.result" class="text-[13px] text-sc-success-700">
+              ✓ {{ upload.result.uploaded }} photo(s) uploaded, {{ upload.result.tagged }} child(ren) tagged.
+              <span v-if="upload.result.withheld?.length" class="text-sc-warning-700 block">
+                Not tagged (no photo consent): {{ upload.result.withheld.join(', ') }}
+              </span>
+            </div>
+            <div class="flex gap-2">
+              <button class="sc-btn-secondary h-8" @click="upload.activityId = null">Close</button>
+              <button class="sc-btn-primary h-8" :disabled="upload.busy || !upload.files.length" @click="sendPhotos">
+                {{ upload.busy ? 'Uploading…' : `Upload ${upload.files.length} photo(s)` }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <details v-if="a.participants.some(p=>p.note)" class="mt-2">
+          <summary class="text-[13px] text-sc-orange-700 cursor-pointer">Individual notes</summary>
+          <ul class="mt-1 text-[13px] text-sc-n700 space-y-0.5">
+            <li v-for="p in a.participants.filter(p=>p.note)" :key="p.id">
+              <strong>{{ p.nickname || p.name }}:</strong> {{ p.note }}
+            </li>
+          </ul>
+        </details>
+      </article>
+      <div v-if="!acts?.length" class="sc-card p-10 text-center">
+        <p class="text-sc-n500 mb-3">No activities recorded yet.</p>
+        <button class="sc-btn-primary" @click="showForm=true">Record the first one</button>
+      </div>
+    </div>
+  </div>
+</template>

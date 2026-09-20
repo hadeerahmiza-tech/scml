@@ -1,0 +1,18 @@
+import { requireAdmin } from '~~/server/utils/auth'
+import { prisma } from '~~/server/utils/prisma'
+import { maskId } from '~~/server/utils/audit'
+export default defineEventHandler(async (event) => {
+  requireAdmin(event)
+  const role = String(getQuery(event).role || '')
+  const users = await prisma.user.findMany({
+    where: { deleted_at: null, ...(role ? { role: role as any } : {}) },
+    orderBy: [{ role: 'asc' }, { full_name: 'asc' }],
+    include: { teaching: { include: { classroom: true } } },
+  })
+  return users.map(u => ({
+    id: u.id, full_name: u.full_name, email: u.email, phone: u.phone, role: u.role,
+    status: u.status, ic_number: maskId(u.ic_number), must_change_pw: u.must_change_pw,
+    last_login_at: u.last_login_at, import_batch_id: u.import_batch_id,
+    classrooms: u.teaching.map(t => t.classroom.name),
+  }))
+})

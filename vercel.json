@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nuxtjs",
+  "buildCommand": "npm run vercel-build",
+  "regions": ["sin1"],
+  "functions": {
+    "server/api/staff/photos.post.ts": { "maxDuration": 60 },
+    "server/api/admin/import/upload.post.ts": { "maxDuration": 60 },
+    "server/api/admin/export.get.ts": { "maxDuration": 60 }
+  }
+}

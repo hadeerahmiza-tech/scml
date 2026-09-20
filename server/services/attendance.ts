@@ -1,0 +1,203 @@
+import { prisma } from '../utils/prisma'
+
+/**
+ * One service for all three trigger paths (device / manual / simulator).
+ * Nothing may bypass this: the paths differ only in `method` and who recorded it.
+ */
+export const DUPLICATE_WINDOW_MS = 2 * 60 * 1000
+
+export function today() {
+  // MYT calendar date, stored at UTC midnight
+  const now = new Date(Date.now() + 8 * 3600 * 1000)
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+}
+
+export async function feverThreshold() {
+  const s = await prisma.setting.findUnique({ where: { key: 'fever_threshold' } })
+  return Number(s?.value ?? 37.5)
+}
+
+export type ScanResult =
+  | 'CHECK_IN_COMPLETE' | 'NEED_TEMP' | 'CHECK_OUT' | 'DUPLICATE' | 'ALREADY_OUT' | 'UNKNOWN_CARD' | 'ERROR'
+
+/**
+ * A card may belong to a child, a guardian, or an authorised pickup person.
+ * Resolving it here means the device does not need to know the difference.
+ */
+export async function resolveCard(uid: string) {
+  const u = uid.toUpperCase()
+  const child = await prisma.child.findUnique({ where: { nfc_uid: u }, include: { classroom: true } })
+  if (child) return { kind: 'CHILD' as const, child }
+
+  const guardian = await prisma.childGuardian.findUnique({ where: { nfc_uid: u }, include: { child: true } })
+  if (guardian) return { kind: 'COLLECTOR' as const, name: guardian.name, childIds: [guardian.child_id] }
+
+  const pickup = await prisma.authorizedPickup.findUnique({ where: { nfc_uid: u } })
+  if (pickup && pickup.is_active) return { kind: 'COLLECTOR' as const, name: pickup.name, childIds: [pickup.child_id] }
+
+  return { kind: 'UNKNOWN' as const }
+}
+
+/** A collector tapped: check out every child of theirs who is still in. */
+export async function collectorTap(opts: { name: string; childIds: number[]; method: 'NFC' | 'SIMULATED'; deviceId?: number | null }) {
+  const date = today()
+  const open = await prisma.attendance.findMany({
+    where: { child_id: { in: opts.childIds }, date, check_in_at: { not: null }, check_out_at: null },
+    include: { child: true },
+  })
+  if (!open.length) {
+    return { result: 'ALREADY_OUT' as ScanResult, display: `${opts.name}: nobody to collect`.slice(0, 32), led: 'YELLOW', collected: [] }
+  }
+  const collected: string[] = []
+  for (const a of open) {
+    await prisma.attendance.update({
+      where: { id: a.id },
+      data: {
+        check_out_at: new Date(), check_out_method: opts.method,
+        check_out_device: opts.deviceId ?? null, picked_up_by: opts.name,
+      },
+    })
+    collected.push(a.child.nickname || a.child.full_name)
+  }
+  return {
+    result: 'CHECK_OUT' as ScanResult,
+    display: `Bye ${collected.join(', ')}`.slice(0, 32), led: 'GREEN', beep: 2,
+    collected, collector: opts.name,
+  }
+}
+
+export async function handleScan(opts: {
+  uid?: string
+  childId?: number
+  method: 'NFC' | 'MANUAL' | 'SIMULATED'
+  userId?: number | null
+  deviceId?: number | null
+  pickedUpBy?: string | null
+}) {
+  let child: any = null
+  if (opts.childId) {
+    child = await prisma.child.findUnique({ where: { id: opts.childId }, include: { classroom: true } })
+  } else if (opts.uid) {
+    const card = await resolveCard(opts.uid)
+    // A parent or authorised adult tapping collects their child — no separate button.
+    if (card.kind === 'COLLECTOR') {
+      return collectorTap({
+        name: card.name, childIds: card.childIds,
+        method: opts.method === 'SIMULATED' ? 'SIMULATED' : 'NFC', deviceId: opts.deviceId,
+      })
+    }
+    if (card.kind === 'CHILD') child = card.child
+  }
+
+  if (!child) return { result: 'UNKNOWN_CARD' as ScanResult, display: 'Card not registered', led: 'RED' }
+
+  const date = today()
+  let att = await prisma.attendance.findUnique({ where: { child_id_date: { child_id: child.id, date } } })
+
+  // --- check in ---
+  if (!att || !att.check_in_at) {
+    att = att
+      ? await prisma.attendance.update({
+          where: { id: att.id },
+          data: { check_in_at: new Date(), check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null, absent_reason: null },
+        })
+      : await prisma.attendance.create({
+          data: { child_id: child.id, date, check_in_at: new Date(), check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null },
+        })
+    return {
+      result: 'NEED_TEMP' as ScanResult, attendance_id: att.id, child: pub(child),
+      display: `Hi ${child.nickname || child.full_name}!`.slice(0, 32), led: 'YELLOW', beep: 1,
+    }
+  }
+
+  // --- already checked out ---
+  if (att.check_out_at)
+    return { result: 'ALREADY_OUT' as ScanResult, attendance_id: att.id, child: pub(child), display: 'Already checked out', led: 'RED' }
+
+  // --- duplicate tap guard applies to the device path only ---
+  const since = Date.now() - +att.check_in_at
+  if (opts.method !== 'MANUAL' && since < DUPLICATE_WINDOW_MS)
+    return { result: 'DUPLICATE' as ScanResult, attendance_id: att.id, child: pub(child), display: 'Already checked in', led: 'YELLOW' }
+
+  // --- check out ---
+  const out = await prisma.attendance.update({
+    where: { id: att.id },
+    data: {
+      check_out_at: new Date(), check_out_method: opts.method,
+      check_out_by: opts.userId ?? null, picked_up_by: opts.pickedUpBy ?? null,
+    },
+  })
+  return { result: 'CHECK_OUT' as ScanResult, attendance_id: out.id, child: pub(child), display: `Bye ${child.nickname || ''}!`.slice(0, 32), led: 'GREEN', beep: 2 }
+}
+
+export async function recordTemperature(opts: {
+  attendanceId?: number
+  uid?: string
+  celsius: number
+  method: 'SENSOR' | 'MANUAL'
+  context?: string
+  userId?: number | null
+  deviceId?: number | null
+}) {
+  let attId = opts.attendanceId
+  if (!attId && opts.uid) {
+    const child = await prisma.child.findUnique({ where: { nfc_uid: opts.uid.toUpperCase() } })
+    if (!child) throw createError({ statusCode: 404, message: 'That card is not registered to a child.' })
+    const att = await prisma.attendance.findUnique({ where: { child_id_date: { child_id: child.id, date: today() } } })
+    if (!att) throw createError({ statusCode: 400, message: 'That child has not checked in yet today.' })
+    attId = att.id
+  }
+  if (!attId) throw createError({ statusCode: 400, message: 'No check-in to attach this temperature to.' })
+  if (!(opts.celsius >= 34 && opts.celsius <= 42))
+    throw createError({ statusCode: 400, message: 'Temperature must be between 34.0 and 42.0 °C.' })
+
+  const threshold = await feverThreshold()
+  const is_fever = opts.celsius >= threshold
+  const reading = await prisma.temperatureReading.create({
+    data: {
+      attendance_id: attId, celsius: opts.celsius, method: opts.method,
+      context: opts.context || 'CHECK_IN', is_fever,
+      taken_by: opts.userId ?? null, device_id: opts.deviceId ?? null,
+    },
+  })
+  return {
+    result: 'CHECK_IN_COMPLETE' as ScanResult, attendance_id: attId, is_fever, celsius: opts.celsius,
+    display: is_fever ? `FEVER ${opts.celsius}C` : `OK ${opts.celsius}C`,
+    led: is_fever ? 'RED' : 'GREEN', reading_id: reading.id,
+  }
+}
+
+const pub = (c: any) => ({ id: c.id, display_name: c.nickname || c.full_name, full_name: c.full_name, classroom: c.classroom?.name, allergies: c.allergies })
+
+/** Today's board for the kiosk and the register. */
+export async function board(classroomId?: number) {
+  const date = today()
+  const children = await prisma.child.findMany({
+    where: { deleted_at: null, status: 'ACTIVE', ...(classroomId ? { classroom_id: classroomId } : {}) },
+    orderBy: { full_name: 'asc' }, include: { classroom: true },
+  })
+  const atts = await prisma.attendance.findMany({
+    where: { date, child_id: { in: children.map(c => c.id) } },
+    include: { temperatures: { orderBy: { id: 'desc' } } },
+  })
+  const byChild = new Map(atts.map(a => [a.child_id, a]))
+  return children.map(c => {
+    const a = byChild.get(c.id)
+    const temp = a?.temperatures?.[0]
+    let state: 'NOT_IN' | 'NEED_TEMP' | 'IN' | 'OUT' | 'ABSENT' = 'NOT_IN'
+    if (a?.absent_reason) state = 'ABSENT'
+    else if (a?.check_out_at) state = 'OUT'
+    else if (a?.check_in_at) state = a.temperatures.length ? 'IN' : 'NEED_TEMP'
+    return {
+      id: c.id, name: c.full_name, nickname: c.nickname || c.full_name,
+      classroom: c.classroom?.name, allergies: c.allergies, nfc_uid: c.nfc_uid,
+      photo_file_id: c.photo_file_id,
+      state, attendance_id: a?.id ?? null,
+      check_in_at: a?.check_in_at ?? null, check_out_at: a?.check_out_at ?? null,
+      check_in_method: a?.check_in_method ?? null, check_out_method: a?.check_out_method ?? null,
+      edited: a?.edited ?? false, absent_reason: a?.absent_reason ?? null,
+      picked_up_by: a?.picked_up_by ?? null,
+      temperature: temp ? Number(temp.celsius) : null, is_fever: temp?.is_fever ?? false,
+    }
+  })
+}
