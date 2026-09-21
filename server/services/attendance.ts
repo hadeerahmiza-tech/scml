@@ -1,4 +1,6 @@
 import { prisma } from '../utils/prisma'
+import { today } from '../utils/time'
+export { today }
 
 /**
  * One service for all three trigger paths (device / manual / simulator).
@@ -6,11 +8,6 @@ import { prisma } from '../utils/prisma'
  */
 export const DUPLICATE_WINDOW_MS = 2 * 60 * 1000
 
-export function today() {
-  // MYT calendar date, stored at UTC midnight
-  const now = new Date(Date.now() + 8 * 3600 * 1000)
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-}
 
 export async function feverThreshold() {
   const s = await prisma.setting.findUnique({ where: { key: 'fever_threshold' } })
@@ -28,6 +25,10 @@ export async function resolveCard(uid: string) {
   const u = uid.toUpperCase()
   const child = await prisma.child.findUnique({ where: { nfc_uid: u }, include: { classroom: true } })
   if (child) return { kind: 'CHILD' as const, child }
+
+  // A staff member's own card — a wellness tap, not attendance or a collection.
+  const staff = await prisma.user.findUnique({ where: { nfc_uid: u } })
+  if (staff && staff.status === 'ACTIVE') return { kind: 'STAFF' as const, userId: staff.id }
 
   const guardian = await prisma.childGuardian.findUnique({ where: { nfc_uid: u }, include: { child: true } })
   if (guardian) return { kind: 'COLLECTOR' as const, name: guardian.name, childIds: [guardian.child_id] }
@@ -79,6 +80,15 @@ export async function handleScan(opts: {
     child = await prisma.child.findUnique({ where: { id: opts.childId }, include: { classroom: true } })
   } else if (opts.uid) {
     const card = await resolveCard(opts.uid)
+    // A staff card is a wellness tap, handled entirely separately from attendance.
+    // Dynamic import avoids a circular import with the staff-wellness service.
+    if (card.kind === 'STAFF') {
+      const { handleStaffTap } = await import('./staffWellness')
+      const res = await handleStaffTap({
+        userId: card.userId, method: opts.method === 'SIMULATED' ? 'SIMULATED' : 'NFC', deviceId: opts.deviceId,
+      })
+      return res as any
+    }
     // A parent or authorised adult tapping collects their child — no separate button.
     if (card.kind === 'COLLECTOR') {
       return collectorTap({
@@ -160,10 +170,22 @@ export async function recordTemperature(opts: {
       taken_by: opts.userId ?? null, device_id: opts.deviceId ?? null,
     },
   })
+
+  // A friendly greeting for the kiosk screen — never shown instead of a fever
+  // warning, only alongside a normal reading.
+  let greeting: string | undefined
+  if (!is_fever) {
+    const att = await prisma.attendance.findUnique({ where: { id: attId }, include: { child: true } })
+    if (att) {
+      const { pickGreeting } = await import('./greeting')
+      greeting = await pickGreeting(att.child.nickname || att.child.full_name, opts.celsius)
+    }
+  }
+
   return {
     result: 'CHECK_IN_COMPLETE' as ScanResult, attendance_id: attId, is_fever, celsius: opts.celsius,
     display: is_fever ? `FEVER ${opts.celsius}C` : `OK ${opts.celsius}C`,
-    led: is_fever ? 'RED' : 'GREEN', reading_id: reading.id,
+    led: is_fever ? 'RED' : 'GREEN', reading_id: reading.id, greeting,
   }
 }
 

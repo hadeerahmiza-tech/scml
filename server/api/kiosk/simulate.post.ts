@@ -1,5 +1,6 @@
 import { requireStaff } from '~~/server/utils/auth'
 import { handleScan, recordTemperature } from '~~/server/services/attendance'
+import { recordStaffTemperature } from '~~/server/services/staffWellness'
 import { prisma } from '~~/server/utils/prisma'
 
 /** Path C — simulator. Development only; every row it writes is tagged SIMULATED. */
@@ -8,7 +9,8 @@ export default defineEventHandler(async (event) => {
   if (!useRuntimeConfig().public.deviceSimulator)
     throw createError({ statusCode: 403, message: 'The device simulator is switched off.' })
 
-  const { action, uid, childId, celsius } = await readBody(event)
+  const body = await readBody(event)
+  const { action, uid, childId, celsius, attendanceId, checkId } = body
   const device = await prisma.device.findFirst({ where: { is_active: true } })
 
   if (action === 'scan') {
@@ -17,7 +19,7 @@ export default defineEventHandler(async (event) => {
     return res
   }
   if (action === 'temperature') {
-    const { attendanceId } = await readBody(event)
+    if (checkId) return recordStaffTemperature({ checkId: Number(checkId), celsius: Number(celsius), method: 'SENSOR' })
     return recordTemperature({ attendanceId, uid, celsius: Number(celsius), method: 'SENSOR', deviceId: device?.id ?? null })
   }
   if (action === 'heartbeat') {

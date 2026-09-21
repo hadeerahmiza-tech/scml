@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   return users.map(u => ({
     id: u.id, full_name: u.full_name, email: u.email, phone: u.phone, role: u.role,
     status: u.status, ic_number: maskId(u.ic_number), must_change_pw: u.must_change_pw,
-    last_login_at: u.last_login_at, import_batch_id: u.import_batch_id,
+    last_login_at: u.last_login_at, import_batch_id: u.import_batch_id, nfc_uid: u.nfc_uid,
     classrooms: u.teaching.map(t => t.classroom.name),
   }))
 })

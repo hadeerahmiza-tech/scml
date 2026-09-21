@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
     id: user.id, full_name: user.full_name, email: user.email, phone: user.phone,
     ic_number: maskId(user.ic_number), role: user.role, status: user.status,
     must_change_pw: user.must_change_pw, last_login_at: user.last_login_at,
-    created_at: user.created_at,
+    created_at: user.created_at, has_card: !!user.nfc_uid,
     classrooms: user.teaching.map((t) => t.classroom.name),
     children: user.guardianships.map((g) => ({
       id: g.child.id, name: g.child.full_name, nickname: g.child.nickname,

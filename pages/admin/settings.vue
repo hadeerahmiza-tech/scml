@@ -25,6 +25,26 @@ const centreName = ref(''); watchEffect(() => { centreName.value = s.value?.cent
     <p v-if="err" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ err }}</p>
 
     <section class="sc-card p-4">
+      <div class="flex items-center gap-4">
+        <div>
+          <h2 class="font-semibold text-sc-n900">Devices</h2>
+          <p class="sc-hint">Register the NFC reader when it arrives, and assign cards from a child's or staff member's profile.</p>
+        </div>
+        <NuxtLink to="/admin/devices" class="sc-btn-secondary ml-auto shrink-0">Manage devices</NuxtLink>
+      </div>
+    </section>
+
+    <section class="sc-card p-4">
+      <div class="flex items-center gap-4">
+        <div>
+          <h2 class="font-semibold text-sc-n900">Greetings</h2>
+          <p class="sc-hint">The messages shown on the kiosk screen when someone taps in.</p>
+        </div>
+        <NuxtLink to="/admin/greetings" class="sc-btn-secondary ml-auto shrink-0">Manage greetings</NuxtLink>
+      </div>
+    </section>
+
+    <section class="sc-card p-4">
       <div class="flex items-start gap-4">
         <div class="min-w-0 flex-1">
           <h2 class="font-semibold text-sc-n900">Photo uploads</h2>

@@ -44,6 +44,8 @@ const nav = computed(() => [
     { to: '/admin/import', label: t('nav.import'), icon: '↥', show: isAdmin.value },
     { to: '/admin/export', label: t('nav.export'), icon: '↧', show: isAdmin.value },
     { to: '/admin/audit', label: t('nav.auditLog'), icon: '⎙', show: isAdmin.value },
+    { to: '/admin/devices', label: 'Devices', icon: '📡', show: isAdmin.value },
+    { to: '/admin/greetings', label: 'Greetings', icon: '💬', show: isAdmin.value },
     { to: '/admin/settings', label: 'Settings', icon: '⚙', show: isAdmin.value },
   ]},
 ].map(g => ({ ...g, items: g.items.filter(i => i.show) })).filter(g => g.items.length))

@@ -1,7 +1,7 @@
 <script setup>
 const props = defineProps({ userId: Number })
 const emit = defineEmits(['close'])
-const { data: p, pending } = await useFetch('/api/admin/parent-detail', { query: { id: props.userId } })
+const { data: p, pending, refresh } = await useFetch('/api/admin/parent-detail', { query: { id: props.userId } })
 const d = (x) => x ? new Date(x).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) : '—'
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
 </script>
@@ -32,6 +32,12 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
             <div class="flex justify-between"><dt class="text-sc-n500">Last signed in</dt><dd>{{ d(p.last_login_at) }}</dd></div>
           </dl>
           <p v-if="p.must_change_pw" class="sc-chip-warning mt-2">Invitation pending — has not set a password</p>
+        </section>
+
+        <section v-if="p.role !== 'PARENT'">
+          <h3 class="font-semibold text-sc-n900 mb-2">Check-in card</h3>
+          <p class="sc-hint mb-2">A staff member's own card — for a temperature check and greeting at the door, separate from a child's attendance.</p>
+          <NfcAssign target-type="STAFF" :target-id="props.userId" :has-card="p.has_card" @changed="refresh" />
         </section>
 
         <section v-if="p.children.length">

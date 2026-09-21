@@ -4,6 +4,7 @@ const cfg = useRuntimeConfig().public
 const { t: tt } = useLang()
 const { data: rooms } = await useFetch('/api/staff/classrooms')
 const { data: devices, refresh: refreshDevices } = await useFetch('/api/kiosk/devices')
+const { data: staffWithCards } = await useFetch('/api/staff/cards')
 const room = ref('')
 const { data: board, refresh } = await useFetch('/api/staff/board', {
   query: computed(() => ({ classroomId: room.value || undefined })),
@@ -16,6 +17,21 @@ const toast = ref(null)
 const pickup = ref('')
 const simUid = ref('')
 const simTemp = ref('36.6')
+const lastCheckId = ref(null)   // set when a staff card's scan comes back needing a temperature
+watch(simUid, () => { lastCheckId.value = null })
+const greeting = ref(null)   // { name, text, celsius, isFever } — shown big, then fades
+
+function showGreeting(res) {
+  if (res?.greeting) {
+    const name = res.child?.display_name || res.staff?.nickname || ''
+    greeting.value = { name, text: res.greeting, celsius: res.celsius, isFever: false }
+    setTimeout(() => { if (greeting.value?.text === res.greeting) greeting.value = null }, 6000)
+  } else if (res?.is_fever) {
+    const name = res.child?.display_name || res.staff?.nickname || ''
+    greeting.value = { name, text: null, celsius: res.celsius, isFever: true }
+    setTimeout(() => { greeting.value = null }, 6000)
+  }
+}
 
 const online = computed(() => (devices.value || []).some(d => d.online))
 // With no device registered at all, this is a manual-only centre: say that plainly
@@ -59,6 +75,7 @@ async function addTemp() {
   busy.value = true
   try {
     const r = await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: selected.value.attendance_id, celsius: temp.value } })
+    showGreeting({ ...r, child: selected.value })
     say(r.is_fever ? `FEVER — ${r.celsius} °C recorded.` : `Temperature ${r.celsius} °C recorded.`, r.is_fever ? 'fever' : 'ok')
     selected.value = null; await refresh()
   } catch (e) { say(e?.data?.message || 'Could not save.', 'err') }
@@ -84,8 +101,12 @@ async function markAbsent(reason) {
 }
 async function simulate(action, body = {}) {
   try {
+    if (action === 'temperature' && lastCheckId.value) body = { ...body, checkId: lastCheckId.value }
     const r = await $fetch('/api/kiosk/simulate', { method: 'POST', body: { action, ...body } })
+    if (r.result === 'STAFF_NEED_TEMP') lastCheckId.value = r.checkId
+    if (r.result === 'STAFF_CHECKED') lastCheckId.value = null
     say(`Simulated ${action}: ${r.result || 'ok'}`)
+    showGreeting(r)
     await refresh(); await refreshDevices()
   } catch (e) { say(e?.data?.message || 'Simulator failed.', 'err') }
 }
@@ -160,7 +181,8 @@ async function simulate(action, body = {}) {
             <label class="sc-label" for="u">Card UID</label>
             <select id="u" v-model="simUid" class="sc-input w-56">
               <option value="">Unknown card</option>
-              <option v-for="c in board.filter(c=>c.nfc_uid)" :key="c.id" :value="c.nfc_uid">{{ c.nickname }} — {{ c.nfc_uid }}</option>
+              <option v-for="c in board.filter(c=>c.nfc_uid)" :key="'c'+c.id" :value="c.nfc_uid">{{ c.nickname }} — {{ c.nfc_uid }}</option>
+              <option v-for="u in staffWithCards" :key="'u'+u.id" :value="u.nfc_uid">👤 {{ u.full_name }} — {{ u.nfc_uid }}</option>
             </select>
           </div>
           <button class="sc-btn-secondary" @click="simulate('scan', { uid: simUid })">Simulate NFC tap</button>
@@ -175,6 +197,24 @@ async function simulate(action, body = {}) {
         </div>
       </section>
     </main>
+
+    <!-- Big greeting shown after a successful tap — child or staff -->
+    <Transition name="fade">
+      <div v-if="greeting" class="fixed inset-0 z-40 grid place-items-center p-6 pointer-events-none">
+        <div class="sc-card p-8 max-w-md text-center shadow-lg"
+             :class="greeting.isFever ? 'border-sc-danger-700 bg-[#FCEAE7]' : 'border-sc-honey bg-sc-honey-100'">
+          <div class="text-4xl mb-2">{{ greeting.isFever ? '🌡️' : '👋' }}</div>
+          <template v-if="greeting.isFever">
+            <div class="font-brand text-2xl text-sc-danger-700 mb-1">{{ greeting.name }}, please see a teacher</div>
+            <p class="text-sc-danger-700">Temperature {{ greeting.celsius }}°C — above the fever threshold.</p>
+          </template>
+          <template v-else>
+            <div class="font-brand text-2xl text-sc-ink">{{ greeting.text }}</div>
+            <p v-if="greeting.celsius" class="text-sc-warning-700 mt-2 tnum">Temperature: {{ greeting.celsius }}°C</p>
+          </template>
+        </div>
+      </div>
+    </Transition>
 
     <!-- Path B: manual entry. Always available. -->
     <div v-if="selected" class="fixed inset-0 bg-black/50 grid place-items-center p-4 z-50" @click.self="selected=null">

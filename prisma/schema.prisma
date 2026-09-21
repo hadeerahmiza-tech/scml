@@ -82,6 +82,8 @@ model User {
   must_change_pw  Boolean       @default(false)
   /// null until the person picks one at first sign-in
   language        String?
+  /// a staff member's own card, for the tap-in wellness check (not attendance)
+  nfc_uid         String?       @unique
   start_date      DateTime?     @db.Date
   last_login_at   DateTime?
   import_batch_id Int?
@@ -92,6 +94,7 @@ model User {
   teaching        ClassTeacher[]
   memos           ParentMemo[]   @relation("MemoParent")
   notifications   Notification[] @relation("UserNotifications")
+  wellness_checks StaffWellnessCheck[]
 }
 
 model Classroom {
@@ -315,6 +318,40 @@ model AuditLog {
 model Setting {
   key   String @id
   value Json
+}
+
+enum GreetingCategory {
+  GENERAL
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+/// Shown on the kiosk screen when a child or staff member taps in.
+/// {name} and {temp} are substituted server-side before display.
+model GreetingMessage {
+  id         Int              @id @default(autoincrement())
+  text       String
+  category   GreetingCategory @default(GENERAL)
+  active     Boolean          @default(true)
+  created_by Int?
+  created_at DateTime         @default(now())
+}
+
+/// A lightweight temperature/wellness log for staff, separate from Attendance
+/// (which is child-only). One row per person per day.
+model StaffWellnessCheck {
+  id         Int           @id @default(autoincrement())
+  user_id    Int
+  date       DateTime      @db.Date
+  celsius    Decimal?      @db.Decimal(4,1)
+  is_fever   Boolean       @default(false)
+  method     CaptureMethod?
+  device_id  Int?
+  created_at DateTime      @default(now())
+  updated_at DateTime      @updatedAt
+  user       User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@unique([user_id, date])
 }
 
 enum ActivityScope {

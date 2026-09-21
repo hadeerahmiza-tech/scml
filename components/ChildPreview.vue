@@ -205,6 +205,11 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
           <p v-if="c.medical_notes" class="text-[13px] mt-2"><strong>Medical:</strong> {{ c.medical_notes }}</p>
           <p v-if="c.dietary_notes" class="text-[13px]"><strong>Diet:</strong> {{ c.dietary_notes }}</p>
         </section>
+
+        <section v-if="isAdmin">
+          <h3 class="font-semibold text-sc-n900 mb-2">Check-in card</h3>
+          <NfcAssign target-type="CHILD" :target-id="props.childId" :has-card="c.has_card" @changed="refresh" />
+        </section>
       </div>
     </aside>
   </div>

@@ -82,3 +82,6 @@ h1, h2, h3 { color: var(--sc-heading); font-weight: 600; }
     @apply bg-sc-honey-100 object-cover;
   }
 }
+
+.fade-enter-active, .fade-leave-active { transition: opacity .3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
