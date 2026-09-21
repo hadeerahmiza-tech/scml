@@ -31,12 +31,21 @@ export async function storeImage(buf: Buffer, originalName: string, userId: numb
   const id = randomBytes(16).toString('hex')
   const name = `photos/${id}.jpg`, thumbName = `photos/${id}_t.jpg`
 
-  const img = sharp(buf, { failOn: 'none' }).rotate()          // honour orientation, then discard it
-  const meta = await img.metadata()
-  const full = await img.resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: 82 }).toBuffer()
-  const thumb = await sharp(buf, { failOn: 'none' }).rotate()
-    .resize({ width: 400, height: 400, fit: 'cover' }).jpeg({ quality: 78 }).toBuffer()
+  let meta: any, full: Buffer, thumb: Buffer
+  try {
+    const img = sharp(buf, { failOn: 'none' }).rotate()        // honour orientation, then discard it
+    meta = await img.metadata()
+    full = await img.resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 82 }).toBuffer()
+    thumb = await sharp(buf, { failOn: 'none' }).rotate()
+      .resize({ width: 400, height: 400, fit: 'cover' }).jpeg({ quality: 78 }).toBuffer()
+  } catch (e: any) {
+    console.error('[upload] image processing failed:', e?.message, e)
+    throw createError({
+      statusCode: 500,
+      message: `Could not process the image: ${e?.message || 'unknown error'}`,
+    })
+  }
 
   const [stored, storedThumb] = await Promise.all([
     putFile(name, full, 'image/jpeg'),

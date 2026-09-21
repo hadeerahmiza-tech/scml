@@ -22,14 +22,25 @@ export const isBlob = () => !!process.env.BLOB_READ_WRITE_TOKEN
 
 export async function putFile(key: string, data: Buffer, contentType: string): Promise<StoredFile> {
   if (isBlob()) {
-    const { put } = await import('@vercel/blob')
-    const res = await put(key, data, {
-      access: 'public',
-      contentType,
-      addRandomSuffix: false,
-      token: process.env.BLOB_READ_WRITE_TOKEN,
-    })
-    return { key, url: res.url, size: data.length }
+    try {
+      const { put } = await import('@vercel/blob')
+      const res = await put(key, data, {
+        access: 'public',
+        contentType,
+        addRandomSuffix: false,
+        allowOverwrite: true,     // keys are random, but re-running a write must not 409
+        token: process.env.BLOB_READ_WRITE_TOKEN,
+      })
+      return { key, url: res.url, size: data.length }
+    } catch (e: any) {
+      // Surface the real reason instead of a blank 500 — almost always a token
+      // that is missing, scoped to a different store, or not yet redeployed.
+      console.error('[storage] blob upload failed:', e?.message, e)
+      throw createError({
+        statusCode: 500,
+        message: `Could not save the file to storage: ${e?.message || 'unknown error'}`,
+      })
+    }
   }
   // keys carry a prefix such as "photos/" or "imports/", so make the nested path
   const dest = join(LOCAL_DIR, key)
