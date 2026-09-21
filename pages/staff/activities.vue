@@ -2,6 +2,8 @@
 definePageMeta({ title: 'Activities' })
 const route = useRoute()
 const { t: tt } = useLang()
+const { data: settings } = await useFetch('/api/admin/settings').catch(() => ({ data: ref(null) }))
+const photosOn = computed(() => settings.value?.photos_enabled !== false)
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: domains } = await useFetch('/api/staff/domains')
 const filter = reactive({ classroomId: '', childId: '' })
@@ -216,7 +218,8 @@ async function save() {
           </div>
         </div>
         <div class="mt-3 pt-2 border-t border-sc-n200">
-          <div v-if="a.photos?.length" class="flex gap-2 mb-2 flex-wrap">
+          <div v-if="!photosOn" class="sc-hint mb-2">Photo uploads are turned off for this centre.</div>
+          <div v-else-if="a.photos?.length" class="flex gap-2 mb-2 flex-wrap">
             <div v-for="ph in a.photos" :key="ph.id" class="relative">
               <img :src="`/api/files/${ph.file_id}?thumb=1`" :alt="a.title"
                    class="w-20 h-20 object-cover rounded-md border border-sc-n200" loading="lazy" />
@@ -225,11 +228,11 @@ async function save() {
                       @click="removePhoto(ph.id)">×</button>
             </div>
           </div>
-          <button v-if="upload.activityId !== a.id && (a.photos?.length || 0) < MAX_PHOTOS" class="sc-btn-ghost h-8"
+          <button v-if="photosOn && upload.activityId !== a.id && (a.photos?.length || 0) < MAX_PHOTOS" class="sc-btn-ghost h-8"
                   @click="upload.activityId = a.id; upload.result = null; upload.files = []">
             + {{ tt('activities.addPhotos') }} ({{ a.photos?.length || 0 }}/{{ MAX_PHOTOS }})
           </button>
-          <span v-else-if="upload.activityId !== a.id" class="sc-hint">
+          <span v-else-if="photosOn && upload.activityId !== a.id" class="sc-hint">
             {{ MAX_PHOTOS }} {{ tt('activities.photoLimit') }}
           </span>
           <div v-else class="space-y-2">

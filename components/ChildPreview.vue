@@ -4,6 +4,8 @@ const emit = defineEmits(['close'])
 const { data: c, pending, refresh } = await useFetch('/api/staff/child-detail', { query: { id: props.childId } })
 const { user } = useAuth()
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const { data: settings } = await useFetch('/api/admin/settings').catch(() => ({ data: ref(null) }))
+const photosOn = computed(() => settings.value?.photos_enabled !== false)
 const adding = ref(false); const busy = ref(false); const err = ref('')
 const np = reactive({ name:'', relationship:'GRANDPARENT', phone:'', ic_number:'', nfc_uid:'', note:'' })
 const MAX = 3
@@ -65,7 +67,8 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
           <ChildAvatar :name="c.nickname || c.full_name" :file-id="c.photo_file_id" :size="72" />
           <div class="min-w-0">
             <h3 class="font-semibold text-sc-n900 mb-1">Profile photo</h3>
-            <p v-if="!c.photo_consent" class="sc-hint">
+            <p v-if="!photosOn" class="sc-hint">Photo uploads are turned off for this centre.</p>
+            <p v-else-if="!c.photo_consent" class="sc-hint">
               No photo consent on file — turn it on before adding a photo.
             </p>
             <template v-else>

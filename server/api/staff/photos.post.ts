@@ -2,12 +2,14 @@ import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { storeImage } from '~~/server/services/upload'
 import { record } from '~~/server/utils/audit'
+import { assertPhotosEnabled } from '~~/server/utils/settings'
 import { notify, parentsForChild } from '~~/server/services/notify'
 
 const MAX_PER_ACTIVITY = 3
 
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
+  await assertPhotosEnabled()
   const parts = await readMultipartFormData(event)
   if (!parts) throw createError({ statusCode: 400, message: 'No photo was received.' })
 

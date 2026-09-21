@@ -3,10 +3,12 @@ import { prisma } from '~~/server/utils/prisma'
 import { storeImage } from '~~/server/services/upload'
 import { deleteFile } from '~~/server/services/storage'
 import { record } from '~~/server/utils/audit'
+import { assertPhotosEnabled } from '~~/server/utils/settings'
 
 /** One profile photo per child. Replacing it removes the old file. */
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
+  await assertPhotosEnabled()
   const parts = await readMultipartFormData(event)
   if (!parts) throw createError({ statusCode: 400, message: 'No photo was received.' })
 
