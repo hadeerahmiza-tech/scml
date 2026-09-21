@@ -19,8 +19,26 @@ export type StoredFile = { key: string; url: string | null; size: number }
 
 const LOCAL_DIR = join(process.cwd(), 'storage', 'uploads')
 export const isBlob = () => !!process.env.BLOB_READ_WRITE_TOKEN
+const onVercel = () => !!process.env.VERCEL
+
+/**
+ * On Vercel the filesystem is read-only apart from /tmp and is wiped between
+ * invocations, so the local driver cannot work there. Failing loudly with the
+ * actual remedy beats an ENOENT that looks like a bug in the upload code.
+ */
+function assertStorageUsable() {
+  if (!isBlob() && onVercel()) {
+    throw createError({
+      statusCode: 503,
+      message: 'File storage is not connected. An admin needs to connect a Vercel Blob '
+             + 'store to this project (Storage → Blob → Connect Project), choose the '
+             + 'Production environment, then redeploy.',
+    })
+  }
+}
 
 export async function putFile(key: string, data: Buffer, contentType: string): Promise<StoredFile> {
+  assertStorageUsable()
   if (isBlob()) {
     try {
       const { put } = await import('@vercel/blob')
@@ -50,6 +68,7 @@ export async function putFile(key: string, data: Buffer, contentType: string): P
 }
 
 export async function getFile(key: string, url?: string | null): Promise<Buffer> {
+  assertStorageUsable()
   if (isBlob()) {
     if (!url) throw createError({ statusCode: 404, message: 'File has no stored location.' })
     const res = await fetch(url)
