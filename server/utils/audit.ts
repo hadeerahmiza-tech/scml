@@ -10,7 +10,7 @@ function redact(obj: any): any {
   const out: any = Array.isArray(obj) ? [] : {}
   for (const [k, v] of Object.entries(obj)) {
     if (SECRET_KEYS.test(k)) out[k] = '[redacted]'
-    else if (k === 'mykid_no' && typeof v === 'string') out[k] = maskId(v)
+    else if (['mykid_no', 'kwsp_number', 'income_tax_number', 'bank_account_number'].includes(k) && typeof v === 'string') out[k] = maskId(v)
     else if (v && typeof v === 'object') out[k] = redact(v)
     else out[k] = v
   }

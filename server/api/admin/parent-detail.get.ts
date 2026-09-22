@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
     prisma.parentMemo.findMany({ where: { parent_id: id }, orderBy: { id: 'desc' }, take: 5, include: { child: true } }),
   ])
 
-  return {
+  const result: any = {
     id: user.id, full_name: user.full_name, email: user.email, phone: user.phone,
     ic_number: maskId(user.ic_number), role: user.role, status: user.status,
     must_change_pw: user.must_change_pw, last_login_at: user.last_login_at,
@@ -39,4 +39,22 @@ export default defineEventHandler(async (event) => {
     })),
     memos: memos.map((m) => ({ type: m.type, body: m.body, for_date: m.for_date, status: m.status, child: m.child.full_name })),
   }
+
+  if (user.role !== 'PARENT') {
+    result.start_date = user.start_date
+    result.staff_number = user.staff_number
+    result.kwsp_number = user.kwsp_number
+    result.income_tax_number = user.income_tax_number
+    result.bank_name = user.bank_name
+    result.bank_account_number = user.bank_account_number
+    result.has_kap_certificate = user.has_kap_certificate
+    result.spouse_name = user.spouse_name
+    result.spouse_phone = user.spouse_phone
+    result.spouse_relationship = user.spouse_relationship
+    result.guardian_name = user.guardian_name
+    result.guardian_phone = user.guardian_phone
+    result.guardian_relationship = user.guardian_relationship
+  }
+
+  return result
 })

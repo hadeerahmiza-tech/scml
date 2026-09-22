@@ -2,8 +2,34 @@
 const { user, fetchMe } = useAuth()
 definePageMeta({ title: 'My profile', layout: computed(() => useAuth().user.value?.role === 'PARENT' ? 'family' : 'default') })
 const { data: me, refresh } = await useFetch('/api/auth/profile')
-const f = reactive({ full_name: '', phone: '' })
-watchEffect(() => { if (me.value) { f.full_name = me.value.full_name; f.phone = me.value.phone || '' } })
+const f = reactive({
+  full_name: '', phone: '', start_date: '', staff_number: '', kwsp_number: '',
+  income_tax_number: '', bank_name: '', bank_account_number: '', has_kap_certificate: false,
+  spouse_name: '', spouse_phone: '', spouse_relationship: '',
+  guardian_name: '', guardian_phone: '', guardian_relationship: ''
+})
+const banks = ['Bank Negara', 'Maybank', 'CIMB', 'Public Bank', 'Hong Leong Bank', 'AmBank', 'OCBC', 'RHB Bank', 'Bank Islam', 'Affin Bank', 'Alliance Bank', 'Bank Muamalat', 'Standard Chartered', 'HSBC', 'Citibank']
+watchEffect(() => {
+  if (me.value) {
+    f.full_name = me.value.full_name
+    f.phone = me.value.phone || ''
+    if (me.value.role !== 'PARENT') {
+      f.start_date = me.value.start_date ? new Date(me.value.start_date).toISOString().split('T')[0] : ''
+      f.staff_number = me.value.staff_number || ''
+      f.kwsp_number = me.value.kwsp_number || ''
+      f.income_tax_number = me.value.income_tax_number || ''
+      f.bank_name = me.value.bank_name || ''
+      f.bank_account_number = me.value.bank_account_number || ''
+      f.has_kap_certificate = me.value.has_kap_certificate || false
+      f.spouse_name = me.value.spouse_name || ''
+      f.spouse_phone = me.value.spouse_phone || ''
+      f.spouse_relationship = me.value.spouse_relationship || ''
+      f.guardian_name = me.value.guardian_name || ''
+      f.guardian_phone = me.value.guardian_phone || ''
+      f.guardian_relationship = me.value.guardian_relationship || ''
+    }
+  }
+})
 const busy = ref(false); const ok = ref(''); const err = ref('')
 async function save() {
   ok.value = ''; err.value = ''; busy.value = true
@@ -47,6 +73,85 @@ async function save() {
       <button class="sc-btn-primary" :disabled="busy || !f.full_name.trim()" @click="save">
         {{ busy ? 'Saving…' : 'Save changes' }}
       </button>
+    </section>
+
+    <section v-if="me?.role !== 'PARENT'" class="sc-card p-5 space-y-3">
+      <h2 class="font-semibold text-sc-n900 mb-4">Employment details</h2>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="sc-label" for="sd">Start date</label>
+          <input id="sd" v-model="f.start_date" type="date" class="sc-input" />
+        </div>
+        <div>
+          <label class="sc-label" for="sn">Staff number</label>
+          <input id="sn" v-model="f.staff_number" class="sc-input" />
+        </div>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="sc-label" for="kn">KWSP / EPF number</label>
+          <input id="kn" v-model="f.kwsp_number" class="sc-input tnum" />
+        </div>
+        <div>
+          <label class="sc-label" for="tn">Income tax number <span class="text-sc-n400">(optional)</span></label>
+          <input id="tn" v-model="f.income_tax_number" class="sc-input tnum" />
+        </div>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="sc-label" for="bn">Bank</label>
+          <input id="bn" v-model="f.bank_name" class="sc-input" list="bank-list" />
+          <datalist id="bank-list">
+            <option v-for="b in banks" :key="b" :value="b" />
+          </datalist>
+        </div>
+        <div>
+          <label class="sc-label" for="ba">Bank account number</label>
+          <input id="ba" v-model="f.bank_account_number" class="sc-input tnum" />
+        </div>
+      </div>
+      <div>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input v-model="f.has_kap_certificate" type="checkbox" class="w-4 h-4" />
+          <span class="sc-label mb-0">I have a KAP certificate</span>
+        </label>
+      </div>
+    </section>
+
+    <section v-if="me?.role !== 'PARENT'" class="sc-card p-5 space-y-4">
+      <h2 class="font-semibold text-sc-n900 mb-3">Emergency contact – Spouse</h2>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="sc-label" for="spn">Name</label>
+          <input id="spn" v-model="f.spouse_name" class="sc-input" />
+        </div>
+        <div>
+          <label class="sc-label" for="spp">Phone</label>
+          <input id="spp" v-model="f.spouse_phone" class="sc-input tnum" />
+        </div>
+      </div>
+      <div>
+        <label class="sc-label" for="spr">Relationship</label>
+        <input id="spr" v-model="f.spouse_relationship" class="sc-input" placeholder="e.g. Spouse" />
+      </div>
+    </section>
+
+    <section v-if="me?.role !== 'PARENT'" class="sc-card p-5 space-y-4">
+      <h2 class="font-semibold text-sc-n900 mb-3">Emergency contact – Guardian</h2>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="sc-label" for="gn">Name</label>
+          <input id="gn" v-model="f.guardian_name" class="sc-input" />
+        </div>
+        <div>
+          <label class="sc-label" for="gp">Phone</label>
+          <input id="gp" v-model="f.guardian_phone" class="sc-input tnum" />
+        </div>
+      </div>
+      <div>
+        <label class="sc-label" for="gr">Relationship</label>
+        <input id="gr" v-model="f.guardian_relationship" class="sc-input" placeholder="e.g. Parent, Sibling" />
+      </div>
     </section>
 
     <section v-if="me?.classrooms?.length" class="sc-card p-5">

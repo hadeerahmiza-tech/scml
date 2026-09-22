@@ -4,6 +4,44 @@ const emit = defineEmits(['close'])
 const { data: p, pending, refresh } = await useFetch('/api/admin/parent-detail', { query: { id: props.userId } })
 const d = (x) => x ? new Date(x).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) : '—'
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
+
+const editingHr = ref(false)
+const hrForm = reactive({
+  start_date: '', staff_number: '', kwsp_number: '', income_tax_number: '', bank_name: '',
+  bank_account_number: '', has_kap_certificate: false, spouse_name: '', spouse_phone: '',
+  spouse_relationship: '', guardian_name: '', guardian_phone: '', guardian_relationship: ''
+})
+const banks = ['Bank Negara', 'Maybank', 'CIMB', 'Public Bank', 'Hong Leong Bank', 'AmBank', 'OCBC', 'RHB Bank', 'Bank Islam', 'Affin Bank', 'Alliance Bank', 'Bank Muamalat', 'Standard Chartered', 'HSBC', 'Citibank']
+const hrBusy = ref(false)
+const hrErr = ref('')
+
+watchEffect(() => {
+  if (p.value && p.value.role !== 'PARENT') {
+    hrForm.start_date = p.value.start_date ? new Date(p.value.start_date).toISOString().split('T')[0] : ''
+    hrForm.staff_number = p.value.staff_number || ''
+    hrForm.kwsp_number = p.value.kwsp_number || ''
+    hrForm.income_tax_number = p.value.income_tax_number || ''
+    hrForm.bank_name = p.value.bank_name || ''
+    hrForm.bank_account_number = p.value.bank_account_number || ''
+    hrForm.has_kap_certificate = p.value.has_kap_certificate || false
+    hrForm.spouse_name = p.value.spouse_name || ''
+    hrForm.spouse_phone = p.value.spouse_phone || ''
+    hrForm.spouse_relationship = p.value.spouse_relationship || ''
+    hrForm.guardian_name = p.value.guardian_name || ''
+    hrForm.guardian_phone = p.value.guardian_phone || ''
+    hrForm.guardian_relationship = p.value.guardian_relationship || ''
+  }
+})
+
+async function saveHr() {
+  hrErr.value = ''; hrBusy.value = true
+  try {
+    await $fetch('/api/admin/staff-hr', { method: 'PUT', body: { id: props.userId, ...hrForm } })
+    editingHr.value = false
+    await refresh()
+  } catch (e) { hrErr.value = e?.data?.message || 'Could not save.' }
+  finally { hrBusy.value = false }
+}
 </script>
 
 <template>
@@ -38,6 +76,80 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
           <h3 class="font-semibold text-sc-n900 mb-2">Check-in card</h3>
           <p class="sc-hint mb-2">A staff member's own card — for a temperature check and greeting at the door, separate from a child's attendance.</p>
           <NfcAssign target-type="STAFF" :target-id="props.userId" :has-card="p.has_card" @changed="refresh" />
+        </section>
+
+        <section v-if="p.role !== 'PARENT'" class="border-t border-sc-n200 pt-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-semibold text-sc-n900">Employment details</h3>
+            <button v-if="!editingHr" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingHr = true">Edit</button>
+            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingHr = false">Cancel</button>
+          </div>
+
+          <p v-if="hrErr" class="sc-chip-danger mb-3">{{ hrErr }}</p>
+
+          <div v-if="!editingHr" class="space-y-3 text-[13px]">
+            <div class="flex justify-between"><dt class="text-sc-n500">Start date</dt><dd>{{ d(p.start_date) }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">Staff number</dt><dd>{{ p.staff_number || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">KWSP/EPF</dt><dd class="tnum">{{ p.kwsp_number || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">Tax number</dt><dd class="tnum">{{ p.income_tax_number || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">Bank</dt><dd>{{ p.bank_name || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">Account</dt><dd class="tnum">{{ p.bank_account_number || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">KAP cert</dt><dd>{{ p.has_kap_certificate ? '✓' : '—' }}</dd></div>
+
+            <div v-if="p.spouse_name" class="mt-4 pt-3 border-t border-sc-n100">
+              <p class="text-sc-n500 mb-2 text-[12px] font-medium">Spouse (emergency contact)</p>
+              <div class="space-y-1"><div class="flex justify-between"><dt class="text-sc-n500">Name</dt><dd>{{ p.spouse_name }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">Phone</dt><dd class="tnum">{{ p.spouse_phone }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">Relationship</dt><dd>{{ p.spouse_relationship }}</dd></div></div>
+            </div>
+
+            <div v-if="p.guardian_name" class="mt-4 pt-3 border-t border-sc-n100">
+              <p class="text-sc-n500 mb-2 text-[12px] font-medium">Guardian (emergency contact)</p>
+              <div class="space-y-1"><div class="flex justify-between"><dt class="text-sc-n500">Name</dt><dd>{{ p.guardian_name }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">Phone</dt><dd class="tnum">{{ p.guardian_phone }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">Relationship</dt><dd>{{ p.guardian_relationship }}</dd></div></div>
+            </div>
+          </div>
+
+          <div v-else class="space-y-3">
+            <div class="grid sm:grid-cols-2 gap-2">
+              <div><label class="sc-label text-[12px]">Start date</label><input v-model="hrForm.start_date" type="date" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">Staff number</label><input v-model="hrForm.staff_number" class="sc-input text-[13px] h-8" /></div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <div><label class="sc-label text-[12px]">KWSP/EPF</label><input v-model="hrForm.kwsp_number" class="sc-input tnum text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">Tax number</label><input v-model="hrForm.income_tax_number" class="sc-input tnum text-[13px] h-8" /></div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <div><label class="sc-label text-[12px]">Bank</label><input v-model="hrForm.bank_name" class="sc-input text-[13px] h-8" list="hr-bank-list" />
+                <datalist id="hr-bank-list"><option v-for="b in banks" :key="b" :value="b" /></datalist></div>
+              <div><label class="sc-label text-[12px]">Account number</label><input v-model="hrForm.bank_account_number" class="sc-input tnum text-[13px] h-8" /></div>
+            </div>
+            <div><label class="flex items-center gap-2 text-[13px]"><input v-model="hrForm.has_kap_certificate" type="checkbox" class="w-4 h-4" /> KAP certificate</label></div>
+
+            <div class="pt-3 border-t border-sc-n100">
+              <p class="text-sc-n500 mb-2 text-[12px] font-medium">Spouse (emergency contact)</p>
+              <div class="grid sm:grid-cols-2 gap-2">
+                <div><label class="sc-label text-[12px]">Name</label><input v-model="hrForm.spouse_name" class="sc-input text-[13px] h-8" /></div>
+                <div><label class="sc-label text-[12px]">Phone</label><input v-model="hrForm.spouse_phone" class="sc-input tnum text-[13px] h-8" /></div>
+              </div>
+              <div><label class="sc-label text-[12px]">Relationship</label><input v-model="hrForm.spouse_relationship" class="sc-input text-[13px] h-8" /></div>
+            </div>
+
+            <div class="pt-3 border-t border-sc-n100">
+              <p class="text-sc-n500 mb-2 text-[12px] font-medium">Guardian (emergency contact)</p>
+              <div class="grid sm:grid-cols-2 gap-2">
+                <div><label class="sc-label text-[12px]">Name</label><input v-model="hrForm.guardian_name" class="sc-input text-[13px] h-8" /></div>
+                <div><label class="sc-label text-[12px]">Phone</label><input v-model="hrForm.guardian_phone" class="sc-input tnum text-[13px] h-8" /></div>
+              </div>
+              <div><label class="sc-label text-[12px]">Relationship</label><input v-model="hrForm.guardian_relationship" class="sc-input text-[13px] h-8" /></div>
+            </div>
+
+            <div class="flex gap-2 justify-end pt-3 border-t border-sc-n100">
+              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingHr = false">Cancel</button>
+              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="hrBusy" @click="saveHr">{{ hrBusy ? 'Saving…' : 'Save' }}</button>
+            </div>
+          </div>
         </section>
 
         <section v-if="p.children.length">

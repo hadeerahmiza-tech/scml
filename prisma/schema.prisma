@@ -87,6 +87,18 @@ model User {
   start_date      DateTime?     @db.Date
   last_login_at   DateTime?
   import_batch_id Int?
+  staff_number    String?
+  kwsp_number     String?
+  income_tax_number String?
+  bank_name       String?
+  bank_account_number String?
+  has_kap_certificate Boolean @default(false)
+  spouse_name     String?
+  spouse_phone    String?
+  spouse_relationship String?
+  guardian_name   String?
+  guardian_phone  String?
+  guardian_relationship String?
   created_at      DateTime      @default(now())
   updated_at      DateTime      @updatedAt
   deleted_at      DateTime?
