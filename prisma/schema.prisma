@@ -75,6 +75,8 @@ model User {
   role            Role
   status          AccountStatus @default(PENDING)
   full_name       String
+  /// what staff go by day to day — searchable, so a teacher can be found by it even if their legal name differs
+  nickname        String?
   email           String        @unique
   phone           String?
   ic_number       String?
@@ -524,6 +526,7 @@ model ParentMemo {
   ack_at       DateTime?
   staff_reply  String?    @db.Text
   created_at   DateTime   @default(now())
+  deleted_at   DateTime?
   child        Child      @relation(fields: [child_id], references: [id], onDelete: Cascade)
   parent       User       @relation("MemoParent", fields: [parent_id], references: [id])
   @@index([for_date, status])

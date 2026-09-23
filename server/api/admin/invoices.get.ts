@@ -10,10 +10,11 @@ export default defineEventHandler(async (event) => {
     include: { child: { include: { classroom: true } }, payments: true },
   })
   const agg = await prisma.invoice.findMany({ select: { total: true, paid_amount: true, status: true } })
+  const billable = agg.filter(i => i.status !== 'CANCELLED')
   return {
     summary: {
-      billed: agg.reduce((s, i) => s + Number(i.total), 0),
-      collected: agg.reduce((s, i) => s + Number(i.paid_amount), 0),
+      billed: billable.reduce((s, i) => s + Number(i.total), 0),
+      collected: billable.reduce((s, i) => s + Number(i.paid_amount), 0),
       outstanding: agg.filter(i => i.status !== 'PAID' && i.status !== 'CANCELLED').reduce((s, i) => s + (Number(i.total) - Number(i.paid_amount)), 0),
       unpaid: agg.filter(i => i.status === 'UNPAID' || i.status === 'OVERDUE').length,
     },

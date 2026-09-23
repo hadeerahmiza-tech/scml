@@ -1,10 +1,10 @@
 <script setup>
 const { t } = useLang()
 definePageMeta({ title: 'Children' })
-const q = ref(''); const room = ref('')
+const q = ref(''); const room = ref(''); const showInactive = ref(false)
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: children, refresh } = await useFetch('/api/admin/children', {
-  query: computed(() => ({ q: q.value || undefined, classroomId: room.value || undefined })),
+  query: computed(() => ({ q: q.value || undefined, classroomId: room.value || undefined, includeInactive: showInactive.value ? 1 : undefined })),
 })
 const showUnmask = ref(false); const reason = ref('')
 const showAdd = ref(false)
@@ -52,6 +52,9 @@ function exportUnmasked() {
           <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
         </select>
       </div>
+      <label v-if="isAdmin" class="flex items-center gap-1.5 text-[13px] text-sc-n700 h-9">
+        <input type="checkbox" v-model="showInactive" class="w-4 h-4" /> Show deactivated
+      </label>
     </div>
 
     <div class="sc-card overflow-x-auto">
@@ -75,7 +78,10 @@ function exportUnmasked() {
             </td>
             <td v-if="isAdmin" class="tnum text-sc-n500">{{ c.mykid_no }}</td>
             <td class="tnum">{{ c.age }}</td>
-            <td><span :class="c.classroom?.name ? 'sc-chip-honey' : 'sc-chip-warning'">{{ c.classroom?.name || '(pending)' }}</span></td>
+            <td>
+              <span :class="c.classroom?.name ? 'sc-chip-honey' : 'sc-chip-warning'">{{ c.classroom?.name || '(pending)' }}</span>
+              <span v-if="c.status === 'WITHDRAWN'" class="sc-chip-danger ml-1">deactivated</span>
+            </td>
             <td class="text-[12px] text-sc-n500">{{ c.program }}</td>
             <td>
               <div class="text-[13px]">{{ c.primary_guardian || '—' }}</div>

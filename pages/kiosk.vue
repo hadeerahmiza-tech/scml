@@ -19,6 +19,16 @@ const simUid = ref('')
 const simTemp = ref('36.6')
 const lastCheckId = ref(null)   // set when a staff card's scan comes back needing a temperature
 watch(simUid, () => { lastCheckId.value = null })
+
+// The Arduino reader writes straight to the database — nobody here has to click anything for
+// a tap to register. Several children can tap in quick succession (each is its own request,
+// so they never queue behind one another); poll so the board catches up within a few seconds
+// without staff having to refresh the page by hand.
+let pollTimer = null
+onMounted(() => {
+  pollTimer = setInterval(() => { refresh(); refreshDevices() }, 4000)
+})
+onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 const greeting = ref(null)   // { name, text, celsius, isFever } — shown big, then fades
 
 function showGreeting(res) {

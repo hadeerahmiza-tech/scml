@@ -15,6 +15,22 @@ async function run(commit) {
     if (commit) { preview.value = null; await refresh() }
   } finally { busy.value = false }
 }
+
+const cancelBusy = ref(null)
+async function cancelInvoice(i) {
+  const reason = prompt(`Reason for cancelling ${i.invoice_no}?`)
+  if (!reason?.trim()) return
+  cancelBusy.value = i.id
+  try { await $fetch('/api/admin/invoices/cancel', { method:'POST', body:{ id:i.id, cancel:true, reason } }); await refresh() }
+  catch(e) { alert(e?.data?.message || 'Could not cancel.') }
+  finally { cancelBusy.value = null }
+}
+async function restoreInvoice(i) {
+  if (!confirm(`Restore ${i.invoice_no}?`)) return
+  cancelBusy.value = i.id
+  try { await $fetch('/api/admin/invoices/cancel', { method:'POST', body:{ id:i.id, cancel:false } }); await refresh() }
+  finally { cancelBusy.value = null }
+}
 </script>
 <template>
   <div class="space-y-4">
@@ -55,15 +71,15 @@ async function run(commit) {
     <div class="sc-card p-3">
       <label class="sc-label" for="st">Status</label>
       <select id="st" v-model="status" class="sc-input max-w-xs">
-        <option value="">All</option><option>UNPAID</option><option>PARTIAL</option><option>PAID</option><option>OVERDUE</option>
+        <option value="">All</option><option>UNPAID</option><option>PARTIAL</option><option>PAID</option><option>OVERDUE</option><option>CANCELLED</option>
       </select>
     </div>
 
     <div class="sc-card overflow-x-auto">
       <table class="sc-table">
-        <thead><tr><th>Invoice</th><th>Child</th><th>Classroom</th><th>Period</th><th>Due</th><th class="text-right">Total</th><th class="text-right">Paid</th><th>Status</th></tr></thead>
+        <thead><tr><th>Invoice</th><th>Child</th><th>Classroom</th><th>Period</th><th>Due</th><th class="text-right">Total</th><th class="text-right">Paid</th><th>Status</th><th></th></tr></thead>
         <tbody>
-          <tr v-for="i in data?.rows" :key="i.id">
+          <tr v-for="i in data?.rows" :key="i.id" :class="i.status==='CANCELLED' && 'opacity-60'">
             <td class="font-medium text-sc-n900">{{ i.invoice_no }}</td>
             <td>{{ i.child }}</td>
             <td><span class="sc-chip-honey">{{ i.classroom }}</span></td>
@@ -75,8 +91,12 @@ async function run(commit) {
               <span :class="chip[i.status]">{{ i.status.toLowerCase() }}</span>
               <span v-if="i.pending_payments" class="sc-chip-warning ml-1">{{ i.pending_payments }} to verify</span>
             </td>
+            <td class="text-right whitespace-nowrap">
+              <button v-if="i.status==='CANCELLED'" class="sc-btn-ghost text-[12px] px-2 h-8 text-sc-success-700" :disabled="cancelBusy===i.id" @click="restoreInvoice(i)">Restore</button>
+              <button v-else-if="i.status!=='PAID'" class="sc-btn-ghost text-[12px] px-2 h-8 text-sc-danger-700" :disabled="cancelBusy===i.id" @click="cancelInvoice(i)">Cancel</button>
+            </td>
           </tr>
-          <tr v-if="!data?.rows?.length"><td colspan="8" class="text-center py-10 text-sc-n500">No invoices yet. Generate them above.</td></tr>
+          <tr v-if="!data?.rows?.length"><td colspan="9" class="text-center py-10 text-sc-n500">No invoices yet. Generate them above.</td></tr>
         </tbody>
       </table>
     </div>

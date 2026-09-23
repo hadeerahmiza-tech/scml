@@ -3,7 +3,7 @@ const { user, fetchMe } = useAuth()
 definePageMeta({ title: 'My profile', layout: computed(() => useAuth().user.value?.role === 'PARENT' ? 'family' : 'default') })
 const { data: me, refresh } = await useFetch('/api/auth/profile')
 const f = reactive({
-  full_name: '', phone: '', start_date: '', staff_number: '', kwsp_number: '',
+  full_name: '', nickname: '', phone: '', start_date: '', staff_number: '', kwsp_number: '',
   income_tax_number: '', bank_name: '', bank_account_number: '', has_kap_certificate: false,
   spouse_name: '', spouse_phone: '', spouse_relationship: '',
   guardian_name: '', guardian_phone: '', guardian_relationship: ''
@@ -14,6 +14,7 @@ watchEffect(() => {
     f.full_name = me.value.full_name
     f.phone = me.value.phone || ''
     if (me.value.role !== 'PARENT') {
+      f.nickname = me.value.nickname || ''
       f.start_date = me.value.start_date ? new Date(me.value.start_date).toISOString().split('T')[0] : ''
       f.staff_number = me.value.staff_number || ''
       f.kwsp_number = me.value.kwsp_number || ''
@@ -57,6 +58,13 @@ async function save() {
         <div>
           <label class="sc-label" for="ph">Phone</label>
           <input id="ph" v-model="f.phone" class="sc-input tnum" placeholder="012-345 6789" />
+        </div>
+      </div>
+      <div v-if="me?.role !== 'PARENT'" class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="sc-label" for="nn">Nickname</label>
+          <input id="nn" v-model="f.nickname" class="sc-input" placeholder="What you go by day to day" />
+          <p class="sc-hint mt-1">Lets people find you by the name they know, even if it's not your legal name.</p>
         </div>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">

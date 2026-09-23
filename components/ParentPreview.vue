@@ -5,6 +5,27 @@ const { data: p, pending, refresh } = await useFetch('/api/admin/parent-detail',
 const d = (x) => x ? new Date(x).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) : '—'
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
 
+const editingContact = ref(false)
+const contactForm = reactive({ full_name: '', email: '', phone: '', nickname: '' })
+const contactBusy = ref(false); const contactErr = ref('')
+watchEffect(() => {
+  if (p.value) {
+    contactForm.full_name = p.value.full_name || ''
+    contactForm.email = p.value.email || ''
+    contactForm.phone = p.value.phone || ''
+    contactForm.nickname = p.value.nickname || ''
+  }
+})
+async function saveContact() {
+  contactErr.value = ''; contactBusy.value = true
+  try {
+    await $fetch('/api/admin/users/contact', { method: 'PUT', body: { id: props.userId, ...contactForm } })
+    editingContact.value = false
+    await refresh()
+  } catch (e) { contactErr.value = e?.data?.message || 'Could not save.' }
+  finally { contactBusy.value = false }
+}
+
 const editingHr = ref(false)
 const hrForm = reactive({
   start_date: '', staff_number: '', kwsp_number: '', income_tax_number: '', bank_name: '',
@@ -86,14 +107,32 @@ async function saveChildren() {
       <div v-if="pending" class="p-5 text-sc-n500">Loading…</div>
       <div v-else-if="p" class="p-5 space-y-5">
         <section>
-          <h3 class="font-semibold text-sc-n900 mb-2">Contact</h3>
-          <dl class="text-[13px] space-y-1">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-semibold text-sc-n900">Contact</h3>
+            <button v-if="!editingContact" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingContact = true">Edit</button>
+            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingContact = false">Cancel</button>
+          </div>
+
+          <p v-if="contactErr" class="sc-chip-danger mb-2">{{ contactErr }}</p>
+
+          <dl v-if="!editingContact" class="text-[13px] space-y-1">
+            <div v-if="p.nickname" class="flex justify-between"><dt class="text-sc-n500">Nickname</dt><dd>{{ p.nickname }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">Email</dt><dd>{{ p.email }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">Phone</dt><dd class="tnum">{{ p.phone || '—' }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">IC</dt><dd class="tnum">{{ p.ic_number || '—' }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">Status</dt><dd>{{ p.status.toLowerCase() }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">Last signed in</dt><dd>{{ d(p.last_login_at) }}</dd></div>
           </dl>
+          <div v-else class="space-y-2">
+            <div><label class="sc-label text-[12px]">Name</label><input v-model="contactForm.full_name" class="sc-input text-[13px] h-8" /></div>
+            <div v-if="p.role !== 'PARENT'"><label class="sc-label text-[12px]">Nickname</label><input v-model="contactForm.nickname" class="sc-input text-[13px] h-8" placeholder="What they go by day to day" /></div>
+            <div><label class="sc-label text-[12px]">Email (sign-in name)</label><input v-model="contactForm.email" type="email" class="sc-input text-[13px] h-8" /></div>
+            <div><label class="sc-label text-[12px]">Phone</label><input v-model="contactForm.phone" class="sc-input tnum text-[13px] h-8" /></div>
+            <div class="flex gap-2 justify-end pt-2 border-t border-sc-n100">
+              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingContact = false">Cancel</button>
+              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="contactBusy || !contactForm.full_name.trim() || !contactForm.email.trim()" @click="saveContact">{{ contactBusy ? 'Saving…' : 'Save' }}</button>
+            </div>
+          </div>
           <p v-if="p.must_change_pw" class="sc-chip-warning mt-2">Invitation pending — has not set a password</p>
         </section>
 

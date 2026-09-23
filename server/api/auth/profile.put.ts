@@ -15,6 +15,8 @@ export default defineEventHandler(async (event) => {
   const trackFields: any = { full_name: before?.full_name, phone: before?.phone }
 
   if (actor.role !== 'PARENT') {
+    updateData.nickname = b.nickname?.trim() || null
+    trackFields.nickname = before?.nickname
     updateData.start_date = b.start_date ? new Date(b.start_date) : null
     updateData.staff_number = b.staff_number?.trim() || null
     updateData.kwsp_number = b.kwsp_number?.trim() || null
@@ -51,6 +53,7 @@ export default defineEventHandler(async (event) => {
 
   const afterFields: any = { full_name: after.full_name, phone: after.phone }
   if (actor.role !== 'PARENT') {
+    afterFields.nickname = after.nickname
     afterFields.start_date = after.start_date
     afterFields.staff_number = after.staff_number
     afterFields.kwsp_number = after.kwsp_number

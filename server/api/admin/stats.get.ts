@@ -54,8 +54,8 @@ export default defineEventHandler(async (event) => {
       newMemos: memos, pendingPayments: pendingPay,
     },
     finance: actor.role === 'ADMIN' ? {
-      billed: invoices.reduce((s, i) => s + Number(i.total), 0),
-      collected: invoices.reduce((s, i) => s + Number(i.paid_amount), 0),
+      billed: invoices.filter((i) => i.status !== 'CANCELLED').reduce((s, i) => s + Number(i.total), 0),
+      collected: invoices.filter((i) => i.status !== 'CANCELLED').reduce((s, i) => s + Number(i.paid_amount), 0),
       outstanding: invoices.filter((i) => !['PAID', 'CANCELLED'].includes(i.status))
         .reduce((s, i) => s + (Number(i.total) - Number(i.paid_amount)), 0),
     } : null,

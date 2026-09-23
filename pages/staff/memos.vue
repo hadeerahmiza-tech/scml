@@ -1,6 +1,8 @@
 <script setup>
 const { t } = useLang()
 definePageMeta({ title: 'Parent notes' })
+const { user } = useAuth()
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
 const status = ref('')
 const { data: memos, refresh } = await useFetch('/api/staff/memos', { query: { status } })
 const reply = reactive({})
@@ -10,6 +12,14 @@ async function ack(m, done = false) {
   try {
     await $fetch('/api/staff/memo-ack', { method: 'POST', body: { id: m.id, reply: reply[m.id] || '', status: done ? 'DONE' : 'ACKNOWLEDGED' } })
     reply[m.id] = ''
+    await refresh()
+  } finally { busy.value = null }
+}
+async function del(m) {
+  if (!confirm('Delete this note? This cannot be undone.')) return
+  busy.value = m.id
+  try {
+    await $fetch('/api/admin/memos/delete', { method: 'POST', body: { id: m.id } })
     await refresh()
   } finally { busy.value = null }
 }
@@ -35,7 +45,8 @@ const chip = { EARLY_PICKUP: 'sc-chip-danger', MEDICATION: 'sc-chip-danger', ABS
           <span class="sc-chip-honey">{{ m.classroom }}</span>
           <span class="text-[12px] text-sc-n500">{{ new Date(m.for_date).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
           <span v-if="m.pickup_time" class="sc-chip-warning tnum">{{ t('memos.pickupAt') }} {{ m.pickup_time }}</span>
-          <span class="ml-auto" :class="m.status==='NEW' ? 'sc-chip-warning' : 'sc-chip-success'">{{ m.status.toLowerCase() }}</span>
+          <span :class="[m.status==='NEW' ? 'sc-chip-warning' : 'sc-chip-success', !isAdmin && 'ml-auto']">{{ m.status.toLowerCase() }}</span>
+          <button v-if="isAdmin" class="ml-auto text-[12px] text-sc-danger-700" :disabled="busy===m.id" @click="del(m)">Delete</button>
         </div>
         <p class="text-sc-n700">{{ m.body }}</p>
         <p v-if="m.pickup_by" class="text-[13px] text-sc-warning-700 mt-1">{{ t('memos.collectedBy') }}: {{ m.pickup_by }}</p>

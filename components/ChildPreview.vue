@@ -56,6 +56,26 @@ async function unlinkGuardian(g) {
   await $fetch(`/api/admin/child-guardian?childId=${props.childId}&parentId=${g.user_id}`, { method: 'DELETE' })
   await refresh()
 }
+const statusBusy = ref(false); const statusErr = ref('')
+const showDeactivate = ref(false); const deactivateReason = ref('')
+async function deactivateChild() {
+  if (deactivateReason.value.trim().length < 3) return
+  statusErr.value = ''; statusBusy.value = true
+  try {
+    await $fetch('/api/admin/children/status', { method: 'PUT', body: { id: props.childId, active: false, reason: deactivateReason.value } })
+    showDeactivate.value = false; deactivateReason.value = ''
+    await refresh()
+  } catch (e) { statusErr.value = e?.data?.message || 'Could not deactivate.' }
+  finally { statusBusy.value = false }
+}
+async function reactivateChild() {
+  statusErr.value = ''; statusBusy.value = true
+  try {
+    await $fetch('/api/admin/children/status', { method: 'PUT', body: { id: props.childId, active: true } })
+    await refresh()
+  } catch (e) { statusErr.value = e?.data?.message || 'Could not reactivate.' }
+  finally { statusBusy.value = false }
+}
 const photoBusy = ref(false); const photoErr = ref('')
 const { prepare } = useImagePrep()
 async function uploadPhoto(e) {
@@ -92,6 +112,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
           <h2 class="font-semibold text-sc-n900 truncate">{{ c?.full_name }}</h2>
           <p class="text-[12px] text-sc-n500">{{ c?.classroom || '(pending)' }} · {{ c?.age }}</p>
         </div>
+        <span v-if="c?.status === 'WITHDRAWN'" class="sc-chip-danger">deactivated</span>
         <button class="sc-btn-secondary h-8 ml-auto" @click="emit('close')">Close</button>
       </header>
 
@@ -283,6 +304,26 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
         <section v-if="isAdmin">
           <h3 class="font-semibold text-sc-n900 mb-2">Check-in card</h3>
           <NfcAssign target-type="CHILD" :target-id="props.childId" :has-card="c.has_card" @changed="refresh" />
+        </section>
+
+        <section v-if="isAdmin" class="border-t border-sc-n200 pt-4">
+          <h3 class="font-semibold text-sc-n900 mb-2">Enrolment</h3>
+          <p v-if="statusErr" class="text-[13px] text-sc-danger-700 mb-2">⚠ {{ statusErr }}</p>
+          <template v-if="c.status === 'WITHDRAWN'">
+            <p class="sc-hint mb-2">This child is deactivated — excluded from the roll, attendance and future billing.</p>
+            <button class="sc-btn-secondary" :disabled="statusBusy" @click="reactivateChild">Reactivate child</button>
+          </template>
+          <template v-else>
+            <button v-if="!showDeactivate" class="sc-btn-danger" @click="showDeactivate = true">Deactivate child</button>
+            <div v-else class="border border-sc-n200 rounded-md p-3 space-y-2">
+              <label class="sc-label" for="deact-reason">Reason</label>
+              <input id="deact-reason" v-model="deactivateReason" class="sc-input" placeholder="e.g. withdrawn from the centre" />
+              <div class="flex gap-2 justify-end">
+                <button class="sc-btn-secondary" @click="showDeactivate = false; deactivateReason = ''">Cancel</button>
+                <button class="sc-btn-danger" :disabled="statusBusy || deactivateReason.trim().length < 3" @click="deactivateChild">Confirm deactivate</button>
+              </div>
+            </div>
+          </template>
         </section>
       </div>
     </aside>

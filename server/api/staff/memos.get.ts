@@ -4,7 +4,7 @@ import { prisma } from '~~/server/utils/prisma'
 /** A teacher sees notes for their own classrooms; an admin sees everything. */
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
-  const where: any = {}
+  const where: any = { deleted_at: null }
   if (actor.role === 'TEACHER') {
     const mine = await prisma.classTeacher.findMany({ where: { user_id: actor.id } })
     where.child = { classroom_id: { in: mine.map((m) => m.classroom_id) } }

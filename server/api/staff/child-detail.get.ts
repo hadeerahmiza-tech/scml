@@ -17,7 +17,8 @@ export default defineEventHandler(async (event) => {
       attendance: { orderBy: { date: 'desc' }, take: 10, include: { temperatures: { orderBy: { id: 'desc' } } } },
     },
   })
-  if (!child || child.deleted_at) throw createError({ statusCode: 404, message: 'Child not found.' })
+  // An admin may still open a deactivated child's profile (e.g. to reactivate them).
+  if (!child || (child.deleted_at && actor.role !== 'ADMIN')) throw createError({ statusCode: 404, message: 'Child not found.' })
 
   const [careToday, recentActivities, openMemos] = await Promise.all([
     prisma.careLog.findMany({ where: { child_id: id, deleted_at: null }, orderBy: { at: 'desc' }, take: 8 }),
@@ -25,7 +26,7 @@ export default defineEventHandler(async (event) => {
       where: { child_id: id }, take: 5, orderBy: { id: 'desc' },
       include: { activity: true },
     }),
-    prisma.parentMemo.findMany({ where: { child_id: id, status: 'NEW' }, orderBy: { id: 'desc' }, take: 5 }),
+    prisma.parentMemo.findMany({ where: { child_id: id, status: 'NEW', deleted_at: null }, orderBy: { id: 'desc' }, take: 5 }),
   ])
 
   const months = Math.floor((Date.now() - +child.dob) / (30.44 * 24 * 3600 * 1000))

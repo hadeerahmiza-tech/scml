@@ -1,8 +1,10 @@
 <script setup>
 const { t } = useLang()
 definePageMeta({ title: 'People' })
-const showInactive = ref(false)
-const { data: users, refresh } = await useFetch('/api/admin/users', { query: computed(() => ({ includeInactive: showInactive.value ? '1' : undefined })) })
+const showInactive = ref(false); const q = ref('')
+const { data: users, refresh } = await useFetch('/api/admin/users', {
+  query: computed(() => ({ includeInactive: showInactive.value ? '1' : undefined, q: q.value || undefined })),
+})
 const { data: rooms } = await useFetch('/api/admin/classes')
 const toggleBusy = ref(null)
 async function toggleActive(u) {
@@ -89,11 +91,12 @@ const tab = ref('staff')
       </div>
     </div>
 
-    <div class="flex items-center gap-3 border-b border-sc-n200">
+    <div class="flex items-center gap-3 border-b border-sc-n200 flex-wrap">
       <button v-for="t in [['staff', t('people.staff'), staff.length], ['parents', t('people.parents'), parents.length]]" :key="t[0]"
         class="px-4 py-2 text-sm border-b-2 -mb-px"
         :class="tab===t[0] ? 'border-sc-orange text-sc-orange-700 font-medium' : 'border-transparent text-sc-n500'"
         @click="tab=t[0]">{{ t[1] }} ({{ t[2] }})</button>
+      <input v-model="q" class="sc-input h-8 w-48 ml-2 mb-2" placeholder="Search name, nickname, email…" />
       <label class="ml-auto mb-2 flex items-center gap-1.5 text-[13px] text-sc-n500 cursor-pointer">
         <input type="checkbox" v-model="showInactive" class="w-4 h-4" /> Show inactive
       </label>
@@ -103,7 +106,10 @@ const tab = ref('staff')
         <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('common.email') }}</th><th>{{ t('common.phone') }}</th><th>{{ t('people.role') }}</th><th>{{ t('common.status') }}</th><th>{{ t('people.classrooms') }}</th><th>{{ t('people.access') }}</th><th></th></tr></thead>
         <tbody>
           <tr v-for="u in (tab==='staff' ? staff : parents)" :key="u.id">
-            <td class="font-medium text-sc-n900">{{ u.full_name }}</td>
+            <td class="font-medium text-sc-n900">
+              {{ u.full_name }}
+              <span v-if="u.nickname" class="text-[12px] text-sc-n500 font-normal">"{{ u.nickname }}"</span>
+            </td>
             <td class="text-sc-n500">{{ u.email }}</td>
             <td class="tnum text-sc-n500">{{ u.phone || '—' }}</td>
             <td><span class="sc-chip-neutral">{{ u.role }}</span></td>

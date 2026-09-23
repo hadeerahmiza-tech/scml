@@ -26,6 +26,30 @@ async function save() {
   catch(e){ err.value = e?.data?.message || 'Could not save.' }
   finally { busy.value=false }
 }
+
+const toggleBusy = ref(null)
+async function toggleActive(p) {
+  toggleBusy.value = p.id
+  try { await $fetch('/api/admin/fees/status', { method:'PUT', body:{ id:p.id, active: !p.is_active } }); await refresh() }
+  finally { toggleBusy.value = null }
+}
+
+const editing = ref(null) // the plan whose exclusions are being edited
+const editExcluded = ref([])
+const editErr = ref(''); const editBusy = ref(false)
+function planClassChildren(p) {
+  if (!p.classroom_id) return []
+  return (allChildren.value || []).filter(c => c.classroom_id === p.classroom_id)
+}
+function openEdit(p) { editing.value = p; editExcluded.value = [...(p.excluded_child_ids || [])]; editErr.value = '' }
+async function saveExclusions() {
+  editErr.value = ''; editBusy.value = true
+  try {
+    await $fetch('/api/admin/fees/exclusions', { method:'PUT', body:{ id: editing.value.id, excludedChildIds: editExcluded.value } })
+    editing.value = null; await refresh()
+  } catch(e) { editErr.value = e?.data?.message || 'Could not save.' }
+  finally { editBusy.value = false }
+}
 </script>
 <template>
   <div class="space-y-4 max-w-4xl">
@@ -91,9 +115,9 @@ async function save() {
 
     <div class="sc-card overflow-x-auto">
       <table class="sc-table">
-        <thead><tr><th>Plan</th><th>Targets</th><th>Cycle</th><th class="text-right">Amount</th></tr></thead>
+        <thead><tr><th>Plan</th><th>Targets</th><th>Cycle</th><th class="text-right">Amount</th><th>Status</th><th></th></tr></thead>
         <tbody>
-          <tr v-for="p in plans" :key="p.id">
+          <tr v-for="p in plans" :key="p.id" :class="!p.is_active && 'opacity-60'">
             <td class="font-medium text-sc-n900">{{ p.name }}</td>
             <td>
               <span v-if="p.child" class="sc-chip-honey">only {{ p.child }}</span>
@@ -105,9 +129,34 @@ async function save() {
             </td>
             <td class="text-[12px] text-sc-n500">{{ p.cycle.toLowerCase() }}</td>
             <td class="text-right tnum font-semibold">{{ money(p.amount) }}</td>
+            <td><span :class="p.is_active ? 'sc-chip-success' : 'sc-chip-neutral'">{{ p.is_active ? 'active' : 'deactivated' }}</span></td>
+            <td class="text-right whitespace-nowrap">
+              <button v-if="!p.child" class="sc-btn-ghost text-[12px] px-2 h-8" @click="openEdit(p)">Exclusions</button>
+              <button class="sc-btn-ghost text-[12px] px-2 h-8" :class="p.is_active ? 'text-sc-danger-700' : 'text-sc-success-700'"
+                      :disabled="toggleBusy===p.id" @click="toggleActive(p)">{{ p.is_active ? 'Deactivate' : 'Activate' }}</button>
+            </td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div v-if="editing" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="editing=null">
+      <div class="sc-card p-5 w-full max-w-md">
+        <h2 class="font-semibold mb-1">Exclusions — {{ editing.name }}</h2>
+        <p class="sc-hint mb-3">Checked children are skipped by this fee plan.</p>
+        <p v-if="editErr" class="text-[13px] text-sc-danger-700 mb-2">⚠ {{ editErr }}</p>
+        <div v-if="planClassChildren(editing).length" class="flex flex-wrap gap-2 max-h-60 overflow-y-auto">
+          <label v-for="c in planClassChildren(editing)" :key="c.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+                 :class="editExcluded.includes(c.id) ? 'bg-sc-danger-50 border-sc-danger-700 text-sc-danger-700 line-through' : 'border-sc-n300'">
+            <input type="checkbox" :value="c.id" v-model="editExcluded" class="hidden" />{{ c.full_name }}
+          </label>
+        </div>
+        <p v-else class="sc-hint">This plan targets a whole programme, not one classroom — pick a classroom-scoped plan to exclude individual children, or the excluded list still applies by ID even without a roster shown here.</p>
+        <div class="flex gap-2 justify-end mt-4">
+          <button class="sc-btn-secondary" @click="editing=null">Cancel</button>
+          <button class="sc-btn-primary" :disabled="editBusy" @click="saveExclusions">Save</button>
+        </div>
+      </div>
     </div>
   </div>
 </template>

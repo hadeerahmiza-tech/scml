@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   ])
 
   const result: any = {
-    id: user.id, full_name: user.full_name, email: user.email, phone: user.phone,
+    id: user.id, full_name: user.full_name, nickname: user.nickname, email: user.email, phone: user.phone,
     ic_number: maskId(user.ic_number), role: user.role, status: user.status,
     must_change_pw: user.must_change_pw, last_login_at: user.last_login_at,
     created_at: user.created_at, has_card: !!user.nfc_uid,

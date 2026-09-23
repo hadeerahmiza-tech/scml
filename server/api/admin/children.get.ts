@@ -7,7 +7,7 @@ import { myClassroomIds } from '~~/server/utils/scope'
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
   const q = getQuery(event)
-  const where: any = { deleted_at: null }
+  const where: any = q.includeInactive ? {} : { deleted_at: null }
   const mine = await myClassroomIds(actor)
   if (mine) where.classroom_id = { in: mine }        // a teacher never sees other classes
   if (q.classroomId) {

@@ -23,23 +23,23 @@ export async function handleStaffTap(opts: { userId: number; method: CaptureMeth
     })
   }
 
-  const first = firstName(user.full_name)
+  const display_name = user.nickname || firstName(user.full_name)
 
   if (check.celsius == null) {
     return {
       result: 'STAFF_NEED_TEMP' as const,
       checkId: check.id,
-      staff: { id: user.id, name: user.full_name, nickname: first },
-      display: `Hi ${first}!`.slice(0, 32),
+      staff: { id: user.id, name: user.full_name, nickname: display_name },
+      display: `Hi ${display_name}!`.slice(0, 32),
       led: 'YELLOW' as const,
     }
   }
 
   // Already checked in today — tapping again just re-shows the greeting.
-  const greeting = await pickGreeting(first, Number(check.celsius))
+  const greeting = await pickGreeting(display_name, Number(check.celsius))
   return {
     result: 'STAFF_CHECKED' as const,
-    staff: { id: user.id, name: user.full_name, nickname: first },
+    staff: { id: user.id, name: user.full_name, nickname: display_name },
     celsius: Number(check.celsius), is_fever: check.is_fever, greeting,
     display: (check.is_fever ? `FEVER ${check.celsius}C` : `OK ${check.celsius}C`).slice(0, 32),
     led: check.is_fever ? 'RED' as const : 'GREEN' as const,
@@ -58,9 +58,9 @@ export async function recordStaffTemperature(opts: { checkId: number; celsius: n
     data: { celsius: opts.celsius, is_fever, method: opts.method },
     include: { user: true },
   })
-  const first = firstName(check.user.full_name)
+  const display_name = check.user.nickname || firstName(check.user.full_name)
   // Fever keeps the serious message — no cheerful greeting alongside a warning.
-  const greeting = is_fever ? undefined : await pickGreeting(first, opts.celsius)
+  const greeting = is_fever ? undefined : await pickGreeting(display_name, opts.celsius)
 
   if (is_fever) {
     const admins = await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE', deleted_at: null } })
@@ -73,7 +73,7 @@ export async function recordStaffTemperature(opts: { checkId: number; celsius: n
 
   return {
     result: 'STAFF_CHECKED' as const,
-    staff: { id: check.user.id, name: check.user.full_name, nickname: first },
+    staff: { id: check.user.id, name: check.user.full_name, nickname: display_name },
     celsius: opts.celsius, is_fever, greeting,
     display: (is_fever ? `FEVER ${opts.celsius}C` : `OK ${opts.celsius}C`).slice(0, 32),
     led: is_fever ? 'RED' as const : 'GREEN' as const,
