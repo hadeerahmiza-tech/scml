@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script setup>
 const props = defineProps({ userId: Number })
 const emit = defineEmits(['close'])
 const { data: p, pending, refresh } = await useFetch('/api/admin/parent-detail', { query: { id: props.userId } })
@@ -47,11 +47,11 @@ const editingChildren = ref(false)
 const { data: allChildren } = await useFetch('/api/admin/children')
 const childBusy = ref(false)
 const childErr = ref('')
-const selectedChildIds = ref<number[]>([])
+const selectedChildIds = ref([])
 
 watchEffect(() => {
   if (editingChildren.value && p.value?.children) {
-    selectedChildIds.value = p.value.children.map((c: any) => c.id)
+    selectedChildIds.value = p.value.children.map(c => c.id)
   }
 })
 
