@@ -1,8 +1,17 @@
 <script setup>
 const { t } = useLang()
 definePageMeta({ title: 'People' })
-const { data: users, refresh } = await useFetch('/api/admin/users')
+const showInactive = ref(false)
+const { data: users, refresh } = await useFetch('/api/admin/users', { query: computed(() => ({ includeInactive: showInactive.value ? '1' : undefined })) })
 const { data: rooms } = await useFetch('/api/admin/classes')
+const toggleBusy = ref(null)
+async function toggleActive(u) {
+  toggleBusy.value = u.id
+  try {
+    await $fetch('/api/admin/users/status', { method: 'PUT', body: { id: u.id, active: u.status === 'SUSPENDED' } })
+    await refresh()
+  } finally { toggleBusy.value = null }
+}
 const { data: children } = await useFetch('/api/admin/children')
 const showAdd = ref(false); const busy = ref(false); const err = ref(''); const ok = ref('')
 const preview = ref(null)
@@ -80,11 +89,14 @@ const tab = ref('staff')
       </div>
     </div>
 
-    <div class="flex gap-1 border-b border-sc-n200">
+    <div class="flex items-center gap-3 border-b border-sc-n200">
       <button v-for="t in [['staff', t('people.staff'), staff.length], ['parents', t('people.parents'), parents.length]]" :key="t[0]"
         class="px-4 py-2 text-sm border-b-2 -mb-px"
         :class="tab===t[0] ? 'border-sc-orange text-sc-orange-700 font-medium' : 'border-transparent text-sc-n500'"
         @click="tab=t[0]">{{ t[1] }} ({{ t[2] }})</button>
+      <label class="ml-auto mb-2 flex items-center gap-1.5 text-[13px] text-sc-n500 cursor-pointer">
+        <input type="checkbox" v-model="showInactive" class="w-4 h-4" /> Show inactive
+      </label>
     </div>
     <div class="sc-card overflow-x-auto">
       <table class="sc-table">
@@ -102,7 +114,10 @@ const tab = ref('staff')
               <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">{{ t('people.lastIn') }} {{ new Date(u.last_login_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
               <span v-else class="text-[12px] text-sc-n500">{{ t('people.neverSignedIn') }}</span>
             </td>
-            <td class="text-right">
+            <td class="text-right whitespace-nowrap">
+              <button class="sc-btn-ghost h-8 px-2 text-[12px]" :disabled="toggleBusy === u.id"
+                      :class="u.status === 'SUSPENDED' ? 'text-sc-success-700' : 'text-sc-danger-700'"
+                      @click="toggleActive(u)">{{ u.status === 'SUSPENDED' ? 'Activate' : 'Deactivate' }}</button>
               <button class="sc-btn-ghost h-8 w-8 px-0" :title="`View ${u.full_name}`"
                       :aria-label="`View ${u.full_name}`" @click="preview = u.id"><IconView /></button>
             </td>

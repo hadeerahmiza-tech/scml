@@ -118,6 +118,8 @@ export default {
     title: 'Incident register', record: 'Record an incident', reportTitle: 'Incident report',
     kind: 'What kind', howSerious: 'How serious', when: 'When', where: 'Where',
     minor: 'Minor', moderate: 'Moderate', serious: 'Serious',
+    typeBite: 'Bite', typeFall: 'Fall', typeScratch: 'Scratch', typeBump: 'Bump',
+    typeIllness: 'Illness', typeBehaviour: 'Behaviour', typeOther: 'Other',
     involved: 'Children involved', addChild: 'Add another child',
     theirPart: 'Their part', wasHurt: 'Was hurt / affected', causedIt: 'Caused it', witness: 'Witness',
     injury: 'Injury', revealName: 'Reveal name',

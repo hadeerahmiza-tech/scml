@@ -18,7 +18,7 @@ export function childContact<T extends Record<string, any>>(actor: { role: strin
 
 export function guardianFor(actor: { role: string }, g: any) {
   const base = {
-    name: g.name, relationship: g.relationship,
+    id: g.id, user_id: g.user_id, name: g.name, relationship: g.relationship,
     is_primary: g.is_primary, is_billing: g.is_billing,
     is_emergency: g.is_emergency, can_pickup: g.can_pickup,
   }

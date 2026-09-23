@@ -1,6 +1,8 @@
 <script setup>
 const { t } = useLang()
 definePageMeta({ title: 'Incidents' })
+const { user } = useAuth()
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: children } = await useFetch('/api/admin/children')
 const { data: incidents, refresh } = await useFetch('/api/staff/incidents')
@@ -12,7 +14,17 @@ const f = reactive({
   parties: [],
 })
 const types = ['BITE','FALL','SCRATCH','BUMP','ILLNESS','BEHAVIOUR','OTHER']
+const typeLabel = computed(() => ({
+  BITE: t('incidents.typeBite'), FALL: t('incidents.typeFall'), SCRATCH: t('incidents.typeScratch'),
+  BUMP: t('incidents.typeBump'), ILLNESS: t('incidents.typeIllness'), BEHAVIOUR: t('incidents.typeBehaviour'),
+  OTHER: t('incidents.typeOther'),
+}))
 const sev = { MINOR:'sc-chip-neutral', MODERATE:'sc-chip-warning', SERIOUS:'sc-chip-danger' }
+async function removeIncident(id) {
+  if (!confirm('Delete this incident record?')) return
+  await $fetch('/api/admin/incidents/delete', { method: 'POST', body: { id } })
+  await refresh()
+}
 
 function addParty() { f.parties.push({ childId: '', role: 'AFFECTED', injury: '', revealToOthers: false }) }
 function removeParty(i) { f.parties.splice(i, 1) }
@@ -45,7 +57,7 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
       <div class="grid sm:grid-cols-4 gap-3">
         <div>
           <label class="sc-label" for="ty">{{ t('incidents.kind') }}</label>
-          <select id="ty" v-model="f.type" class="sc-input"><option v-for="t in types" :key="t" :value="t">{{ t.toLowerCase() }}</option></select>
+          <select id="ty" v-model="f.type" class="sc-input"><option v-for="ty in types" :key="ty" :value="ty">{{ typeLabel[ty] }}</option></select>
         </div>
         <div>
           <label class="sc-label" for="sv">{{ t('incidents.howSerious') }}</label>
@@ -117,10 +129,11 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
       <article v-for="i in incidents" :key="i.id" class="sc-card p-4">
         <div class="flex items-center gap-2 flex-wrap mb-2">
           <span :class="sev[i.severity]">{{ i.severity.toLowerCase() }}</span>
-          <strong class="text-sc-n900">{{ i.type.toLowerCase() }}</strong>
+          <strong class="text-sc-n900">{{ typeLabel[i.type] }}</strong>
           <span v-if="i.first_aid" class="sc-chip-warning">{{ t('incidents.firstAid') }}</span>
           <span v-if="i.classroom" class="sc-chip-honey">{{ i.classroom }}</span>
           <span class="text-[12px] text-sc-n500 ml-auto tnum">{{ new Date(i.happened_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+          <button v-if="isAdmin" class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeIncident(i.id)">✕</button>
         </div>
         <p class="text-sc-n700 text-[14px]">{{ i.description }}</p>
         <p v-if="i.action_taken" class="text-[13px] text-sc-n500 mt-1"><strong>{{ t('incidents.action') }}:</strong> {{ i.action_taken }}</p>

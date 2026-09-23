@@ -3,9 +3,14 @@ import { prisma } from '~~/server/utils/prisma'
 import { maskId } from '~~/server/utils/audit'
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
-  const role = String(getQuery(event).role || '')
+  const q = getQuery(event)
+  const role = String(q.role || '')
+  const includeInactive = q.includeInactive === '1'
   const users = await prisma.user.findMany({
-    where: { deleted_at: null, ...(role ? { role: role as any } : {}) },
+    where: {
+      deleted_at: null, ...(role ? { role: role as any } : {}),
+      ...(includeInactive ? {} : { status: { not: 'SUSPENDED' } }),
+    },
     orderBy: [{ role: 'asc' }, { full_name: 'asc' }],
     include: { teaching: { include: { classroom: true } } },
   })

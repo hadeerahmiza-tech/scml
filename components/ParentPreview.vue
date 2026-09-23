@@ -191,7 +191,7 @@ async function saveChildren() {
               <li v-for="k in p.children" :key="k.id" class="border border-sc-n200 rounded-md p-2.5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <strong class="text-sc-n900">{{ k.name }}</strong>
-                  <span class="sc-chip-honey">{{ k.classroom || 'not placed' }}</span>
+                  <span :class="k.classroom ? 'sc-chip-honey' : 'sc-chip-warning'">{{ k.classroom || '(pending)' }}</span>
                   <span class="sc-chip-neutral">{{ k.relationship.toLowerCase() }}</span>
                   <span v-if="k.is_billing" class="sc-chip-info">billed</span>
                   <span v-if="k.status==='PENDING'" class="sc-chip-warning">awaiting placement</span>

@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
   const mine = await myClassroomIds(actor)
   const rooms = await prisma.classroom.findMany({
-    where: mine ? { id: { in: mine } } : {},
+    where: mine ? { id: { in: mine }, is_active: true } : { is_active: true },
     orderBy: { name: 'asc' },
     include: { _count: { select: { children: true } }, teachers: { include: { user: true } } },
   })

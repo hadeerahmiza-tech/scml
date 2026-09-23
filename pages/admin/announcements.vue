@@ -33,6 +33,11 @@ async function save() {
   finally { busy.value=false }
 }
 const tone = { CELEBRATION:'bg-sc-honey-100 border-sc-honey', IMPORTANT:'bg-sc-orange-50 border-sc-orange', INFO:'bg-white border-sc-n200' }
+async function removeAnnouncement(a) {
+  if (!confirm(`Delete "${a.title}"?`)) return
+  await $fetch('/api/admin/announcements/delete', { method: 'POST', body: { id: a.id } })
+  await refresh()
+}
 </script>
 <template>
   <div class="space-y-4 max-w-4xl">
@@ -107,6 +112,7 @@ const tone = { CELEBRATION:'bg-sc-honey-100 border-sc-honey', IMPORTANT:'bg-sc-o
         <span v-if="a.is_banner" class="sc-chip-warning">banner</span>
         <span class="sc-chip-honey">{{ a.classroom || 'everyone' }}</span>
         <span class="text-[12px] text-sc-n500 ml-auto">{{ new Date(a.created_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+        <button v-if="isAdmin" class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeAnnouncement(a)">✕</button>
       </div>
       <p class="text-[13px] text-sc-n700 mt-1 whitespace-pre-line">{{ a.body }}</p>
       <p v-if="a.rejection_reason" class="text-[13px] text-sc-danger-700 bg-[#FCEAE7] rounded-md p-2 mt-2">

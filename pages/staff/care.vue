@@ -1,6 +1,8 @@
 <script setup>
 definePageMeta({ title: 'Care log' })
 const { t: tt } = useLang()
+const { user } = useAuth()
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
 const { data: rooms } = await useFetch('/api/admin/classes')
 const room = ref('')
 const { data: board } = await useFetch('/api/staff/board', { query: computed(() => ({ classroomId: room.value || undefined })) })
@@ -44,6 +46,11 @@ async function undo() {
   const r = await $fetch(`/api/staff/care?batchId=${lastBatch.value.id}`, { method: 'DELETE' })
   msg.value = `Undone — ${r.removed} entr(ies) removed.`
   lastBatch.value = null
+  await refresh()
+}
+async function removeEntry(id) {
+  if (!confirm('Delete this care log entry?')) return
+  await $fetch(`/api/staff/care?id=${id}`, { method: 'DELETE' })
   await refresh()
 }
 const intakeWord = computed(() => ({ NONE: tt('care.nothing'), SOME: tt('care.some'), MOST: tt('care.most'), ALL: tt('care.allOfIt') }))
@@ -131,7 +138,7 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
     <section class="sc-card">
       <header class="px-4 py-3 border-b border-sc-n200"><h2 class="font-semibold">{{ tt('care.todayEntries') }}</h2></header>
       <div class="overflow-x-auto"><table class="sc-table">
-        <thead><tr><th>{{ tt('common.time') }}</th><th>{{ tt('common.child') }}</th><th>{{ tt('care.whatHappened') }}</th><th>{{ tt('common.notes') }}</th></tr></thead>
+        <thead><tr><th>{{ tt('common.time') }}</th><th>{{ tt('common.child') }}</th><th>{{ tt('care.whatHappened') }}</th><th>{{ tt('common.notes') }}</th><th v-if="isAdmin"></th></tr></thead>
         <tbody>
           <tr v-for="l in logs" :key="l.id">
             <td class="tnum text-sc-n500">{{ t(l.at) }}</td>
@@ -144,8 +151,11 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
               <span v-if="l.intake">{{ tt('care.ate') }} {{ intakeWord[l.intake] }}</span>
               <span v-if="l.detail"> · {{ l.detail }}</span>
             </td>
+            <td v-if="isAdmin" class="text-right">
+              <button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeEntry(l.id)">✕</button>
+            </td>
           </tr>
-          <tr v-if="!logs?.length"><td colspan="4" class="text-center py-8 text-sc-n500">{{ tt('care.nothingYet') }}</td></tr>
+          <tr v-if="!logs?.length"><td :colspan="isAdmin ? 5 : 4" class="text-center py-8 text-sc-n500">{{ tt('care.nothingYet') }}</td></tr>
         </tbody>
       </table></div>
     </section>

@@ -15,6 +15,14 @@ async function save() {
   } catch(e){ err.value = e?.data?.message || 'Could not add.' }
   finally { busy.value=false }
 }
+async function removeRoom(r) {
+  const msg = r.enrolled > 0
+    ? `Delete "${r.name}"? ${r.enrolled} child(ren) will show as (pending) until reassigned to a new class.`
+    : `Delete "${r.name}"?`
+  if (!confirm(msg)) return
+  await $fetch('/api/admin/classes/delete', { method: 'POST', body: { id: r.id } })
+  await refresh()
+}
 </script>
 <template>
   <div class="space-y-4">
@@ -58,7 +66,7 @@ async function save() {
 
     <div class="sc-card overflow-x-auto">
       <table class="sc-table">
-        <thead><tr><th>{{ t('common.classroom') }}</th><th>{{ t('children.program') }}</th><th class="text-right">{{ t('classes.enrolled') }}</th><th class="text-right">{{ t('classes.capacity') }}</th><th>{{ t('classes.teachers') }}</th><th>{{ t('common.notes') }}</th></tr></thead>
+        <thead><tr><th>{{ t('common.classroom') }}</th><th>{{ t('children.program') }}</th><th class="text-right">{{ t('classes.enrolled') }}</th><th class="text-right">{{ t('classes.capacity') }}</th><th>{{ t('classes.teachers') }}</th><th>{{ t('common.notes') }}</th><th></th></tr></thead>
         <tbody>
           <tr v-for="r in rooms" :key="r.id">
             <td class="font-medium text-sc-n900">{{ r.name }}</td>
@@ -67,6 +75,7 @@ async function save() {
             <td class="text-right tnum text-sc-n500">{{ r.capacity }}</td>
             <td>{{ r.teachers.join(', ') || '—' }}</td>
             <td class="text-sc-n500">{{ r.notes || '—' }}</td>
+            <td class="text-right"><button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeRoom(r)">✕</button></td>
           </tr>
         </tbody>
       </table>

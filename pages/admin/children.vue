@@ -75,7 +75,7 @@ function exportUnmasked() {
             </td>
             <td v-if="isAdmin" class="tnum text-sc-n500">{{ c.mykid_no }}</td>
             <td class="tnum">{{ c.age }}</td>
-            <td><span class="sc-chip-honey">{{ c.classroom?.name || '—' }}</span></td>
+            <td><span :class="c.classroom?.name ? 'sc-chip-honey' : 'sc-chip-warning'">{{ c.classroom?.name || '(pending)' }}</span></td>
             <td class="text-[12px] text-sc-n500">{{ c.program }}</td>
             <td>
               <div class="text-[13px]">{{ c.primary_guardian || '—' }}</div>

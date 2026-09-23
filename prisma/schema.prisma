@@ -180,6 +180,7 @@ model Child {
   care_logs       CareLog[]
   photo_tags      PhotoTag[]
   incidents       IncidentParty[]
+  fee_plans       FeePlan[]
   @@index([classroom_id])
 }
 
@@ -503,6 +504,7 @@ model Observation {
   observed_on DateTime         @db.Date
   created_by  Int
   created_at  DateTime         @default(now())
+  deleted_at  DateTime?
   child       Child            @relation(fields: [child_id], references: [id], onDelete: Cascade)
   domain      LearningDomain   @relation(fields: [domain_id], references: [id])
   @@index([child_id, observed_on])
@@ -577,16 +579,21 @@ model Notification {
 }
 
 model FeePlan {
-  id           Int          @id @default(autoincrement())
-  name         String
-  program      Program?
-  classroom_id Int?
-  amount       Decimal      @db.Decimal(10, 2)
-  cycle        BillingCycle @default(MONTHLY)
-  is_active    Boolean      @default(true)
-  created_at   DateTime     @default(now())
-  classroom    Classroom?   @relation(fields: [classroom_id], references: [id])
-  invoices     InvoiceItem[]
+  id                 Int          @id @default(autoincrement())
+  name               String
+  program            Program?
+  classroom_id       Int?
+  /// bills this one child directly, regardless of classroom/program — stacks alongside their normal plan
+  child_id           Int?
+  /// when targeting a classroom/program, these children are skipped (e.g. a concert fee only participants pay)
+  excluded_child_ids Int[]        @default([])
+  amount             Decimal      @db.Decimal(10, 2)
+  cycle              BillingCycle @default(MONTHLY)
+  is_active          Boolean      @default(true)
+  created_at         DateTime     @default(now())
+  classroom          Classroom?   @relation(fields: [classroom_id], references: [id])
+  child              Child?       @relation(fields: [child_id], references: [id])
+  invoices           InvoiceItem[]
 }
 
 model Invoice {

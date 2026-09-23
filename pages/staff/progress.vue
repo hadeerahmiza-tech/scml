@@ -1,6 +1,8 @@
 <script setup>
 const { t } = useLang()
 definePageMeta({ title: 'Progress' })
+const { user } = useAuth()
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
 const { data: children } = await useFetch('/api/admin/children')
 const { data: domains } = await useFetch('/api/staff/domains')
 const childId = ref('')
@@ -24,6 +26,11 @@ async function save() {
     await refresh()
   } catch (e) { err.value = e?.data?.message || 'Could not save.' }
   finally { busy.value = false }
+}
+async function removeObs(id) {
+  if (!confirm('Delete this observation?')) return
+  await $fetch('/api/admin/progress/delete', { method: 'POST', body: { id } })
+  await refresh()
 }
 </script>
 <template>
@@ -70,15 +77,16 @@ async function save() {
 
       <div class="sc-card overflow-x-auto">
         <table class="sc-table">
-          <thead><tr><th>{{ t('common.date') }}</th><th>{{ t('progress.domain') }}</th><th>{{ t('progress.level') }}</th><th>{{ t('common.notes') }}</th></tr></thead>
+          <thead><tr><th>{{ t('common.date') }}</th><th>{{ t('progress.domain') }}</th><th>{{ t('progress.level') }}</th><th>{{ t('common.notes') }}</th><th v-if="isAdmin"></th></tr></thead>
           <tbody>
             <tr v-for="o in obs" :key="o.id">
               <td class="tnum text-sc-n500">{{ new Date(o.observed_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</td>
               <td class="font-medium text-sc-n900">{{ o.domain.name_en }}</td>
               <td><span :class="levelChip[o.level]">{{ o.level.toLowerCase() }}</span></td>
               <td class="text-sc-n700">{{ o.note || '—' }}</td>
+              <td v-if="isAdmin" class="text-right"><button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeObs(o.id)">✕</button></td>
             </tr>
-            <tr v-if="!obs?.length"><td colspan="4" class="text-center py-8 text-sc-n500">{{ t('progress.none') }}</td></tr>
+            <tr v-if="!obs?.length"><td :colspan="isAdmin ? 5 : 4" class="text-center py-8 text-sc-n500">{{ t('progress.none') }}</td></tr>
           </tbody>
         </table>
       </div>

@@ -131,6 +131,8 @@ export default {
     title: 'Daftar Insiden', record: 'Rekod insiden', reportTitle: 'Laporan insiden',
     kind: 'Jenis', howSerious: 'Tahap keseriusan', when: 'Bila', where: 'Di mana',
     minor: 'Ringan', moderate: 'Sederhana', serious: 'Serius',
+    typeBite: 'Gigitan', typeFall: 'Jatuh', typeScratch: 'Calar', typeBump: 'Terhantuk',
+    typeIllness: 'Sakit', typeBehaviour: 'Tingkah laku', typeOther: 'Lain-lain',
     involved: 'Kanak-kanak yang terlibat', addChild: 'Tambah kanak-kanak lain',
     theirPart: 'Peranan mereka', wasHurt: 'Tercedera / terkesan', causedIt: 'Menyebabkannya', witness: 'Saksi',
     injury: 'Kecederaan', revealName: 'Dedahkan nama',

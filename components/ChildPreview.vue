@@ -21,6 +21,41 @@ async function addPickup() {
   } catch(e){ err.value = e?.data?.message || 'Could not add.' }
   finally { busy.value=false }
 }
+
+const linkingParent = ref(false)
+const { data: allParents } = await useFetch('/api/admin/users', { query: { role: 'PARENT' } })
+const parentSearch = ref('')
+const newParentId = ref('')
+const newRelationship = ref('MOTHER')
+const guardianErr = ref('')
+const guardianBusy = ref(false)
+const filteredParents = computed(() => {
+  const q = parentSearch.value.trim().toLowerCase()
+  if (!q) return (allParents.value || []).slice(0, 20)
+  return (allParents.value || []).filter(p =>
+    p.full_name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)
+  ).slice(0, 20)
+})
+
+async function linkParent() {
+  guardianErr.value = ''; guardianBusy.value = true
+  try {
+    await $fetch('/api/admin/child-guardian', {
+      method: 'POST',
+      body: { childId: props.childId, parentId: Number(newParentId.value), relationship: newRelationship.value },
+    })
+    linkingParent.value = false; newParentId.value = ''; parentSearch.value = ''
+    await refresh()
+  } catch (e) { guardianErr.value = e?.data?.message || 'Could not link.' }
+  finally { guardianBusy.value = false }
+}
+
+async function unlinkGuardian(g) {
+  if (!g.user_id) return
+  if (!confirm(`Unlink ${g.name} from ${c.value?.nickname || c.value?.full_name}?`)) return
+  await $fetch(`/api/admin/child-guardian?childId=${props.childId}&parentId=${g.user_id}`, { method: 'DELETE' })
+  await refresh()
+}
 const photoBusy = ref(false); const photoErr = ref('')
 const { prepare } = useImagePrep()
 async function uploadPhoto(e) {
@@ -55,7 +90,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
         <ChildAvatar :name="c?.nickname || c?.full_name || ''" :file-id="c?.photo_file_id" :size="40" />
         <div class="min-w-0">
           <h2 class="font-semibold text-sc-n900 truncate">{{ c?.full_name }}</h2>
-          <p class="text-[12px] text-sc-n500">{{ c?.classroom }} · {{ c?.age }}</p>
+          <p class="text-[12px] text-sc-n500">{{ c?.classroom || '(pending)' }} · {{ c?.age }}</p>
         </div>
         <button class="sc-btn-secondary h-8 ml-auto" @click="emit('close')">Close</button>
       </header>
@@ -94,6 +129,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
                 <span v-if="!g.can_pickup" class="sc-chip-danger">not allowed to collect</span>
               </div>
               <div v-if="g.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ g.phone }}</div>
+              <button v-if="isAdmin && g.user_id" class="text-[12px] text-sc-danger-700 mt-1" @click="unlinkGuardian(g)">Unlink</button>
             </li>
             <li v-for="p in c.pickups" :key="'p'+p.id" class="border border-sc-n200 rounded-md p-2.5">
               <div class="flex items-center gap-2 flex-wrap">
@@ -148,6 +184,43 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
             <h4 class="text-[13px] font-semibold text-sc-n700 mb-1">Emergency contact</h4>
             <div v-for="(e,i) in c.emergency" :key="i" class="text-[13px]">
               {{ e.name }} ({{ e.relationship.toLowerCase() }}) <span v-if="e.phone" class="tnum text-sc-n500">· {{ e.phone }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="isAdmin" class="border-t border-sc-n200 pt-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-semibold text-sc-n900">Link an existing parent account</h3>
+            <button v-if="!linkingParent" class="sc-btn-ghost text-[13px] px-2 h-8" @click="linkingParent = true">+ Link parent</button>
+            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="linkingParent = false">Cancel</button>
+          </div>
+          <p class="sc-hint mb-2">For a parent who already has an account (e.g. a second guardian). Separate from the "who may collect" list above.</p>
+
+          <div v-if="linkingParent" class="border border-sc-n200 rounded-md p-3 space-y-2">
+            <p v-if="guardianErr" class="text-[13px] text-sc-danger-700">⚠ {{ guardianErr }}</p>
+            <div>
+              <label class="sc-label" for="psearch">Search parent by name or email</label>
+              <input id="psearch" v-model="parentSearch" class="sc-input h-9" placeholder="Start typing…" />
+            </div>
+            <div class="max-h-40 overflow-y-auto space-y-1">
+              <label v-for="p in filteredParents" :key="p.id" class="flex items-center gap-2 p-1.5 rounded border cursor-pointer text-[13px]"
+                     :class="newParentId === p.id ? 'bg-sc-honey-50 border-sc-honey' : 'border-sc-n200'">
+                <input type="radio" :value="p.id" v-model="newParentId" class="w-4 h-4" />
+                <span>{{ p.full_name }}</span>
+                <span class="text-[12px] text-sc-n500 ml-auto">{{ p.email }}</span>
+              </label>
+              <p v-if="!filteredParents.length" class="text-[13px] text-sc-n500">No matching parent accounts.</p>
+            </div>
+            <div>
+              <label class="sc-label" for="prel">Relationship</label>
+              <select id="prel" v-model="newRelationship" class="sc-input h-9">
+                <option value="MOTHER">Mother</option><option value="FATHER">Father</option>
+                <option value="GUARDIAN">Guardian</option><option value="OTHER">Other</option>
+              </select>
+            </div>
+            <div class="flex gap-2 justify-end">
+              <button class="sc-btn-secondary h-9" @click="linkingParent = false">Cancel</button>
+              <button class="sc-btn-primary h-9" :disabled="guardianBusy || !newParentId" @click="linkParent">Link</button>
             </div>
           </div>
         </section>
