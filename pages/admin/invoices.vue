@@ -18,7 +18,7 @@ async function run(commit) {
 
 const cancelBusy = ref(null)
 async function cancelInvoice(i) {
-  const reason = prompt(`Reason for cancelling ${i.invoice_no}?`)
+  const reason = prompt(`Reason for cancelling/excluding ${i.invoice_no}${i.status === 'PAID' ? ' (already paid)' : ''}? The parent will no longer see this invoice.`)
   if (!reason?.trim()) return
   cancelBusy.value = i.id
   try { await $fetch('/api/admin/invoices/cancel', { method:'POST', body:{ id:i.id, cancel:true, reason } }); await refresh() }
@@ -26,9 +26,11 @@ async function cancelInvoice(i) {
   finally { cancelBusy.value = null }
 }
 async function restoreInvoice(i) {
-  if (!confirm(`Restore ${i.invoice_no}?`)) return
+  const reason = prompt(`Reason for restoring ${i.invoice_no}? It will be visible to the parent again.`)
+  if (!reason?.trim()) return
   cancelBusy.value = i.id
-  try { await $fetch('/api/admin/invoices/cancel', { method:'POST', body:{ id:i.id, cancel:false } }); await refresh() }
+  try { await $fetch('/api/admin/invoices/cancel', { method:'POST', body:{ id:i.id, cancel:false, reason } }); await refresh() }
+  catch(e) { alert(e?.data?.message || 'Could not restore.') }
   finally { cancelBusy.value = null }
 }
 </script>
@@ -93,7 +95,7 @@ async function restoreInvoice(i) {
             </td>
             <td class="text-right whitespace-nowrap">
               <button v-if="i.status==='CANCELLED'" class="sc-btn-ghost text-[12px] px-2 h-8 text-sc-success-700" :disabled="cancelBusy===i.id" @click="restoreInvoice(i)">Restore</button>
-              <button v-else-if="i.status!=='PAID'" class="sc-btn-ghost text-[12px] px-2 h-8 text-sc-danger-700" :disabled="cancelBusy===i.id" @click="cancelInvoice(i)">Cancel</button>
+              <button v-else class="sc-btn-ghost text-[12px] px-2 h-8 text-sc-danger-700" :disabled="cancelBusy===i.id" @click="cancelInvoice(i)">{{ i.status==='PAID' ? 'Exclude' : 'Cancel' }}</button>
             </td>
           </tr>
           <tr v-if="!data?.rows?.length"><td colspan="9" class="text-center py-10 text-sc-n500">No invoices yet. Generate them above.</td></tr>

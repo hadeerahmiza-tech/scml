@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
     const gs = await prisma.childGuardian.findMany({ where: { user_id: actor.id }, select: { child_id: true } })
     const ids = gs.map((g) => g.child_id)
     const [incidents, invoices, news] = await Promise.all([
-      prisma.incidentParty.count({ where: { child_id: { in: ids }, acknowledged_at: null } }),
+      prisma.incidentParty.count({ where: { child_id: { in: ids }, acknowledged_at: null, incident: { deleted_at: null } } }),
       prisma.invoice.count({ where: { child_id: { in: ids }, status: { in: ['UNPAID', 'OVERDUE', 'PARTIAL'] } } }),
       prisma.announcement.count({
         where: { deleted_at: null, status: 'PUBLISHED', reads: { none: { user_id: actor.id } } },

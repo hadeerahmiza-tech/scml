@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const actor = await requireParent(event)
   const b = await readBody(event)
   const invoice = await prisma.invoice.findUnique({ where: { id: Number(b.invoiceId) }, include: { child: true } })
-  if (!invoice) throw createError({ statusCode: 404, message: 'That invoice was not found.' })
+  if (!invoice || invoice.status === 'CANCELLED') throw createError({ statusCode: 404, message: 'That invoice was not found.' })
   await assertMyChild(actor.id, invoice.child_id)
 
   if (!b.reference?.trim()) throw createError({ statusCode: 400, message: 'Enter the transaction reference from your bank.' })

@@ -2,27 +2,30 @@ import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 
-/** Admin only — cancel an invoice (or restore a cancelled one back to unpaid), so it drops out of
- *  billed/collected/outstanding totals. Cannot cancel one that already has an approved payment. */
+/** Admin only — cancel/exclude an invoice, including an already-paid one (e.g. billed in error),
+ *  or restore a cancelled one back to what it was before. A cancelled invoice drops out of the
+ *  parent's own invoice list and out of billed/collected/outstanding totals; restoring brings it
+ *  back exactly as it was. Always requires a reason, which lands in the audit trail. */
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
   const b = await readBody(event)
   const id = Number(b.id)
   const cancel = b.cancel !== false
   if (!id) throw createError({ statusCode: 400, message: 'Invoice ID is required.' })
+  if (!b.reason?.trim()) throw createError({ statusCode: 400, message: `Give a reason for ${cancel ? 'cancelling' : 'restoring'} this invoice.` })
 
-  const invoice = await prisma.invoice.findUnique({ where: { id }, include: { payments: true } })
+  const invoice = await prisma.invoice.findUnique({ where: { id } })
   if (!invoice) throw createError({ statusCode: 404, message: 'Invoice not found.' })
 
-  if (cancel) {
-    if (invoice.status === 'CANCELLED') throw createError({ statusCode: 400, message: 'That invoice is already cancelled.' })
-    if (invoice.payments.some((p) => p.status === 'APPROVED')) throw createError({ statusCode: 400, message: 'This invoice has an approved payment — it cannot be cancelled.' })
-    if (!b.reason?.trim()) throw createError({ statusCode: 400, message: 'Give a reason for cancelling this invoice.' })
-  } else if (invoice.status !== 'CANCELLED') {
-    throw createError({ statusCode: 400, message: 'That invoice is not cancelled.' })
-  }
+  if (cancel && invoice.status === 'CANCELLED') throw createError({ statusCode: 400, message: 'That invoice is already cancelled.' })
+  if (!cancel && invoice.status !== 'CANCELLED') throw createError({ statusCode: 400, message: 'That invoice is not cancelled.' })
 
-  const newStatus = cancel ? 'CANCELLED' : (Number(invoice.paid_amount) > 0 ? 'PARTIAL' : 'UNPAID')
+  // Restoring recomputes UNPAID/PARTIAL/PAID from what was actually paid — not just "back to unpaid" —
+  // so a fully-paid invoice that gets cancelled by mistake comes back exactly as PAID.
+  const paid = Number(invoice.paid_amount)
+  const restoredStatus = paid <= 0 ? 'UNPAID' : paid >= Number(invoice.total) ? 'PAID' : 'PARTIAL'
+  const newStatus = cancel ? 'CANCELLED' : restoredStatus
+
   await prisma.invoice.update({ where: { id }, data: { status: newStatus } })
 
   await record(event, {

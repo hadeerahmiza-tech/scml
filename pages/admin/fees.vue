@@ -34,6 +34,15 @@ async function toggleActive(p) {
   finally { toggleBusy.value = null }
 }
 
+const deleteBusy = ref(null)
+async function deletePlan(p) {
+  if (!confirm(`Permanently delete "${p.name}"? This cannot be undone — past invoices keep their amounts, but this plan will no longer apply.`)) return
+  deleteBusy.value = p.id
+  try { await $fetch('/api/admin/fees/delete', { method:'POST', body:{ id:p.id } }); await refresh() }
+  catch(e) { alert(e?.data?.message || 'Could not delete.') }
+  finally { deleteBusy.value = null }
+}
+
 const editing = ref(null) // the plan whose exclusions are being edited
 const editExcluded = ref([])
 const editErr = ref(''); const editBusy = ref(false)
@@ -134,6 +143,7 @@ async function saveExclusions() {
               <button v-if="!p.child" class="sc-btn-ghost text-[12px] px-2 h-8" @click="openEdit(p)">Exclusions</button>
               <button class="sc-btn-ghost text-[12px] px-2 h-8" :class="p.is_active ? 'text-sc-danger-700' : 'text-sc-success-700'"
                       :disabled="toggleBusy===p.id" @click="toggleActive(p)">{{ p.is_active ? 'Deactivate' : 'Activate' }}</button>
+              <button class="sc-btn-ghost text-[12px] px-2 h-8 text-sc-danger-700" :disabled="deleteBusy===p.id" @click="deletePlan(p)">Delete</button>
             </td>
           </tr>
         </tbody>

@@ -26,6 +26,18 @@ async function saveContact() {
   finally { contactBusy.value = false }
 }
 
+const resetBusy = ref(false); const resetResult = ref('')
+async function resetPassword() {
+  if (!confirm(`Reset ${p.value?.full_name}'s password to the ${p.value?.role.toLowerCase()} starting password? They will need to change it at next sign-in.`)) return
+  resetBusy.value = true; resetResult.value = ''
+  try {
+    const r = await $fetch('/api/admin/users/reset-password', { method: 'POST', body: { id: props.userId } })
+    resetResult.value = `Password reset to: ${r.starting_password}`
+    await refresh()
+  } catch (e) { contactErr.value = e?.data?.message || 'Could not reset password.' }
+  finally { resetBusy.value = false }
+}
+
 const editingHr = ref(false)
 const hrForm = reactive({
   start_date: '', staff_number: '', kwsp_number: '', income_tax_number: '', bank_name: '',
@@ -134,6 +146,10 @@ async function saveChildren() {
             </div>
           </div>
           <p v-if="p.must_change_pw" class="sc-chip-warning mt-2">Invitation pending — has not set a password</p>
+          <p v-if="resetResult" class="sc-chip-success mt-2">{{ resetResult }}</p>
+          <button v-if="!editingContact" class="sc-btn-ghost text-[13px] px-2 h-8 mt-2 text-sc-danger-700" :disabled="resetBusy" @click="resetPassword">
+            {{ resetBusy ? 'Resetting…' : 'Reset password' }}
+          </button>
         </section>
 
         <section v-if="p.role !== 'PARENT'">

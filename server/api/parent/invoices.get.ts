@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   const actor = await requireParent(event)
   const kids = await myChildren(actor.id)
   const invoices = await prisma.invoice.findMany({
-    where: { child_id: { in: kids.map((k) => k!.id) } },
+    where: { child_id: { in: kids.map((k) => k!.id) }, status: { not: 'CANCELLED' } },
     orderBy: { id: 'desc' },
     include: { child: true, items: true, payments: { orderBy: { id: 'desc' } } },
   })
