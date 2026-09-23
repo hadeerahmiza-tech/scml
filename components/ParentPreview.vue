@@ -42,6 +42,31 @@ async function saveHr() {
   } catch (e) { hrErr.value = e?.data?.message || 'Could not save.' }
   finally { hrBusy.value = false }
 }
+
+const editingChildren = ref(false)
+const { data: allChildren } = await useFetch('/api/admin/children')
+const childBusy = ref(false)
+const childErr = ref('')
+const selectedChildIds = ref<number[]>([])
+
+watchEffect(() => {
+  if (editingChildren.value && p.value?.children) {
+    selectedChildIds.value = p.value.children.map((c: any) => c.id)
+  }
+})
+
+async function saveChildren() {
+  childErr.value = ''; childBusy.value = true
+  try {
+    await $fetch('/api/admin/parent-children', {
+      method: 'PUT',
+      body: { parentId: props.userId, childIds: selectedChildIds.value, relationship: 'GUARDIAN' }
+    })
+    editingChildren.value = false
+    await refresh()
+  } catch (e) { childErr.value = e?.data?.message || 'Could not save.' }
+  finally { childBusy.value = false }
+}
 </script>
 
 <template>
@@ -152,20 +177,45 @@ async function saveHr() {
           </div>
         </section>
 
-        <section v-if="p.children.length">
-          <h3 class="font-semibold text-sc-n900 mb-2">Their children</h3>
-          <ul class="space-y-2">
-            <li v-for="k in p.children" :key="k.id" class="border border-sc-n200 rounded-md p-2.5">
-              <div class="flex items-center gap-2 flex-wrap">
-                <strong class="text-sc-n900">{{ k.name }}</strong>
-                <span class="sc-chip-honey">{{ k.classroom || 'not placed' }}</span>
-                <span class="sc-chip-neutral">{{ k.relationship.toLowerCase() }}</span>
-                <span v-if="k.is_billing" class="sc-chip-info">billed</span>
-                <span v-if="k.status==='PENDING'" class="sc-chip-warning">awaiting placement</span>
-              </div>
-              <div v-if="k.allergies" class="sc-chip-danger mt-1">⚠ {{ k.allergies }}</div>
-            </li>
-          </ul>
+        <section v-if="p.children.length || p.role === 'PARENT'" class="border-t border-sc-n200 pt-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-semibold text-sc-n900">Their children</h3>
+            <button v-if="p.role === 'PARENT' && !editingChildren" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingChildren = true">Edit</button>
+            <button v-else-if="p.role === 'PARENT'" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingChildren = false">Cancel</button>
+          </div>
+
+          <p v-if="childErr" class="sc-chip-danger mb-3">{{ childErr }}</p>
+
+          <div v-if="!editingChildren">
+            <ul v-if="p.children.length" class="space-y-2">
+              <li v-for="k in p.children" :key="k.id" class="border border-sc-n200 rounded-md p-2.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <strong class="text-sc-n900">{{ k.name }}</strong>
+                  <span class="sc-chip-honey">{{ k.classroom || 'not placed' }}</span>
+                  <span class="sc-chip-neutral">{{ k.relationship.toLowerCase() }}</span>
+                  <span v-if="k.is_billing" class="sc-chip-info">billed</span>
+                  <span v-if="k.status==='PENDING'" class="sc-chip-warning">awaiting placement</span>
+                </div>
+                <div v-if="k.allergies" class="sc-chip-danger mt-1">⚠ {{ k.allergies }}</div>
+              </li>
+            </ul>
+            <p v-else class="text-[13px] text-sc-n500">No children linked to this parent yet.</p>
+          </div>
+
+          <div v-else class="space-y-2 max-h-64 overflow-y-auto">
+            <div v-if="!allChildren?.length" class="text-[13px] text-sc-n500">Loading children...</div>
+            <label v-for="c in allChildren" :key="c.id" class="flex items-center gap-2 p-2 rounded border cursor-pointer"
+                   :class="selectedChildIds.includes(c.id) ? 'bg-sc-honey-50 border-sc-honey' : 'border-sc-n200'">
+              <input type="checkbox" :value="c.id" v-model.number="selectedChildIds" class="w-4 h-4" />
+              <span class="text-[13px]">{{ c.full_name }}</span>
+              <span class="text-[12px] text-sc-n500 ml-auto">{{ c.program }}</span>
+            </label>
+
+            <div class="flex gap-2 justify-end pt-3 border-t border-sc-n100 mt-3">
+              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingChildren = false">Cancel</button>
+              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="childBusy" @click="saveChildren">{{ childBusy ? 'Saving…' : 'Save' }}</button>
+            </div>
+          </div>
         </section>
 
         <section v-if="p.classrooms.length">
