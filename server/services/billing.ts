@@ -15,9 +15,10 @@ export async function nextReceiptNo(year: number) {
  *  plan applies unless the child is in its excluded_child_ids; at most one catch-all (no program/classroom/child). */
 function plansForChild(plans: any[], child: { id: number; classroom_id: number | null; program: string | null }) {
   return plans.filter((p) => {
+    const excluded = p.excluded_child_ids ?? []
     if (p.child_id) return p.child_id === child.id
-    if (p.classroom_id) return p.classroom_id === child.classroom_id && !p.excluded_child_ids.includes(child.id)
-    if (p.program) return p.program === child.program && !p.excluded_child_ids.includes(child.id)
+    if (p.classroom_id) return p.classroom_id === child.classroom_id && !excluded.includes(child.id)
+    if (p.program) return p.program === child.program && !excluded.includes(child.id)
     return true // catch-all
   })
 }

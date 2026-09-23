@@ -1,0 +1,32 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx prisma generate
+
+      # Mirrors Vercel's build (vercel-build minus `prisma migrate deploy`, which
+      # needs a real database). VERCEL=1 selects the same Nitro preset production
+      # uses — a build can pass on node-server and fail on vercel.
+      - run: VERCEL=1 npx nuxt build
+        env:
+          # The build never opens a connection; Prisma only needs these to resolve
+          # the datasource block in schema.prisma.
+          DATABASE_URL: postgresql://user:pass@localhost:5432/db
+          DIRECT_URL: postgresql://user:pass@localhost:5432/db
