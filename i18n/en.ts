@@ -115,7 +115,7 @@ export default {
   },
 
   incidents: {
-    title: 'Incident register', record: 'Record an incident',
+    title: 'Incident register', record: 'Record an incident', reportTitle: 'Incident report',
     kind: 'What kind', howSerious: 'How serious', when: 'When', where: 'Where',
     minor: 'Minor', moderate: 'Moderate', serious: 'Serious',
     involved: 'Children involved', addChild: 'Add another child',
@@ -156,7 +156,7 @@ export default {
   },
 
   children: {
-    title: 'Children', addChild: 'Add a child', importExcel: 'Import from Excel',
+    title: 'Children', addChild: 'Add a child', importExcel: 'Import from Excel', allergyWarning: 'Allergy:',
     exportBtn: 'Export', exportImportFormat: 'Export in import format',
     exportFullIds: 'Export with full IDs', searchPlaceholder: 'Name, nickname or MyKid',
     mykid: 'MyKid', age: 'Age', program: 'Program', guardian: 'Guardian', health: 'Health',

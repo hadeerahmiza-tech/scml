@@ -128,7 +128,7 @@ export default {
   },
 
   incidents: {
-    title: 'Daftar Insiden', record: 'Rekod insiden',
+    title: 'Daftar Insiden', record: 'Rekod insiden', reportTitle: 'Laporan insiden',
     kind: 'Jenis', howSerious: 'Tahap keseriusan', when: 'Bila', where: 'Di mana',
     minor: 'Ringan', moderate: 'Sederhana', serious: 'Serius',
     involved: 'Kanak-kanak yang terlibat', addChild: 'Tambah kanak-kanak lain',
@@ -169,7 +169,7 @@ export default {
   },
 
   children: {
-    title: 'Kanak-kanak', addChild: 'Tambah kanak-kanak', importExcel: 'Import dari Excel',
+    title: 'Kanak-kanak', addChild: 'Tambah kanak-kanak', importExcel: 'Import dari Excel', allergyWarning: 'Alahan:',
     exportBtn: 'Eksport', exportImportFormat: 'Eksport dalam format import',
     exportFullIds: 'Eksport dengan nombor pengenalan penuh', searchPlaceholder: 'Nama, nama panggilan atau MyKid',
     mykid: 'MyKid', age: 'Umur', program: 'Program', guardian: 'Penjaga', health: 'Kesihatan',

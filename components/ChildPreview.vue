@@ -1,6 +1,7 @@
 <script setup>
 const props = defineProps({ childId: Number })
 const emit = defineEmits(['close'])
+const { t } = useLang()
 const { data: c, pending, refresh } = await useFetch('/api/staff/child-detail', { query: { id: props.childId } })
 const { user } = useAuth()
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
@@ -61,7 +62,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
 
       <div v-if="pending" class="p-5 text-sc-n500">Loading…</div>
       <div v-else-if="c" class="p-5 space-y-5">
-        <p v-if="c.allergies" class="sc-chip-danger w-full justify-start">⚠ Allergy: {{ c.allergies }}</p>
+        <p v-if="c.allergies" class="sc-chip-danger w-full justify-start">⚠ {{ t('children.allergyWarning') }} {{ c.allergies }}</p>
 
         <section class="flex items-center gap-4">
           <ChildAvatar :name="c.nickname || c.full_name" :file-id="c.photo_file_id" :size="72" />

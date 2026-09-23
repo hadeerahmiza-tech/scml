@@ -57,7 +57,7 @@ export default defineEventHandler(async (event) => {
     await notify(await parentsForChild(p.child_id), {
       title: `Incident report — ${p.child.nickname || p.child.full_name}`,
       body: `${incident.type.toLowerCase()} · ${incident.severity.toLowerCase()}. Please open the app for details.`,
-      link: '/parent/incidents', kind: 'URGENT', entity: 'Incident', entityId: incident.id,
+      link: '/parent/incidents', kind: 'URGENT', entity: 'Incident', entityId: incident.id, i18n_key: 'incidents.reportTitle'
     })
   }
   await record(event, {
