@@ -176,6 +176,13 @@ export default {
     invitationPending: 'Invitation pending', lastIn: 'Last in', neverSignedIn: 'Never signed in',
     theirLogin: 'Email (their login)', icNumber: 'IC number',
     classroomsTaught: 'Classrooms they teach', linkChildren: 'Link to children',
+    noLogin: 'No login yet',
+    noLoginHint: 'Parents recorded against a child but with no account to sign in with — this happens when a child is registered without an email for that parent. Add their email and create the login here.',
+    noLoginNone: 'Every parent on record has a login. Nothing to do here.',
+    createLogin: 'Create login', emailPlaceholder: 'their@email.com',
+    loginCreated: 'Login created for {name}. Starting password: {password}',
+    loginLinked: '{name} was linked to the existing account for {email}.',
+    noPassword: "No password — can't sign in", fixNow: 'Fix now',
   },
   classes: {
     title: 'Classrooms', addClassroom: 'Add a classroom', editClassroom: 'Edit classroom', enrolled: 'Enrolled',

@@ -40,6 +40,21 @@ async function saveGuardian(makePrimary = false) {
   finally { guardianEditBusy.value = false }
 }
 
+const loginBusy = ref(null)
+async function createGuardianLogin(g) {
+  const email = g.email || prompt(`Email for ${g.name}? This becomes their sign-in name.`)
+  if (!email?.trim()) return
+  loginBusy.value = g.id
+  try {
+    const r = await $fetch('/api/admin/child-guardian/create-login', { method: 'POST', body: { id: g.id, email } })
+    alert(r.linked
+      ? `${g.name} was linked to the existing account for ${r.email}.`
+      : `Login created for ${g.name} (${r.email}). Starting password: ${r.starting_password}`)
+    await refresh()
+  } catch (e) { alert(e?.data?.message || 'Could not create the login.') }
+  finally { loginBusy.value = null }
+}
+
 const primaryBusy = ref(null)
 async function setPrimary(g) {
   primaryBusy.value = g.id
@@ -237,10 +252,12 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
                   <span class="sc-chip-neutral">{{ g.relationship.toLowerCase() }}</span>
                   <span v-if="g.is_primary" class="sc-chip-honey">main contact</span>
                   <span v-if="!g.can_pickup" class="sc-chip-danger">not allowed to collect</span>
+                  <span v-if="isAdmin && !g.user_id" class="sc-chip-warning">no login</span>
                 </div>
                 <div v-if="g.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ g.phone }}</div>
                 <div class="flex gap-2 mt-1">
                   <button v-if="isAdmin" class="text-[12px] text-sc-n500" @click="openGuardianEdit(g)">Edit</button>
+                  <button v-if="isAdmin && !g.user_id" class="text-[12px] text-sc-orange-700" :disabled="loginBusy===g.id" @click="createGuardianLogin(g)">Create login</button>
                   <button v-if="isAdmin && !g.is_primary" class="text-[12px] text-sc-orange-700" :disabled="primaryBusy===g.id" @click="setPrimary(g)">Set as primary</button>
                   <button v-if="isAdmin && g.user_id" class="text-[12px] text-sc-danger-700" @click="unlinkGuardian(g)">Unlink</button>
                 </div>

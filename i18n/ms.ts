@@ -189,6 +189,13 @@ export default {
     invitationPending: 'Jemputan belum disahkan', lastIn: 'Kali terakhir', neverSignedIn: 'Belum pernah log masuk',
     theirLogin: 'E-mel (nama log masuk)', icNumber: 'Nombor kad pengenalan',
     classroomsTaught: 'Kelas yang diajar', linkChildren: 'Pautkan kepada kanak-kanak',
+    noLogin: 'Belum ada akaun',
+    noLoginHint: 'Ibu bapa yang direkodkan untuk seorang kanak-kanak tetapi tiada akaun untuk log masuk — ini berlaku apabila kanak-kanak didaftarkan tanpa e-mel ibu atau bapa. Masukkan e-mel mereka dan buka akaun di sini.',
+    noLoginNone: 'Semua ibu bapa yang direkodkan sudah mempunyai akaun. Tiada apa-apa untuk dibuat di sini.',
+    createLogin: 'Buka akaun', emailPlaceholder: 'emel@mereka.com',
+    loginCreated: 'Akaun dibuka untuk {name}. Kata laluan permulaan: {password}',
+    loginLinked: '{name} telah dipautkan kepada akaun sedia ada bagi {email}.',
+    noPassword: 'Tiada kata laluan — tidak boleh log masuk', fixNow: 'Betulkan sekarang',
   },
   classes: {
     title: 'Kelas', addClassroom: 'Tambah kelas', editClassroom: 'Edit kelas', enrolled: 'Berdaftar',

@@ -42,6 +42,27 @@ const parents = computed(() => byName((users.value || [])
   .filter(u => !classroomFilter.value || u.classrooms.includes(classroomFilter.value))))
 const tab = ref('staff')
 
+// Parents recorded against a child but with no account — the gap left when a child is
+// registered without an email for that parent.
+const { data: noLogin, refresh: refreshNoLogin } = await useFetch('/api/admin/guardians-no-login')
+const emailDraft = reactive({})
+const loginBusy = ref(null)
+async function createLogin(g) {
+  loginBusy.value = g.id
+  err.value = ''; ok.value = ''
+  try {
+    const r = await $fetch('/api/admin/child-guardian/create-login', {
+      method: 'POST', body: { id: g.id, email: emailDraft[g.id] || g.email || '' },
+    })
+    ok.value = r.linked
+      ? t('people.loginLinked', { name: g.name, email: r.email })
+      : t('people.loginCreated', { name: g.name, password: r.starting_password })
+    delete emailDraft[g.id]
+    await Promise.all([refreshNoLogin(), refresh()])
+  } catch (e) { err.value = e?.data?.message || 'Could not create the login.' }
+  finally { loginBusy.value = null }
+}
+
 const resetBusy = ref(null)
 async function quickReset(u) {
   if (!confirm(`Reset ${u.full_name}'s password to the ${u.role.toLowerCase()} starting password?`)) return
@@ -113,25 +134,65 @@ async function quickReset(u) {
     </div>
 
     <div class="flex items-center gap-3 border-b border-sc-n200 flex-wrap">
-      <button v-for="t in [['staff', t('people.staff'), staff.length], ['parents', t('people.parents'), parents.length]]" :key="t[0]"
+      <button v-for="t in [['staff', t('people.staff'), staff.length], ['parents', t('people.parents'), parents.length], ['nologin', t('people.noLogin'), noLogin?.length || 0]]" :key="t[0]"
         class="px-4 py-2 text-sm border-b-2 -mb-px"
         :class="tab===t[0] ? 'border-sc-orange text-sc-orange-700 font-medium' : 'border-transparent text-sc-n500'"
-        @click="tab=t[0]">{{ t[1] }} ({{ t[2] }})</button>
-      <input v-model="q" class="sc-input h-8 w-48 ml-2 mb-2" placeholder="Search name, nickname, email…" />
+        @click="tab=t[0]">
+        {{ t[1] }} (<span :class="t[0]==='nologin' && t[2] ? 'text-sc-danger-700 font-semibold' : ''">{{ t[2] }}</span>)
+      </button>
+      <input v-if="tab!=='nologin'" v-model="q" class="sc-input h-8 w-48 ml-2 mb-2" placeholder="Search name, nickname, email…" />
       <select v-if="tab==='staff'" v-model="roleFilter" class="sc-input h-8 w-32 mb-2">
         <option value="">All roles</option>
         <option value="TEACHER">Teacher</option>
         <option value="ADMIN">Admin</option>
       </select>
-      <select v-else v-model="classroomFilter" class="sc-input h-8 w-44 mb-2">
+      <select v-else-if="tab==='parents'" v-model="classroomFilter" class="sc-input h-8 w-44 mb-2">
         <option value="">All classrooms</option>
         <option v-for="r in rooms" :key="r.id" :value="r.name">{{ r.name }}</option>
       </select>
-      <label class="ml-auto mb-2 flex items-center gap-1.5 text-[13px] text-sc-n500 cursor-pointer">
+      <label v-if="tab!=='nologin'" class="ml-auto mb-2 flex items-center gap-1.5 text-[13px] text-sc-n500 cursor-pointer">
         <input type="checkbox" v-model="showInactive" class="w-4 h-4" /> Show inactive
       </label>
     </div>
-    <div class="sc-card overflow-x-auto">
+
+    <template v-if="tab==='nologin'">
+      <p class="sc-hint">{{ t('people.noLoginHint') }}</p>
+      <div class="sc-card overflow-x-auto">
+        <table class="sc-table">
+          <thead><tr>
+            <th>{{ t('common.name') }}</th><th>{{ t('common.child') }}</th><th>{{ t('common.phone') }}</th>
+            <th>{{ t('people.theirLogin') }}</th><th></th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="g in noLogin" :key="g.id">
+              <td class="font-medium text-sc-n900">
+                {{ g.name }}
+                <span class="text-[12px] text-sc-n500 font-normal">({{ g.relationship.charAt(0) + g.relationship.slice(1).toLowerCase() }})</span>
+                <span v-if="g.is_primary" class="sc-chip-honey ml-1">main contact</span>
+              </td>
+              <td>
+                {{ g.child }}
+                <span v-if="g.classroom" class="text-[12px] text-sc-n500">· {{ g.classroom }}</span>
+              </td>
+              <td class="tnum text-sc-n500">{{ g.phone || '—' }}</td>
+              <td>
+                <input v-model="emailDraft[g.id]" :placeholder="g.email || t('people.emailPlaceholder')" type="email"
+                       class="sc-input h-8 text-[13px] w-56" />
+              </td>
+              <td class="text-right">
+                <button class="sc-btn-primary h-8 text-[12px] px-2" :disabled="loginBusy===g.id || !(emailDraft[g.id] || g.email)"
+                        @click="createLogin(g)">{{ loginBusy===g.id ? t('common.saving') : t('people.createLogin') }}</button>
+              </td>
+            </tr>
+            <tr v-if="!noLogin?.length">
+              <td colspan="5" class="text-center py-10 text-sc-n500">{{ t('people.noLoginNone') }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <div v-else class="sc-card overflow-x-auto">
       <table class="sc-table">
         <thead><tr>
           <th class="cursor-pointer select-none" @click="toggleNameSort">{{ t('common.name') }} <span>{{ nameSortDir===1 ? '▲' : '▼' }}</span></th>
@@ -150,8 +211,8 @@ async function quickReset(u) {
             <td>{{ u.classrooms.join(', ') || '—' }}</td>
             <td>
               <template v-if="!u.has_password">
-                <span class="sc-chip-danger">No password — can't sign in</span>
-                <button class="text-[12px] text-sc-danger-700 ml-1" :disabled="resetBusy===u.id" @click="quickReset(u)">Fix now</button>
+                <span class="sc-chip-danger">{{ t('people.noPassword') }}</span>
+                <button class="text-[12px] text-sc-danger-700 ml-1" :disabled="resetBusy===u.id" @click="quickReset(u)">{{ t('people.fixNow') }}</button>
               </template>
               <span v-else-if="u.must_change_pw" class="sc-chip-warning">{{ t('people.invitationPending') }}</span>
               <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">{{ t('people.lastIn') }} {{ new Date(u.last_login_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>

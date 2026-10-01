@@ -13,6 +13,9 @@ const f = reactive({
 const motherFilled = computed(() => f.mother_name.trim() && f.mother_phone.trim())
 const fatherFilled = computed(() => f.father_name.trim() && f.father_phone.trim())
 const hasAParent = computed(() => motherFilled.value || fatherFilled.value)
+// An email is what creates the parent's login — without one they are only a contact on file.
+const missingEmail = computed(() =>
+  (motherFilled.value && !f.mother_email.trim()) || (fatherFilled.value && !f.father_email.trim()))
 // Keep the primary choice pointed at a parent that's actually filled in.
 watchEffect(() => {
   if (f.primary_parent === 'MOTHER' && !motherFilled.value && fatherFilled.value) f.primary_parent = 'FATHER'
@@ -74,7 +77,10 @@ async function save() {
       <div class="grid sm:grid-cols-2 gap-3">
         <div><label class="sc-label" for="mon">Name</label><input id="mon" v-model="f.mother_name" class="sc-input" /></div>
         <div><label class="sc-label" for="mop">Phone</label><input id="mop" v-model="f.mother_phone" class="sc-input tnum" /></div>
-        <div><label class="sc-label" for="moe">Email</label><input id="moe" v-model="f.mother_email" type="email" class="sc-input" /></div>
+        <div>
+          <label class="sc-label" for="moe">Email — becomes her login</label>
+          <input id="moe" v-model="f.mother_email" type="email" class="sc-input" placeholder="her@email.com" />
+        </div>
         <div><label class="sc-label" for="moi">IC number</label><input id="moi" v-model="f.mother_ic" class="sc-input tnum" /></div>
       </div>
     </fieldset>
@@ -84,10 +90,18 @@ async function save() {
       <div class="grid sm:grid-cols-2 gap-3">
         <div><label class="sc-label" for="fan">Name</label><input id="fan" v-model="f.father_name" class="sc-input" /></div>
         <div><label class="sc-label" for="fap">Phone</label><input id="fap" v-model="f.father_phone" class="sc-input tnum" /></div>
-        <div><label class="sc-label" for="fae">Email</label><input id="fae" v-model="f.father_email" type="email" class="sc-input" /></div>
+        <div>
+          <label class="sc-label" for="fae">Email — becomes his login</label>
+          <input id="fae" v-model="f.father_email" type="email" class="sc-input" placeholder="his@email.com" />
+        </div>
         <div><label class="sc-label" for="fai">IC number</label><input id="fai" v-model="f.father_ic" class="sc-input tnum" /></div>
       </div>
     </fieldset>
+
+    <p v-if="missingEmail" class="sc-card border-sc-warning-700 bg-sc-honey-100 text-sc-warning-700 p-3 text-[13px]">
+      Without an email, that parent is saved as a contact but gets no login and cannot see their
+      child in the app. You can add it later from the child's profile or People › No login yet.
+    </p>
 
     <fieldset v-if="hasAParent" class="space-y-2">
       <legend class="font-semibold text-sc-n900 mb-1">Primary contact</legend>
