@@ -40,6 +40,29 @@ async function saveGuardian(makePrimary = false) {
   finally { guardianEditBusy.value = false }
 }
 
+const primaryBusy = ref(null)
+async function setPrimary(g) {
+  primaryBusy.value = g.id
+  try {
+    await $fetch('/api/admin/child-guardian/update', { method:'PUT', body:{ id: g.id, name: g.name, relationship: g.relationship, phone: g.phone, email: g.email, is_primary: true } })
+    await refresh()
+  } finally { primaryBusy.value = null }
+}
+
+const addingGuardian = ref(false)
+const ngf = reactive({ name:'', relationship:'MOTHER', phone:'', email:'', ic_number:'', is_primary:false })
+const addGuardianBusy = ref(false); const addGuardianErr = ref('')
+async function addGuardian() {
+  addGuardianErr.value = ''; addGuardianBusy.value = true
+  try {
+    await $fetch('/api/admin/child-guardian/create', { method:'POST', body:{ childId: props.childId, ...ngf } })
+    Object.assign(ngf, { name:'', phone:'', email:'', ic_number:'', is_primary:false })
+    addingGuardian.value = false
+    await refresh()
+  } catch(e){ addGuardianErr.value = e?.data?.message || 'Could not add.' }
+  finally { addGuardianBusy.value = false }
+}
+
 const editingInfo = ref(false)
 const infoForm = reactive({
   full_name:'', nickname:'', dob:'', gender:'FEMALE', allergies:'', medical_notes:'', dietary_notes:'',
@@ -218,6 +241,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
                 <div v-if="g.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ g.phone }}</div>
                 <div class="flex gap-2 mt-1">
                   <button v-if="isAdmin" class="text-[12px] text-sc-n500" @click="openGuardianEdit(g)">Edit</button>
+                  <button v-if="isAdmin && !g.is_primary" class="text-[12px] text-sc-orange-700" :disabled="primaryBusy===g.id" @click="setPrimary(g)">Set as primary</button>
                   <button v-if="isAdmin && g.user_id" class="text-[12px] text-sc-danger-700" @click="unlinkGuardian(g)">Unlink</button>
                 </div>
               </template>
@@ -275,6 +299,36 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
             <h4 class="text-[13px] font-semibold text-sc-n700 mb-1">Emergency contact</h4>
             <div v-for="(e,i) in c.emergency" :key="i" class="text-[13px]">
               {{ e.name }} ({{ e.relationship.toLowerCase() }}) <span v-if="e.phone" class="tnum text-sc-n500">· {{ e.phone }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="isAdmin" class="border-t border-sc-n200 pt-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-semibold text-sc-n900">Add a parent or guardian</h3>
+            <button v-if="!addingGuardian" class="sc-btn-ghost text-[13px] px-2 h-8" @click="addingGuardian = true">+ Add</button>
+            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="addingGuardian = false">Cancel</button>
+          </div>
+          <p class="sc-hint mb-2">For a new person without a parent account yet — e.g. a Mother or Father that wasn't entered when this child was registered.</p>
+
+          <div v-if="addingGuardian" class="border border-sc-n200 rounded-md p-3 space-y-2">
+            <p v-if="addGuardianErr" class="text-[13px] text-sc-danger-700">⚠ {{ addGuardianErr }}</p>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <div><label class="sc-label text-[12px]">Name</label><input v-model="ngf.name" class="sc-input h-9 text-[13px]" /></div>
+              <div>
+                <label class="sc-label text-[12px]">Relationship</label>
+                <select v-model="ngf.relationship" class="sc-input h-9 text-[13px]">
+                  <option>MOTHER</option><option>FATHER</option><option>GRANDPARENT</option><option>GUARDIAN</option><option>OTHER</option>
+                </select>
+              </div>
+              <div><label class="sc-label text-[12px]">Phone</label><input v-model="ngf.phone" class="sc-input h-9 tnum text-[13px]" /></div>
+              <div><label class="sc-label text-[12px]">Email <span class="text-sc-n400">(optional — creates their login)</span></label><input v-model="ngf.email" type="email" class="sc-input h-9 text-[13px]" /></div>
+              <div><label class="sc-label text-[12px]">IC number</label><input v-model="ngf.ic_number" class="sc-input h-9 tnum text-[13px]" /></div>
+            </div>
+            <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="ngf.is_primary" class="w-4 h-4" /> Make this the primary contact</label>
+            <div class="flex gap-2 justify-end">
+              <button class="sc-btn-secondary h-9" @click="addingGuardian = false">Cancel</button>
+              <button class="sc-btn-primary h-9" :disabled="addGuardianBusy || !ngf.name.trim() || !ngf.phone.trim()" @click="addGuardian">Add</button>
             </div>
           </div>
         </section>

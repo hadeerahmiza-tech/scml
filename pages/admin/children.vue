@@ -22,6 +22,26 @@ function exportUnmasked() {
   location.href = `/api/admin/export?report=children&unmasked=true&reason=${encodeURIComponent(reason.value)}`
   showUnmask.value = false; reason.value = ''
 }
+
+const sortKey = ref('name'); const sortDir = ref(1)
+function sortBy(key) {
+  if (sortKey.value === key) sortDir.value *= -1
+  else { sortKey.value = key; sortDir.value = 1 }
+}
+const sortValue = {
+  name: (c) => childTopName(c).toLowerCase(),
+  age: (c) => c.age_months,
+  classroom: (c) => c.classroom?.name?.toLowerCase() || '￿', // unassigned sorts last
+}
+const sortedChildren = computed(() => {
+  const list = [...(children.value || [])]
+  const get = sortValue[sortKey.value]
+  list.sort((a, b) => {
+    const av = get(a), bv = get(b)
+    return (av < bv ? -1 : av > bv ? 1 : 0) * sortDir.value
+  })
+  return list
+})
 </script>
 
 <template>
@@ -61,12 +81,15 @@ function exportUnmasked() {
       <table class="sc-table">
         <thead>
           <tr>
-            <th>{{ t('common.child') }}</th><th v-if="isAdmin">{{ t('children.mykid') }}</th><th>{{ t('children.age') }}</th><th>{{ t('common.classroom') }}</th>
+            <th class="cursor-pointer select-none" @click="sortBy('name')">{{ t('common.child') }} <span v-if="sortKey==='name'">{{ sortDir===1 ? '▲' : '▼' }}</span></th>
+            <th v-if="isAdmin">{{ t('children.mykid') }}</th>
+            <th class="cursor-pointer select-none" @click="sortBy('age')">{{ t('children.age') }} <span v-if="sortKey==='age'">{{ sortDir===1 ? '▲' : '▼' }}</span></th>
+            <th class="cursor-pointer select-none" @click="sortBy('classroom')">{{ t('common.classroom') }} <span v-if="sortKey==='classroom'">{{ sortDir===1 ? '▲' : '▼' }}</span></th>
             <th>{{ t('children.program') }}</th><th>{{ t('children.guardian') }}</th><th>{{ t('children.health') }}</th><th v-if="isAdmin">{{ t('children.source') }}</th><th></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="c in children" :key="c.id">
+          <tr v-for="c in sortedChildren" :key="c.id">
             <td>
               <div class="flex items-center gap-2.5">
                 <ChildAvatar :name="childTopName(c)" :file-id="c.photo_file_id" :size="32" />
@@ -84,7 +107,10 @@ function exportUnmasked() {
             </td>
             <td class="text-[12px] text-sc-n500">{{ c.program }}</td>
             <td>
-              <div class="text-[13px]">{{ c.primary_guardian || '—' }}</div>
+              <div class="text-[13px]">
+                {{ c.primary_guardian || '—' }}
+                <span v-if="c.primary_guardian_relationship" class="text-sc-n500">({{ c.primary_guardian_relationship.charAt(0) + c.primary_guardian_relationship.slice(1).toLowerCase() }})</span>
+              </div>
               <div v-if="isAdmin" class="text-[12px] text-sc-n500 tnum">{{ c.guardian_phone }}</div>
             </td>
             <td>

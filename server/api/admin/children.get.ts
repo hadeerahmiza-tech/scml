@@ -35,17 +35,24 @@ export default defineEventHandler(async (event) => {
       // A teacher never receives the ID number or a family phone number.
       mykid_no: full ? maskId(mykid_no) : null,
       age: ageLabel(c.dob),
+      age_months: ageMonths(c.dob),
       primary_guardian: c.guardians[0]?.name || null,
+      primary_guardian_relationship: c.guardians[0]?.relationship || null,
       guardian_phone: full ? (c.guardians[0]?.phone || null) : null,
       can_see_contact: full,
     }
   })
 })
 
-function ageLabel(dob: Date) {
+function ageMonths(dob: Date) {
   const now = new Date()
   let m = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth())
   if (now.getDate() < dob.getDate()) m--
+  return m
+}
+
+function ageLabel(dob: Date) {
+  const m = ageMonths(dob)
   const y = Math.floor(m / 12), r = m % 12
   return y ? `${y}y ${r}m` : `${r}m`
 }

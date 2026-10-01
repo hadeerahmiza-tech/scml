@@ -29,13 +29,29 @@ async function save() {
   finally { busy.value=false }
 }
 const roleFilter = ref(''); const classroomFilter = ref('')
-const staff = computed(() => (users.value || [])
+const nameSortDir = ref(1)
+function toggleNameSort() { nameSortDir.value *= -1 }
+function byName(list) {
+  return [...list].sort((a, b) => a.full_name.toLowerCase() < b.full_name.toLowerCase() ? -nameSortDir.value : nameSortDir.value)
+}
+const staff = computed(() => byName((users.value || [])
   .filter(u => u.role !== 'PARENT')
-  .filter(u => !roleFilter.value || u.role === roleFilter.value))
-const parents = computed(() => (users.value || [])
+  .filter(u => !roleFilter.value || u.role === roleFilter.value)))
+const parents = computed(() => byName((users.value || [])
   .filter(u => u.role === 'PARENT')
-  .filter(u => !classroomFilter.value || u.classrooms.includes(classroomFilter.value)))
+  .filter(u => !classroomFilter.value || u.classrooms.includes(classroomFilter.value))))
 const tab = ref('staff')
+
+const resetBusy = ref(null)
+async function quickReset(u) {
+  if (!confirm(`Reset ${u.full_name}'s password to the ${u.role.toLowerCase()} starting password?`)) return
+  resetBusy.value = u.id
+  try {
+    const r = await $fetch('/api/admin/users/reset-password', { method: 'POST', body: { id: u.id } })
+    alert(`Password reset to: ${r.starting_password}`)
+    await refresh()
+  } finally { resetBusy.value = null }
+}
 </script>
 <template>
   <div class="space-y-4">
@@ -117,7 +133,10 @@ const tab = ref('staff')
     </div>
     <div class="sc-card overflow-x-auto">
       <table class="sc-table">
-        <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('common.email') }}</th><th>{{ t('common.phone') }}</th><th>{{ t('people.role') }}</th><th>{{ t('common.status') }}</th><th>{{ t('people.classrooms') }}</th><th>{{ t('people.access') }}</th><th></th></tr></thead>
+        <thead><tr>
+          <th class="cursor-pointer select-none" @click="toggleNameSort">{{ t('common.name') }} <span>{{ nameSortDir===1 ? '▲' : '▼' }}</span></th>
+          <th>{{ t('common.email') }}</th><th>{{ t('common.phone') }}</th><th>{{ t('people.role') }}</th><th>{{ t('common.status') }}</th><th>{{ t('people.classrooms') }}</th><th>{{ t('people.access') }}</th><th></th>
+        </tr></thead>
         <tbody>
           <tr v-for="u in (tab==='staff' ? staff : parents)" :key="u.id">
             <td class="font-medium text-sc-n900">
@@ -130,7 +149,11 @@ const tab = ref('staff')
             <td><span :class="u.status==='ACTIVE' ? 'sc-chip-success' : u.status==='PENDING' ? 'sc-chip-warning' : 'sc-chip-danger'">{{ u.status.toLowerCase() }}</span></td>
             <td>{{ u.classrooms.join(', ') || '—' }}</td>
             <td>
-              <span v-if="u.must_change_pw" class="sc-chip-warning">{{ t('people.invitationPending') }}</span>
+              <template v-if="!u.has_password">
+                <span class="sc-chip-danger">No password — can't sign in</span>
+                <button class="text-[12px] text-sc-danger-700 ml-1" :disabled="resetBusy===u.id" @click="quickReset(u)">Fix now</button>
+              </template>
+              <span v-else-if="u.must_change_pw" class="sc-chip-warning">{{ t('people.invitationPending') }}</span>
               <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">{{ t('people.lastIn') }} {{ new Date(u.last_login_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
               <span v-else class="text-[12px] text-sc-n500">{{ t('people.neverSignedIn') }}</span>
             </td>

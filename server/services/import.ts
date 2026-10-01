@@ -1,8 +1,12 @@
 import ExcelJS from 'exceljs'
+import bcrypt from 'bcryptjs'
 import { prisma } from '../utils/prisma'
 import { ENTITIES, type Col } from './importSpec'
 import { coerceCell, clean, CLEAR } from './coerce'
 import { EXAMPLE_MARKER } from './xlsx'
+
+/** Starting password for an account created by import — same as every other creation path. */
+const STARTING_PASSWORD: Record<string, string> = { ADMIN: 'Admin@123', TEACHER: 'Teacher@123', PARENT: 'Parent@123' }
 
 export type RowError = { column: string; message: string }
 export type Parsed = {
@@ -187,7 +191,11 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
         ic_number: p.ic_number ?? undefined, start_date: p.start_date ?? undefined,
         status: p.status || 'ACTIVE', must_change_pw: true, import_batch_id: batchId,
       }
-      const rec = await prisma.user.upsert({ where: { email: p.email }, update: strip(data), create: data })
+      // Only a brand-new account needs a starting password — never touch an existing one's password on re-import.
+      const rec = await prisma.user.upsert({
+        where: { email: p.email }, update: strip(data),
+        create: { ...data, password_hash: bcrypt.hashSync(STARTING_PASSWORD[p.role] || 'Teacher@123', 10) },
+      })
       r.target_type = 'User'; r.target_id = rec.id
       if (p.assigned_classrooms) {
         for (const nm of String(p.assigned_classrooms).split(';').map((s: string) => s.trim()).filter(Boolean)) {
@@ -232,7 +240,10 @@ async function upsertGuardians(childId: number, p: any) {
       const u = await prisma.user.upsert({
         where: { email },
         update: {},
-        create: { email, full_name: name, role: 'PARENT', status: 'ACTIVE', phone, must_change_pw: true },
+        create: {
+          email, full_name: name, role: 'PARENT', status: 'ACTIVE', phone, must_change_pw: true,
+          password_hash: bcrypt.hashSync(STARTING_PASSWORD.PARENT, 10),
+        },
       })
       userId = u.id
     }
