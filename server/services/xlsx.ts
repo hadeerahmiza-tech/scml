@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs'
 import { ENTITIES, GROUP_COLOURS, type Col } from './importSpec'
 import { prisma } from '../utils/prisma'
+import { getSetting } from '../utils/settings'
 
 export const EXAMPLE_MARKER = 'EXAMPLE — delete this row'
 
@@ -9,8 +10,9 @@ export async function buildTemplate(entity: string) {
   const spec = ENTITIES[entity]
   if (!spec) throw createError({ statusCode: 400, message: `Unknown import type "${entity}".` })
 
+  const centreName = await getSetting<string>('centre_name')
   const wb = new ExcelJS.Workbook()
-  wb.creator = 'Taska Si Comel'
+  wb.creator = centreName
   wb.created = new Date()
 
   // ---------- Sheet 1: Data ----------
@@ -105,7 +107,7 @@ export async function buildTemplate(entity: string) {
     ins.getCell(r, 3).alignment = { wrapText: true, vertical: 'top' }
     r++
   }
-  line(`Taska Si Comel — ${spec.label} import`, '', true, 14); r++
+  line(`${centreName} — ${spec.label} import`, '', true, 14); r++
   spec.intro.forEach((t) => { line('', t); })
   r++
   line('IMPORTANT', 'Keep ID and phone columns formatted as Text. If Excel turns 230814-14-0234 into a number or strips a leading zero, the row will fail.')

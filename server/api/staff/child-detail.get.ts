@@ -38,6 +38,8 @@ export default defineEventHandler(async (event) => {
     status: child.status, enrolled_on: child.enrolled_on, source: full ? child.source : null,
     allergies: child.allergies, medical_notes: child.medical_notes,
     dietary_notes: child.dietary_notes, blood_type: child.blood_type,
+    school_name: full ? child.school_name : null, school_session: full ? child.school_session : null,
+    transport_mode: full ? child.transport_mode : null, address: full ? child.address : null,
     photo_consent: child.photo_consent, has_card: !!child.nfc_uid,
     photo_file_id: child.photo_file_id,
     can_see_contact: full,

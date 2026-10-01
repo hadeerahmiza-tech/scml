@@ -58,7 +58,7 @@ export async function collectorTap(opts: { name: string; childIds: number[]; met
         check_out_device: opts.deviceId ?? null, picked_up_by: opts.name,
       },
     })
-    collected.push(a.child.nickname || a.child.full_name)
+    collected.push(childTopName(a.child))
   }
   return {
     result: 'CHECK_OUT' as ScanResult,
@@ -116,7 +116,7 @@ export async function handleScan(opts: {
         })
     return {
       result: 'NEED_TEMP' as ScanResult, attendance_id: att.id, child: pub(child),
-      display: `Hi ${child.nickname || child.full_name}!`.slice(0, 32), led: 'YELLOW', beep: 1,
+      display: `Hi ${childTopName(child)}!`.slice(0, 32), led: 'YELLOW', beep: 1,
     }
   }
 
@@ -137,7 +137,7 @@ export async function handleScan(opts: {
       check_out_by: opts.userId ?? null, picked_up_by: opts.pickedUpBy ?? null,
     },
   })
-  return { result: 'CHECK_OUT' as ScanResult, attendance_id: out.id, child: pub(child), display: `Bye ${child.nickname || ''}!`.slice(0, 32), led: 'GREEN', beep: 2 }
+  return { result: 'CHECK_OUT' as ScanResult, attendance_id: out.id, child: pub(child), display: `Bye ${childTopName(child)}!`.slice(0, 32), led: 'GREEN', beep: 2 }
 }
 
 export async function recordTemperature(opts: {
@@ -178,7 +178,7 @@ export async function recordTemperature(opts: {
     const att = await prisma.attendance.findUnique({ where: { id: attId }, include: { child: true } })
     if (att) {
       const { pickGreeting } = await import('./greeting')
-      greeting = await pickGreeting(att.child.nickname || att.child.full_name, opts.celsius)
+      greeting = await pickGreeting(childTopName(att.child), opts.celsius)
     }
   }
 
@@ -189,7 +189,7 @@ export async function recordTemperature(opts: {
   }
 }
 
-const pub = (c: any) => ({ id: c.id, display_name: c.nickname || c.full_name, full_name: c.full_name, classroom: c.classroom?.name, allergies: c.allergies })
+const pub = (c: any) => ({ id: c.id, display_name: childTopName(c), full_name: c.full_name, classroom: c.classroom?.name, allergies: c.allergies })
 
 /** Today's board for the kiosk and the register. */
 export async function board(classroomId?: number) {
@@ -211,7 +211,7 @@ export async function board(classroomId?: number) {
     else if (a?.check_out_at) state = 'OUT'
     else if (a?.check_in_at) state = a.temperatures.length ? 'IN' : 'NEED_TEMP'
     return {
-      id: c.id, name: c.full_name, nickname: c.nickname || c.full_name,
+      id: c.id, name: c.full_name, nickname: childTopName(c),
       classroom: c.classroom?.name, allergies: c.allergies, nfc_uid: c.nfc_uid,
       photo_file_id: c.photo_file_id,
       state, attendance_id: a?.id ?? null,

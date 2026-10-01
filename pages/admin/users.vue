@@ -28,8 +28,13 @@ async function save() {
   } catch(e){ err.value = e?.data?.message || 'Could not add.' }
   finally { busy.value=false }
 }
-const staff = computed(() => (users.value || []).filter(u => u.role !== 'PARENT'))
-const parents = computed(() => (users.value || []).filter(u => u.role === 'PARENT'))
+const roleFilter = ref(''); const classroomFilter = ref('')
+const staff = computed(() => (users.value || [])
+  .filter(u => u.role !== 'PARENT')
+  .filter(u => !roleFilter.value || u.role === roleFilter.value))
+const parents = computed(() => (users.value || [])
+  .filter(u => u.role === 'PARENT')
+  .filter(u => !classroomFilter.value || u.classrooms.includes(classroomFilter.value)))
 const tab = ref('staff')
 </script>
 <template>
@@ -97,6 +102,15 @@ const tab = ref('staff')
         :class="tab===t[0] ? 'border-sc-orange text-sc-orange-700 font-medium' : 'border-transparent text-sc-n500'"
         @click="tab=t[0]">{{ t[1] }} ({{ t[2] }})</button>
       <input v-model="q" class="sc-input h-8 w-48 ml-2 mb-2" placeholder="Search name, nickname, email…" />
+      <select v-if="tab==='staff'" v-model="roleFilter" class="sc-input h-8 w-32 mb-2">
+        <option value="">All roles</option>
+        <option value="TEACHER">Teacher</option>
+        <option value="ADMIN">Admin</option>
+      </select>
+      <select v-else v-model="classroomFilter" class="sc-input h-8 w-44 mb-2">
+        <option value="">All classrooms</option>
+        <option v-for="r in rooms" :key="r.id" :value="r.name">{{ r.name }}</option>
+      </select>
       <label class="ml-auto mb-2 flex items-center gap-1.5 text-[13px] text-sc-n500 cursor-pointer">
         <input type="checkbox" v-model="showInactive" class="w-4 h-4" /> Show inactive
       </label>

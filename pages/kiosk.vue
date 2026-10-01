@@ -2,6 +2,7 @@
 definePageMeta({ layout: 'kiosk' })
 const cfg = useRuntimeConfig().public
 const { t: tt } = useLang()
+const { data: publicSettings } = await usePublicSettings()
 const { data: rooms } = await useFetch('/api/staff/classrooms')
 const { data: devices, refresh: refreshDevices } = await useFetch('/api/kiosk/devices')
 const { data: staffWithCards } = await useFetch('/api/staff/cards')
@@ -126,7 +127,10 @@ async function simulate(action, body = {}) {
   <div class="min-h-screen flex flex-col">
     <header class="h-16 bg-white border-b border-sc-n200 flex items-center px-6 gap-4 shrink-0">
       <img src="/img/logo/sicomel-logo-transparent.png" class="h-9 w-auto" alt="Si Comel" />
-      <div class="font-brand text-xl text-sc-ink">{{ tt('attendance.checkIn') }}</div>
+      <div>
+        <div class="font-brand text-xl text-sc-ink leading-tight">{{ tt('attendance.checkIn') }}</div>
+        <div class="text-[11px] text-sc-n500 leading-tight">{{ publicSettings?.centre_name }}</div>
+      </div>
       <select v-model="room" class="sc-input w-48 ml-4">
         <option value="">{{ tt('common.allClassrooms') }}</option>
         <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
@@ -170,6 +174,7 @@ async function simulate(action, body = {}) {
             <ChildAvatar :name="c.nickname" :file-id="c.photo_file_id" :size="44" :ring="c.state==='IN'" />
             <div class="min-w-0">
               <div class="font-semibold text-sc-n900 truncate">{{ c.nickname }}</div>
+              <div v-if="c.name !== c.nickname" class="text-[11px] text-sc-n400 truncate">{{ c.name }}</div>
               <div class="text-[12px] text-sc-n500 truncate">{{ c.classroom }}</div>
             </div>
           </div>
@@ -232,7 +237,8 @@ async function simulate(action, body = {}) {
         <div class="flex items-center gap-3">
           <ChildAvatar :name="selected.nickname" :file-id="selected.photo_file_id" :size="56" />
           <div>
-            <h2 class="text-lg font-semibold">{{ selected.name }}</h2>
+            <h2 class="text-lg font-semibold">{{ selected.nickname }}</h2>
+            <p v-if="selected.name !== selected.nickname" class="text-[12px] text-sc-n400">{{ selected.name }}</p>
             <p class="sc-hint">{{ selected.classroom }} · {{ stateWord[selected.state] }}</p>
           </div>
         </div>

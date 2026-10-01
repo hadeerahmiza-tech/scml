@@ -22,6 +22,50 @@ async function addPickup() {
   finally { busy.value=false }
 }
 
+const editingGuardianId = ref(null)
+const gf = reactive({ name:'', relationship:'MOTHER', phone:'', email:'', ic_number:'' })
+const guardianEditBusy = ref(false); const guardianEditErr = ref('')
+function openGuardianEdit(g) {
+  editingGuardianId.value = g.id
+  Object.assign(gf, { name: g.name, relationship: g.relationship, phone: g.phone || '', email: g.email || '', ic_number: '' })
+  guardianEditErr.value = ''
+}
+async function saveGuardian(makePrimary = false) {
+  guardianEditErr.value = ''; guardianEditBusy.value = true
+  try {
+    await $fetch('/api/admin/child-guardian/update', { method:'PUT', body:{ id: editingGuardianId.value, ...gf, is_primary: makePrimary } })
+    editingGuardianId.value = null
+    await refresh()
+  } catch(e){ guardianEditErr.value = e?.data?.message || 'Could not save.' }
+  finally { guardianEditBusy.value = false }
+}
+
+const editingInfo = ref(false)
+const infoForm = reactive({
+  full_name:'', nickname:'', dob:'', gender:'FEMALE', allergies:'', medical_notes:'', dietary_notes:'',
+  blood_type:'', school_name:'', school_session:'', transport_mode:'', address:'', photo_consent:true,
+})
+const infoBusy = ref(false); const infoErr = ref('')
+function openInfoEdit() {
+  Object.assign(infoForm, {
+    full_name: c.value.full_name, nickname: c.value.nickname || '', dob: c.value.dob ? new Date(c.value.dob).toISOString().slice(0,10) : '',
+    gender: c.value.gender, allergies: c.value.allergies || '', medical_notes: c.value.medical_notes || '',
+    dietary_notes: c.value.dietary_notes || '', blood_type: c.value.blood_type || '', school_name: c.value.school_name || '',
+    school_session: c.value.school_session || '', transport_mode: c.value.transport_mode || '', address: c.value.address || '',
+    photo_consent: !!c.value.photo_consent,
+  })
+  infoErr.value = ''; editingInfo.value = true
+}
+async function saveInfo() {
+  infoErr.value = ''; infoBusy.value = true
+  try {
+    await $fetch('/api/admin/children/info', { method:'PUT', body:{ id: props.childId, ...infoForm } })
+    editingInfo.value = false
+    await refresh()
+  } catch(e){ infoErr.value = e?.data?.message || 'Could not save.' }
+  finally { infoBusy.value = false }
+}
+
 const linkingParent = ref(false)
 const { data: allParents } = await useFetch('/api/admin/users', { query: { role: 'PARENT' } })
 const parentSearch = ref('')
@@ -107,9 +151,10 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
   <div class="fixed inset-0 bg-black/40 z-50 flex justify-end" @click.self="emit('close')">
     <aside class="w-full max-w-lg bg-white h-full overflow-y-auto shadow-xl">
       <header class="sticky top-0 bg-white border-b border-sc-n200 px-5 py-3 flex items-center gap-3 z-10">
-        <ChildAvatar :name="c?.nickname || c?.full_name || ''" :file-id="c?.photo_file_id" :size="40" />
+        <ChildAvatar :name="c ? childTopName(c) : ''" :file-id="c?.photo_file_id" :size="40" />
         <div class="min-w-0">
-          <h2 class="font-semibold text-sc-n900 truncate">{{ c?.full_name }}</h2>
+          <h2 class="font-semibold text-sc-n900 truncate">{{ c ? childTopName(c) : '' }}</h2>
+          <p v-if="c && c.full_name !== childTopName(c)" class="text-[12px] text-sc-n500 truncate">{{ c.full_name }}</p>
           <p class="text-[12px] text-sc-n500">{{ c?.classroom || '(pending)' }} · {{ c?.age }}</p>
         </div>
         <span v-if="c?.status === 'WITHDRAWN'" class="sc-chip-danger">deactivated</span>
@@ -121,7 +166,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
         <p v-if="c.allergies" class="sc-chip-danger w-full justify-start">⚠ {{ tt('children.allergyWarning') }} {{ c.allergies }}</p>
 
         <section class="flex items-center gap-4">
-          <ChildAvatar :name="c.nickname || c.full_name" :file-id="c.photo_file_id" :size="72" />
+          <ChildAvatar :name="childTopName(c)" :file-id="c.photo_file_id" :size="72" />
           <div class="min-w-0">
             <h3 class="font-semibold text-sc-n900 mb-1">Profile photo</h3>
             <p v-if="!photosOn" class="sc-hint">Photo uploads are turned off for this centre.</p>
@@ -140,17 +185,42 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
         </section>
 
         <section>
-          <h3 class="font-semibold text-sc-n900 mb-2">Who may collect {{ c.nickname }}</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">Who may collect {{ childTopName(c) }}</h3>
           <ul class="space-y-2">
             <li v-for="(g,i) in c.guardians" :key="'g'+i" class="border border-sc-n200 rounded-md p-2.5">
-              <div class="flex items-center gap-2 flex-wrap">
-                <strong class="text-sc-n900">{{ g.name }}</strong>
-                <span class="sc-chip-neutral">{{ g.relationship.toLowerCase() }}</span>
-                <span v-if="g.is_primary" class="sc-chip-honey">main contact</span>
-                <span v-if="!g.can_pickup" class="sc-chip-danger">not allowed to collect</span>
-              </div>
-              <div v-if="g.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ g.phone }}</div>
-              <button v-if="isAdmin && g.user_id" class="text-[12px] text-sc-danger-700 mt-1" @click="unlinkGuardian(g)">Unlink</button>
+              <template v-if="editingGuardianId === g.id">
+                <p v-if="guardianEditErr" class="text-[13px] text-sc-danger-700 mb-1">⚠ {{ guardianEditErr }}</p>
+                <div class="grid grid-cols-2 gap-2 mb-2">
+                  <div><label class="sc-label text-[12px]">Name</label><input v-model="gf.name" class="sc-input h-8 text-[13px]" /></div>
+                  <div>
+                    <label class="sc-label text-[12px]">Relationship</label>
+                    <select v-model="gf.relationship" class="sc-input h-8 text-[13px]">
+                      <option>MOTHER</option><option>FATHER</option><option>GRANDPARENT</option><option>GUARDIAN</option><option>OTHER</option>
+                    </select>
+                  </div>
+                  <div><label class="sc-label text-[12px]">Phone</label><input v-model="gf.phone" class="sc-input h-8 tnum text-[13px]" /></div>
+                  <div><label class="sc-label text-[12px]">Email</label><input v-model="gf.email" class="sc-input h-8 text-[13px]" /></div>
+                  <div class="col-span-2"><label class="sc-label text-[12px]">IC number <span class="text-sc-n400">(leave blank to keep as is)</span></label><input v-model="gf.ic_number" class="sc-input h-8 tnum text-[13px]" /></div>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                  <button class="sc-btn-secondary h-8 text-[12px] px-2" @click="editingGuardianId=null">Cancel</button>
+                  <button v-if="!g.is_primary" class="sc-btn-ghost h-8 text-[12px] px-2" :disabled="guardianEditBusy" @click="saveGuardian(true)">Save &amp; set as primary</button>
+                  <button class="sc-btn-primary h-8 text-[12px] px-2" :disabled="guardianEditBusy" @click="saveGuardian(false)">Save</button>
+                </div>
+              </template>
+              <template v-else>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <strong class="text-sc-n900">{{ g.name }}</strong>
+                  <span class="sc-chip-neutral">{{ g.relationship.toLowerCase() }}</span>
+                  <span v-if="g.is_primary" class="sc-chip-honey">main contact</span>
+                  <span v-if="!g.can_pickup" class="sc-chip-danger">not allowed to collect</span>
+                </div>
+                <div v-if="g.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ g.phone }}</div>
+                <div class="flex gap-2 mt-1">
+                  <button v-if="isAdmin" class="text-[12px] text-sc-n500" @click="openGuardianEdit(g)">Edit</button>
+                  <button v-if="isAdmin && g.user_id" class="text-[12px] text-sc-danger-700" @click="unlinkGuardian(g)">Unlink</button>
+                </div>
+              </template>
             </li>
             <li v-for="p in c.pickups" :key="'p'+p.id" class="border border-sc-n200 rounded-md p-2.5">
               <div class="flex items-center gap-2 flex-wrap">
@@ -287,18 +357,60 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
         </section>
 
         <section>
-          <h3 class="font-semibold text-sc-n900 mb-2">Details</h3>
-          <dl class="text-[13px] space-y-1">
-            <div v-if="c.mykid_no" class="flex justify-between"><dt class="text-sc-n500">MyKid</dt><dd class="tnum">{{ c.mykid_no }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Born</dt><dd class="tnum">{{ d(c.dob) }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Programme</dt><dd>{{ c.program || '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Enrolled</dt><dd class="tnum">{{ d(c.enrolled_on) }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Photo consent</dt><dd>{{ c.photo_consent ? 'yes' : 'no' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">NFC card</dt><dd>{{ c.has_card ? 'assigned' : 'none' }}</dd></div>
-            <div v-if="c.blood_type" class="flex justify-between"><dt class="text-sc-n500">Blood type</dt><dd>{{ c.blood_type }}</dd></div>
-          </dl>
-          <p v-if="c.medical_notes" class="text-[13px] mt-2"><strong>Medical:</strong> {{ c.medical_notes }}</p>
-          <p v-if="c.dietary_notes" class="text-[13px]"><strong>Diet:</strong> {{ c.dietary_notes }}</p>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-semibold text-sc-n900">Details</h3>
+            <button v-if="isAdmin && !editingInfo" class="sc-btn-ghost text-[13px] px-2 h-8" @click="openInfoEdit">Edit</button>
+            <button v-else-if="isAdmin" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingInfo = false">Cancel</button>
+          </div>
+
+          <p v-if="infoErr" class="sc-chip-danger mb-2">{{ infoErr }}</p>
+
+          <template v-if="!editingInfo">
+            <dl class="text-[13px] space-y-1">
+              <div v-if="c.mykid_no" class="flex justify-between"><dt class="text-sc-n500">MyKid</dt><dd class="tnum">{{ c.mykid_no }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">Born</dt><dd class="tnum">{{ d(c.dob) }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">Programme</dt><dd>{{ c.program || '—' }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">Enrolled</dt><dd class="tnum">{{ d(c.enrolled_on) }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">Photo consent</dt><dd>{{ c.photo_consent ? 'yes' : 'no' }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">NFC card</dt><dd>{{ c.has_card ? 'assigned' : 'none' }}</dd></div>
+              <div v-if="c.blood_type" class="flex justify-between"><dt class="text-sc-n500">Blood type</dt><dd>{{ c.blood_type }}</dd></div>
+              <div v-if="c.school_name" class="flex justify-between"><dt class="text-sc-n500">School</dt><dd>{{ c.school_name }}</dd></div>
+              <div v-if="c.transport_mode" class="flex justify-between"><dt class="text-sc-n500">Transport</dt><dd>{{ c.transport_mode }}</dd></div>
+            </dl>
+            <p v-if="c.address" class="text-[13px] mt-2"><strong>Address:</strong> {{ c.address }}</p>
+            <p v-if="c.medical_notes" class="text-[13px] mt-2"><strong>Medical:</strong> {{ c.medical_notes }}</p>
+            <p v-if="c.dietary_notes" class="text-[13px]"><strong>Diet:</strong> {{ c.dietary_notes }}</p>
+          </template>
+
+          <div v-else class="space-y-2">
+            <div class="grid sm:grid-cols-2 gap-2">
+              <div><label class="sc-label text-[12px]">Full name</label><input v-model="infoForm.full_name" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">Nickname</label><input v-model="infoForm.nickname" class="sc-input text-[13px] h-8" /></div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <div><label class="sc-label text-[12px]">Date of birth</label><input v-model="infoForm.dob" type="date" class="sc-input text-[13px] h-8" /></div>
+              <div>
+                <label class="sc-label text-[12px]">Gender</label>
+                <select v-model="infoForm.gender" class="sc-input text-[13px] h-8"><option value="FEMALE">Female</option><option value="MALE">Male</option></select>
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <div><label class="sc-label text-[12px]">Blood type</label><input v-model="infoForm.blood_type" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">Allergies</label><input v-model="infoForm.allergies" class="sc-input text-[13px] h-8" /></div>
+            </div>
+            <div><label class="sc-label text-[12px]">Medical notes</label><input v-model="infoForm.medical_notes" class="sc-input text-[13px] h-8" /></div>
+            <div><label class="sc-label text-[12px]">Dietary notes</label><input v-model="infoForm.dietary_notes" class="sc-input text-[13px] h-8" /></div>
+            <div><label class="sc-label text-[12px]">Address</label><textarea v-model="infoForm.address" rows="2" class="sc-input text-[13px]" /></div>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <div><label class="sc-label text-[12px]">School</label><input v-model="infoForm.school_name" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">Transport</label><input v-model="infoForm.transport_mode" class="sc-input text-[13px] h-8" /></div>
+            </div>
+            <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="infoForm.photo_consent" class="w-4 h-4" /> Parent consents to photographs</label>
+            <div class="flex gap-2 justify-end pt-2 border-t border-sc-n100">
+              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingInfo = false">Cancel</button>
+              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="infoBusy" @click="saveInfo">{{ infoBusy ? 'Saving…' : 'Save' }}</button>
+            </div>
+          </div>
         </section>
 
         <section v-if="isAdmin">

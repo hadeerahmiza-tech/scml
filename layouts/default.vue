@@ -36,7 +36,7 @@ const nav = computed(() => [
     { to: '/admin/users', label: t('nav.people'), icon: '◎', show: isAdmin.value },
   ]},
   { group: t('nav.finance'), items: [
-    { to: '/admin/invoices', label: t('nav.invoices'), icon: '▤', show: isAdmin.value },
+    { to: '/admin/invoices', label: t('nav.invoices'), icon: '▢', show: isAdmin.value },
     { to: '/admin/payments', label: t('nav.payments'), icon: '▥', show: isAdmin.value, badge: b.value.payments },
     { to: '/admin/fees', label: t('nav.feePlans'), icon: '▧', show: isAdmin.value },
   ]},
@@ -44,9 +44,9 @@ const nav = computed(() => [
     { to: '/admin/import', label: t('nav.import'), icon: '↥', show: isAdmin.value },
     { to: '/admin/export', label: t('nav.export'), icon: '↧', show: isAdmin.value },
     { to: '/admin/audit', label: t('nav.auditLog'), icon: '⎙', show: isAdmin.value },
-    { to: '/admin/devices', label: 'Devices', icon: '📡', show: isAdmin.value },
-    { to: '/admin/greetings', label: 'Greetings', icon: '💬', show: isAdmin.value },
-    { to: '/admin/settings', label: 'Settings', icon: '⚙', show: isAdmin.value },
+    { to: '/admin/devices', label: t('nav.devices'), icon: '◫', show: isAdmin.value },
+    { to: '/admin/greetings', label: t('nav.greetings'), icon: '☺', show: isAdmin.value },
+    { to: '/admin/settings', label: t('nav.settings'), icon: '⚙', show: isAdmin.value },
   ]},
 ].map(g => ({ ...g, items: g.items.filter(i => i.show) })).filter(g => g.items.length))
 

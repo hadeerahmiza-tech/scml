@@ -18,7 +18,7 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      title: 'Taska Si Comel',
+      title: 'Si Comel',
       link: [
         { rel: 'icon', href: '/img/logo/sicomel-mark.png' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },

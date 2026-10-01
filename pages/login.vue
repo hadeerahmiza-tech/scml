@@ -1,6 +1,8 @@
 <script setup>
 definePageMeta({ layout: 'auth' })
 const { login } = useAuth()
+const { t } = useLang()
+const { data: publicSettings } = await usePublicSettings()
 const email = ref(''); const password = ref(''); const err = ref(''); const busy = ref(false)
 const cfg = useRuntimeConfig().public
 const demos = [
@@ -24,20 +26,20 @@ async function submit() {
   <div class="w-full max-w-md">
     <div class="text-center mb-6">
       <img src="/img/logo/sicomel-logo-transparent.png" alt="Si Comel" class="h-20 w-auto mx-auto mb-3" />
-      <h1 class="font-brand text-2xl text-sc-ink">Sign in to Taska Si Comel</h1>
+      <h1 class="font-brand text-2xl text-sc-ink">{{ t('login.title', { name: publicSettings?.centre_name || 'Si Comel' }) }}</h1>
     </div>
 
     <form class="sc-card p-6 space-y-4" @submit.prevent="submit">
       <div>
-        <label class="sc-label" for="email">Email</label>
+        <label class="sc-label" for="email">{{ t('login.email') }}</label>
         <input id="email" v-model="email" type="email" class="sc-input" autocomplete="username" required />
       </div>
       <div>
-        <label class="sc-label" for="pw">Password</label>
+        <label class="sc-label" for="pw">{{ t('login.password') }}</label>
         <input id="pw" v-model="password" type="password" class="sc-input" autocomplete="current-password" required />
       </div>
       <p v-if="err" class="sc-chip-danger w-full justify-start">⚠ {{ err }}</p>
-      <button class="sc-btn-primary w-full" :disabled="busy">{{ busy ? 'Signing in…' : 'Sign in' }}</button>
+      <button class="sc-btn-primary w-full" :disabled="busy">{{ busy ? t('login.signingIn') : t('login.signIn') }}</button>
     </form>
 
     <div v-if="cfg.demoLogin" class="mt-6">

@@ -3,11 +3,12 @@ import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record, maskId } from '~~/server/utils/audit'
 import { buildRoundTrip } from '~~/server/services/xlsx'
-
-const FOOTER = 'Confidential — Taska Si Comel. Contains personal data of children. Handle under PDPA 2010.'
+import { getSetting } from '~~/server/utils/settings'
 
 export default defineEventHandler(async (event) => {
   const actor = requireAdmin(event)   // exports carry family contact details, so admin only
+  const centreName = await getSetting<string>('centre_name')
+  const FOOTER = `Confidential — ${centreName}. Contains personal data of children. Handle under PDPA 2010.`
   const q = getQuery(event)
   const report = String(q.report || 'children')
   const unmasked = q.unmasked === 'true'
@@ -105,7 +106,7 @@ export default defineEventHandler(async (event) => {
 
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet(title.slice(0, 30))
-  ws.addRow(['Taska Si Comel']).font = { bold: true, size: 14 }
+  ws.addRow([centreName]).font = { bold: true, size: 14 }
   ws.addRow([title]).font = { bold: true, size: 12 }
   ws.addRow([`Generated ${new Date().toLocaleString('en-GB')} by ${actor.full_name}`]).font = { color: { argb: 'FF6B7480' } }
   ws.addRow([unmasked ? `FULL ID NUMBERS INCLUDED — reason: ${reason}` : 'ID numbers are masked'])

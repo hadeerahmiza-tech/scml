@@ -4,9 +4,19 @@ const emit = defineEmits(['saved', 'close'])
 const f = reactive({
   full_name:'', nickname:'', mykid_no:'', dob:'', gender:'FEMALE', classroom_id:'',
   enrolled_on: new Date().toISOString().slice(0,10), photo_consent:true,
-  allergies:'', medical_notes:'', dietary_notes:'', blood_type:'', nfc_uid:'',
-  guardian_name:'', guardian_relationship:'MOTHER', guardian_phone:'', guardian_email:'', guardian_ic:'',
+  allergies:'', medical_notes:'', dietary_notes:'', blood_type:'', nfc_uid:'', address:'',
+  mother_name:'', mother_phone:'', mother_email:'', mother_ic:'',
+  father_name:'', father_phone:'', father_email:'', father_ic:'',
+  primary_parent:'MOTHER',
   emergency_name:'', emergency_phone:'', emergency_relationship:'',
+})
+const motherFilled = computed(() => f.mother_name.trim() && f.mother_phone.trim())
+const fatherFilled = computed(() => f.father_name.trim() && f.father_phone.trim())
+const hasAParent = computed(() => motherFilled.value || fatherFilled.value)
+// Keep the primary choice pointed at a parent that's actually filled in.
+watchEffect(() => {
+  if (f.primary_parent === 'MOTHER' && !motherFilled.value && fatherFilled.value) f.primary_parent = 'FATHER'
+  if (f.primary_parent === 'FATHER' && !fatherFilled.value && motherFilled.value) f.primary_parent = 'MOTHER'
 })
 const busy = ref(false); const err = ref('')
 async function save() {
@@ -42,6 +52,10 @@ async function save() {
         <div><label class="sc-label" for="en">Enrolment date</label><input id="en" v-model="f.enrolled_on" type="date" class="sc-input" /></div>
         <div><label class="sc-label" for="nf">NFC card UID</label><input id="nf" v-model="f.nfc_uid" class="sc-input" placeholder="Optional — can be tapped later" /></div>
       </div>
+      <div>
+        <label class="sc-label" for="ad">Home address</label>
+        <textarea id="ad" v-model="f.address" rows="2" class="sc-input" placeholder="Street, city, postcode" />
+      </div>
     </fieldset>
 
     <fieldset class="space-y-3">
@@ -56,20 +70,40 @@ async function save() {
     </fieldset>
 
     <fieldset class="space-y-3">
-      <legend class="font-semibold text-sc-n900 mb-2">Parent / guardian</legend>
-      <p class="sc-hint">If you give an email, a parent login is created so they can see this child.</p>
+      <legend class="font-semibold text-sc-n900 mb-2">Mother</legend>
       <div class="grid sm:grid-cols-2 gap-3">
-        <div><label class="sc-label" for="gn">Name</label><input id="gn" v-model="f.guardian_name" class="sc-input" /></div>
-        <div>
-          <label class="sc-label" for="gr">Relationship</label>
-          <select id="gr" v-model="f.guardian_relationship" class="sc-input">
-            <option>MOTHER</option><option>FATHER</option><option>GRANDPARENT</option><option>GUARDIAN</option><option>OTHER</option>
-          </select>
-        </div>
-        <div><label class="sc-label" for="gp">Phone</label><input id="gp" v-model="f.guardian_phone" class="sc-input tnum" /></div>
-        <div><label class="sc-label" for="ge">Email</label><input id="ge" v-model="f.guardian_email" type="email" class="sc-input" /></div>
+        <div><label class="sc-label" for="mon">Name</label><input id="mon" v-model="f.mother_name" class="sc-input" /></div>
+        <div><label class="sc-label" for="mop">Phone</label><input id="mop" v-model="f.mother_phone" class="sc-input tnum" /></div>
+        <div><label class="sc-label" for="moe">Email</label><input id="moe" v-model="f.mother_email" type="email" class="sc-input" /></div>
+        <div><label class="sc-label" for="moi">IC number</label><input id="moi" v-model="f.mother_ic" class="sc-input tnum" /></div>
       </div>
     </fieldset>
+
+    <fieldset class="space-y-3">
+      <legend class="font-semibold text-sc-n900 mb-2">Father</legend>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="sc-label" for="fan">Name</label><input id="fan" v-model="f.father_name" class="sc-input" /></div>
+        <div><label class="sc-label" for="fap">Phone</label><input id="fap" v-model="f.father_phone" class="sc-input tnum" /></div>
+        <div><label class="sc-label" for="fae">Email</label><input id="fae" v-model="f.father_email" type="email" class="sc-input" /></div>
+        <div><label class="sc-label" for="fai">IC number</label><input id="fai" v-model="f.father_ic" class="sc-input tnum" /></div>
+      </div>
+    </fieldset>
+
+    <fieldset v-if="hasAParent" class="space-y-2">
+      <legend class="font-semibold text-sc-n900 mb-1">Primary contact</legend>
+      <p class="sc-hint">Who the centre contacts first, and who billing goes to.</p>
+      <div class="flex gap-2">
+        <label v-if="motherFilled" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+               :class="f.primary_parent==='MOTHER' ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
+          <input type="radio" value="MOTHER" v-model="f.primary_parent" class="hidden" />Mother
+        </label>
+        <label v-if="fatherFilled" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+               :class="f.primary_parent==='FATHER' ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
+          <input type="radio" value="FATHER" v-model="f.primary_parent" class="hidden" />Father
+        </label>
+      </div>
+    </fieldset>
+    <p v-else class="sc-hint">Fill in at least Mother's or Father's name and phone.</p>
 
     <fieldset class="space-y-3">
       <legend class="font-semibold text-sc-n900 mb-2">Emergency contact</legend>
@@ -82,7 +116,7 @@ async function save() {
 
     <div class="flex gap-2 justify-end pt-3 border-t border-sc-n200">
       <button class="sc-btn-secondary" @click="emit('close')">Cancel</button>
-      <button class="sc-btn-primary" :disabled="busy" @click="save">{{ busy ? 'Saving…' : 'Add child' }}</button>
+      <button class="sc-btn-primary" :disabled="busy || !hasAParent" @click="save">{{ busy ? 'Saving…' : 'Add child' }}</button>
     </div>
   </div>
 </template>

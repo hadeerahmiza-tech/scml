@@ -10,6 +10,9 @@ export default defineEventHandler(async (event) => {
   const need = (k: string, label: string) => { if (!b[k]) throw createError({ statusCode: 400, message: `${label} is required.` }) }
   need('full_name', 'Full name'); need('mykid_no', 'MyKid'); need('dob', 'Date of birth')
   need('gender', 'Gender'); need('classroom_id', 'Classroom')
+  const motherFilled = b.mother_name?.trim() && b.mother_phone?.trim()
+  const fatherFilled = b.father_name?.trim() && b.father_phone?.trim()
+  if (!motherFilled && !fatherFilled) throw createError({ statusCode: 400, message: "Give at least the mother's or father's name and phone." })
 
   const dup = await prisma.child.findUnique({ where: { mykid_no: b.mykid_no } })
   if (dup) throw createError({ statusCode: 409, message: `MyKid ${b.mykid_no} already belongs to ${dup.full_name}.` })
@@ -30,30 +33,39 @@ export default defineEventHandler(async (event) => {
       status: 'ACTIVE', nfc_uid: b.nfc_uid || null, photo_consent: !!b.photo_consent,
       allergies: b.allergies || null, medical_notes: b.medical_notes || null,
       dietary_notes: b.dietary_notes || null, blood_type: b.blood_type || null,
+      address: b.address?.trim() || null,
     },
   })
 
-  // Guardian, and a parent login if an email was given
-  if (b.guardian_name && b.guardian_phone) {
+  // Mother and/or father, each optionally with their own parent login; whichever was
+  // chosen as the primary contact gets is_primary/is_billing.
+  const primary = b.primary_parent === 'FATHER' ? 'FATHER' : 'MOTHER'
+  const parents = [
+    { role: 'MOTHER' as const, name: b.mother_name, phone: b.mother_phone, email: b.mother_email, ic: b.mother_ic },
+    { role: 'FATHER' as const, name: b.father_name, phone: b.father_phone, email: b.father_email, ic: b.father_ic },
+  ]
+  for (const p of parents) {
+    if (!p.name?.trim() || !p.phone?.trim()) continue
     let userId: number | null = null
-    if (b.guardian_email) {
+    if (p.email) {
       const u = await prisma.user.upsert({
-        where: { email: String(b.guardian_email).toLowerCase() },
+        where: { email: String(p.email).toLowerCase() },
         update: {},
         create: {
-          email: String(b.guardian_email).toLowerCase(), full_name: b.guardian_name,
-          role: 'PARENT', status: 'ACTIVE', phone: b.guardian_phone,
+          email: String(p.email).toLowerCase(), full_name: p.name,
+          role: 'PARENT', status: 'ACTIVE', phone: p.phone,
           password_hash: bcrypt.hashSync('Parent@123', 10), must_change_pw: true,
         },
       })
       userId = u.id
     }
+    const isPrimary = p.role === primary
     await prisma.childGuardian.create({
       data: {
-        child_id: child.id, user_id: userId, name: b.guardian_name,
-        relationship: b.guardian_relationship || 'GUARDIAN', phone: b.guardian_phone,
-        email: b.guardian_email || null, ic_number: b.guardian_ic || null,
-        is_primary: true, is_billing: true,
+        child_id: child.id, user_id: userId, name: p.name,
+        relationship: p.role, phone: p.phone,
+        email: p.email || null, ic_number: p.ic || null,
+        is_primary: isPrimary, is_billing: isPrimary,
       },
     })
   }

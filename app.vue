@@ -1,6 +1,7 @@
 <script setup>
 const { user, fetchMe } = useAuth()
 const { locale } = useLang()
+const { data: publicSettings } = await usePublicSettings()
 const askLanguage = ref(false)
 
 // Only ask signed-in people who have never chosen, and only once.
@@ -11,7 +12,10 @@ async function chosen() {
   askLanguage.value = false
   await fetchMe()
 }
-useHead(() => ({ htmlAttrs: { lang: locale.value === 'ms' ? 'ms-MY' : 'en' } }))
+useHead(() => ({
+  htmlAttrs: { lang: locale.value === 'ms' ? 'ms-MY' : 'en' },
+  title: publicSettings.value?.centre_name || 'Si Comel',
+}))
 </script>
 
 <template>

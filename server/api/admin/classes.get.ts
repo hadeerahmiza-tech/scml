@@ -14,5 +14,6 @@ export default defineEventHandler(async (event) => {
     id: r.id, name: r.name, program: r.program, capacity: r.capacity, notes: r.notes,
     enrolled: r._count.children,
     teachers: r.teachers.map((t) => t.user.full_name),
+    teacherIds: r.teachers.map((t) => t.user_id),
   }))
 })

@@ -156,6 +156,7 @@ model Child {
   allergies       String?
   medical_notes   String?     @db.Text
   dietary_notes   String?     @db.Text
+  address         String?     @db.Text
   blood_type      String?
   school_name     String?
   school_session  String?

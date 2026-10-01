@@ -4,15 +4,26 @@ definePageMeta({ title: 'Classrooms' })
 const { data: rooms, refresh } = await useFetch('/api/admin/classes')
 const { data: users } = await useFetch('/api/admin/users', { query: { role: 'TEACHER' } })
 const showAdd = ref(false); const busy = ref(false); const err = ref('')
+const editingId = ref(null) // null = adding, otherwise the classroom being edited
 const f = reactive({ name:'', program:'TODDLER', capacity:12, notes:'', teacherIds:[] })
 const programs = ['BABY_1','BABY_2','TODDLER','PLAYSCHOOL','TADIKA','TRANSIT']
+function openAdd() {
+  editingId.value = null
+  Object.assign(f, { name:'', program:'TODDLER', capacity:12, notes:'', teacherIds:[] })
+  err.value = ''; showAdd.value = true
+}
+function openEdit(r) {
+  editingId.value = r.id
+  Object.assign(f, { name:r.name, program:r.program, capacity:r.capacity, notes:r.notes||'', teacherIds:[...r.teacherIds] })
+  err.value = ''; showAdd.value = true
+}
 async function save() {
   err.value=''; busy.value=true
   try {
-    await $fetch('/api/admin/classes', { method:'POST', body:{...f} })
-    Object.assign(f, { name:'', notes:'', teacherIds:[] })
+    if (editingId.value) await $fetch('/api/admin/classes/update', { method:'PUT', body:{ id: editingId.value, ...f } })
+    else await $fetch('/api/admin/classes', { method:'POST', body:{...f} })
     showAdd.value=false; await refresh()
-  } catch(e){ err.value = e?.data?.message || 'Could not add.' }
+  } catch(e){ err.value = e?.data?.message || 'Could not save.' }
   finally { busy.value=false }
 }
 async function removeRoom(r) {
@@ -30,14 +41,14 @@ async function removeRoom(r) {
       <h1 class="text-xl font-semibold">{{ t('classes.title') }}</h1>
       <span class="sc-chip-neutral">{{ rooms?.length || 0 }}</span>
       <div class="ml-auto flex gap-2">
-        <button class="sc-btn-primary" @click="showAdd = true">+ {{ t('classes.addClassroom') }}</button>
+        <button class="sc-btn-primary" @click="openAdd">+ {{ t('classes.addClassroom') }}</button>
         <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ {{ t('nav.import') }}</NuxtLink>
         <a href="/api/admin/export?report=classrooms" class="sc-btn-secondary">↧ {{ t('children.exportBtn') }}</a>
       </div>
     </div>
     <div v-if="showAdd" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="showAdd=false">
       <div class="sc-card p-6 w-full max-w-lg space-y-3">
-        <h2 class="text-lg font-semibold">{{ t('classes.addClassroom') }}</h2>
+        <h2 class="text-lg font-semibold">{{ editingId ? t('classes.editClassroom') : t('classes.addClassroom') }}</h2>
         <p v-if="err" class="text-[13px] text-sc-danger-700">⚠ {{ err }}</p>
         <div class="grid sm:grid-cols-2 gap-3">
           <div><label class="sc-label" for="nm">{{ t('common.name') }}</label><input id="nm" v-model="f.name" class="sc-input" placeholder="e.g. Rama-rama" /></div>
@@ -59,7 +70,7 @@ async function removeRoom(r) {
         </div>
         <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
           <button class="sc-btn-secondary" @click="showAdd=false">{{ t('common.cancel') }}</button>
-          <button class="sc-btn-primary" :disabled="busy || !f.name" @click="save">{{ t('classes.addClassroom') }}</button>
+          <button class="sc-btn-primary" :disabled="busy || !f.name" @click="save">{{ editingId ? t('common.save') : t('classes.addClassroom') }}</button>
         </div>
       </div>
     </div>
@@ -75,7 +86,10 @@ async function removeRoom(r) {
             <td class="text-right tnum text-sc-n500">{{ r.capacity }}</td>
             <td>{{ r.teachers.join(', ') || '—' }}</td>
             <td class="text-sc-n500">{{ r.notes || '—' }}</td>
-            <td class="text-right"><button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeRoom(r)">✕</button></td>
+            <td class="text-right whitespace-nowrap">
+              <button class="sc-btn-ghost h-7 w-7 px-0" title="Edit" @click="openEdit(r)">✎</button>
+              <button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeRoom(r)">✕</button>
+            </td>
           </tr>
         </tbody>
       </table>

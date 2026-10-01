@@ -53,7 +53,7 @@ function exportUnmasked() {
         </select>
       </div>
       <label v-if="isAdmin" class="flex items-center gap-1.5 text-[13px] text-sc-n700 h-9">
-        <input type="checkbox" v-model="showInactive" class="w-4 h-4" /> Show deactivated
+        <input type="checkbox" v-model="showInactive" class="w-4 h-4" /> {{ t('children.showDeactivated') }}
       </label>
     </div>
 
@@ -69,10 +69,10 @@ function exportUnmasked() {
           <tr v-for="c in children" :key="c.id">
             <td>
               <div class="flex items-center gap-2.5">
-                <ChildAvatar :name="c.nickname || c.full_name" :file-id="c.photo_file_id" :size="32" />
+                <ChildAvatar :name="childTopName(c)" :file-id="c.photo_file_id" :size="32" />
                 <div>
-                  <div class="font-medium text-sc-n900">{{ c.full_name }}</div>
-                  <div class="text-[12px] text-sc-n500">{{ c.nickname }}</div>
+                  <div class="font-medium text-sc-n900">{{ childTopName(c) }}</div>
+                  <div v-if="c.full_name !== childTopName(c)" class="text-[12px] text-sc-n500">{{ c.full_name }}</div>
                 </div>
               </div>
             </td>
@@ -97,8 +97,8 @@ function exportUnmasked() {
               <span v-else class="sc-chip-neutral">{{ t('children.manual') }}</span>
             </td>
             <td class="text-right">
-              <button class="sc-btn-ghost h-8 w-8 px-0" :title="`View ${c.full_name}`"
-                      :aria-label="`View ${c.full_name}`" @click="preview = c.id"><IconView /></button>
+              <button class="sc-btn-ghost h-8 w-8 px-0" :title="t('children.viewChild', { name: c.full_name })"
+                      :aria-label="t('children.viewChild', { name: c.full_name })" @click="preview = c.id"><IconView /></button>
             </td>
           </tr>
           <tr v-if="!children?.length">
@@ -106,7 +106,7 @@ function exportUnmasked() {
               <div class="text-sc-n500 mb-3">{{ t('children.none') }}</div>
               <div class="flex gap-2 justify-center">
                 <button class="sc-btn-primary" @click="showAdd = true">+ {{ t('children.addChild') }}</button>
-                <NuxtLink to="/admin/import" class="sc-btn-secondary">Import from Excel</NuxtLink>
+                <NuxtLink to="/admin/import" class="sc-btn-secondary">{{ t('children.importExcel') }}</NuxtLink>
               </div>
             </td>
           </tr>
@@ -119,7 +119,7 @@ function exportUnmasked() {
     <div v-if="showAdd" class="fixed inset-0 bg-black/40 overflow-y-auto p-4 z-50" @click.self="showAdd=false">
       <div class="sc-card p-6 w-full max-w-3xl mx-auto my-4">
         <h2 class="text-lg font-semibold mb-1">Add a child</h2>
-        <p class="sc-hint mb-4">For one child at a time. For a whole intake, use <NuxtLink to="/admin/import" class="text-sc-orange-700">Import from Excel</NuxtLink>.</p>
+        <p class="sc-hint mb-4">For one child at a time. For a whole intake, use <NuxtLink to="/admin/import" class="text-sc-orange-700">{{ t('children.importExcel') }}</NuxtLink>.</p>
         <AddChildForm :rooms="rooms" @saved="added" @close="showAdd=false" />
       </div>
     </div>
@@ -132,7 +132,7 @@ function exportUnmasked() {
         <input id="why" v-model="reason" class="sc-input" placeholder="e.g. JKM annual inspection submission" />
         <div class="flex gap-2 justify-end mt-4">
           <button class="sc-btn-secondary" @click="showUnmask=false">{{ t('common.cancel') }}</button>
-          <button class="sc-btn-danger" :disabled="reason.trim().length<5" @click="exportUnmasked">Export with full IDs</button>
+          <button class="sc-btn-danger" :disabled="reason.trim().length<5" @click="exportUnmasked">{{ t('children.exportFullIds') }}</button>
         </div>
       </div>
     </div>
