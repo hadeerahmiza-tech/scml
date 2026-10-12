@@ -11,9 +11,11 @@ import { join, dirname } from 'node:path'
  * invocations, so anything written locally would silently vanish in production.
  * Picking the driver from the token means the same code works in both places.
  *
- * Note that blobs are stored with `access: 'public'`, but the URL is never given
- * to a browser: `/api/files/:id` checks the viewer first and streams the bytes
- * itself. The unguessable URL stays server-side.
+ * Blobs are stored with `access: 'private'`, so the store must be a private one
+ * (Vercel's default for new stores). A blob URL cannot be opened by a browser at
+ * all; reads go through the authenticated `get()` below. `/api/files/:id` checks
+ * the viewer and streams the bytes itself, so a leaked URL grants nothing — the
+ * children's photos are never one guessed link away.
  */
 export type StoredFile = { key: string; url: string | null; size: number }
 
@@ -43,7 +45,7 @@ export async function putFile(key: string, data: Buffer, contentType: string): P
     try {
       const { put } = await import('@vercel/blob')
       const res = await put(key, data, {
-        access: 'public',
+        access: 'private',
         contentType,
         addRandomSuffix: false,
         allowOverwrite: true,     // keys are random, but re-running a write must not 409
@@ -70,10 +72,18 @@ export async function putFile(key: string, data: Buffer, contentType: string): P
 export async function getFile(key: string, url?: string | null): Promise<Buffer> {
   assertStorageUsable()
   if (isBlob()) {
-    if (!url) throw createError({ statusCode: 404, message: 'File has no stored location.' })
-    const res = await fetch(url)
-    if (!res.ok) throw createError({ statusCode: 404, message: 'File not found in storage.' })
-    return Buffer.from(await res.arrayBuffer())
+    // A private blob needs the token, so a plain fetch of the URL would 401. The key
+    // doubles as the blob's pathname (writes set addRandomSuffix: false), which keeps
+    // reads working for any row stored without a URL.
+    const { get } = await import('@vercel/blob')
+    const res = await get(url || key, {
+      access: 'private',
+      token: process.env.BLOB_READ_WRITE_TOKEN,
+    })
+    if (!res || res.statusCode !== 200) {
+      throw createError({ statusCode: 404, message: 'File not found in storage.' })
+    }
+    return Buffer.from(await new Response(res.stream).arrayBuffer())
   }
   return readFile(join(LOCAL_DIR, key))
 }
