@@ -1,9 +1,16 @@
-import { requireStaff } from '~~/server/utils/auth'
+import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { today } from '~~/server/services/attendance'
 
+/**
+ * The admin overview: centre-wide totals, every classroom's fill rate, and the finance
+ * summary. Admin only — a teacher has their own dashboard at /api/staff/my-dashboard,
+ * scoped to their rooms. This used to accept any staff member, which let a teacher who
+ * opened /admin read the whole centre, including a pending-payments count that the
+ * badge endpoint deliberately withholds from teachers.
+ */
 export default defineEventHandler(async (event) => {
-  const actor = requireStaff(event)
+  const actor = requireAdmin(event)
   const date = today()
 
   const [children, staff, parents, rooms, atts, memos, pendingPay, invoices] = await Promise.all([

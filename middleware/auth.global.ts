@@ -21,5 +21,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // Parents never reach staff screens, and staff never reach the parent app.
   if (role === 'PARENT' && !to.path.startsWith('/parent')) return navigateTo('/parent')
   if (role !== 'PARENT' && to.path.startsWith('/parent')) return navigateTo(home)
-  if (role === 'TEACHER' && /^\/admin\/(users|classes|import|export|audit|invoices|payments|fees|approvals|devices|greetings|settings)/.test(to.path)) return navigateTo('/teacher')
+  // A teacher keeps the few /admin screens the nav offers them — children and
+  // newsletters — but not the admin dashboard itself, which is centre-wide.
+  if (role === 'TEACHER' && (to.path === '/admin'
+      || /^\/admin\/(users|classes|import|export|audit|invoices|payments|fees|approvals|devices|greetings|settings)/.test(to.path)))
+    return navigateTo('/teacher')
 })
