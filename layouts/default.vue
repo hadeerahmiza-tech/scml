@@ -54,7 +54,14 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
 </script>
 
 <template>
-  <div data-skin="console" class="min-h-screen flex">
+  <div data-skin="console" class="min-h-screen lg:h-screen lg:overflow-hidden flex">
+    <!--
+      From lg up the sidebar and the page scroll independently: the shell is pinned to
+      the viewport and only the two inner panes scroll, so reading a long page never
+      carries the nav away with it. Below lg the sidebar is an off-canvas drawer with
+      nothing to scroll alongside, so the page scrolls normally — pinning it there
+      would only hide the bottom of the page behind a phone's browser bar.
+    -->
     <!-- dim the page behind the drawer, and let a tap outside close it -->
     <div v-if="sidebarOpen" class="fixed inset-0 bg-black/40 z-40 lg:hidden" @click="sidebarOpen = false" />
 
@@ -68,7 +75,9 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
         <button class="ml-auto w-9 h-9 rounded-md hover:bg-sc-n100 grid place-items-center lg:hidden"
                 aria-label="Close menu" @click="sidebarOpen = false">✕</button>
       </div>
-      <nav class="flex-1 overflow-y-auto py-3">
+      <!-- min-h-0: without it a flex item refuses to shrink below its content, so the
+           overflow never engages and the nav pushes the sidebar taller instead. -->
+      <nav class="flex-1 min-h-0 overflow-y-auto py-3">
         <div v-for="g in nav" :key="g.group" class="mb-4">
           <div class="px-4 mb-1 text-[11px] font-semibold text-sc-n500 uppercase tracking-wider">{{ g.group }}</div>
           <NuxtLink v-for="i in g.items" :key="i.to" :to="i.to"
@@ -90,7 +99,7 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
       </div>
     </aside>
 
-    <div class="flex-1 min-w-0 flex flex-col">
+    <div class="flex-1 min-w-0 lg:min-h-0 flex flex-col">
       <header class="h-14 bg-white border-b border-sc-n200 flex items-center px-4 sm:px-6 gap-2 sm:gap-3 shrink-0">
         <button class="relative w-9 h-9 -ml-1 rounded-md hover:bg-sc-n100 grid place-items-center lg:hidden"
                 aria-label="Open menu" :aria-expanded="sidebarOpen" @click="sidebarOpen = true">
@@ -105,7 +114,7 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
           <AccountMenu />
         </div>
       </header>
-      <main class="flex-1 p-4 sm:p-6 overflow-y-auto"><slot /></main>
+      <main class="flex-1 lg:min-h-0 p-4 sm:p-6 overflow-y-auto"><slot /></main>
     </div>
   </div>
 </template>
