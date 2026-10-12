@@ -5,20 +5,23 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")   // Neon: unpooled, used for migrations
+  directUrl = env("DIRECT_URL") // Neon: unpooled, used for migrations
 }
 
 enum Role {
+  SUPER_ADMIN
   ADMIN
   TEACHER
   PARENT
 }
+
 enum AccountStatus {
   PENDING
   ACTIVE
   SUSPENDED
   REJECTED
 }
+
 enum Program {
   BABY_1
   BABY_2
@@ -27,15 +30,18 @@ enum Program {
   TADIKA
   TRANSIT
 }
+
 enum ChildStatus {
   PENDING
   ACTIVE
   WITHDRAWN
 }
+
 enum Gender {
   MALE
   FEMALE
 }
+
 enum CaptureMethod {
   NFC
   MANUAL
@@ -43,17 +49,20 @@ enum CaptureMethod {
   SIMULATED
   IMPORT
 }
+
 enum AuditSeverity {
   INFO
   NOTICE
   WARNING
   CRITICAL
 }
+
 enum ImportEntity {
   CLASSROOM
   STAFF
   CHILD
 }
+
 enum ImportStatus {
   PARSING
   VALIDATING
@@ -63,6 +72,7 @@ enum ImportStatus {
   FAILED
   UNDONE
 }
+
 enum RowVerdict {
   CREATE
   UPDATE
@@ -71,62 +81,68 @@ enum RowVerdict {
 }
 
 model User {
-  id              Int           @id @default(autoincrement())
-  role            Role
-  status          AccountStatus @default(PENDING)
-  full_name       String
+  id                    Int                  @id @default(autoincrement())
+  role                  Role
+  status                AccountStatus        @default(PENDING)
+  full_name             String
   /// what staff go by day to day — searchable, so a teacher can be found by it even if their legal name differs
-  nickname        String?
-  email           String        @unique
-  phone           String?
-  ic_number       String?
-  password_hash   String?
-  must_change_pw  Boolean       @default(false)
+  nickname              String?
+  email                 String               @unique
+  phone                 String?
+  ic_number             String?
+  password_hash         String?
+  must_change_pw        Boolean              @default(false)
   /// null until the person picks one at first sign-in
-  language        String?
+  language              String?
   /// a staff member's own card, for the tap-in wellness check (not attendance)
-  nfc_uid         String?       @unique
-  start_date      DateTime?     @db.Date
-  last_login_at   DateTime?
-  import_batch_id Int?
-  staff_number    String?
-  kwsp_number     String?
-  income_tax_number String?
-  bank_name       String?
-  bank_account_number String?
-  has_kap_certificate Boolean @default(false)
-  spouse_name     String?
-  spouse_phone    String?
-  spouse_relationship String?
-  guardian_name   String?
-  guardian_phone  String?
+  nfc_uid               String?              @unique
+  start_date            DateTime?            @db.Date
+  last_login_at         DateTime?
+  import_batch_id       Int?
+  staff_number          String?
+  kwsp_number           String?
+  income_tax_number     String?
+  bank_name             String?
+  bank_account_number   String?
+  has_kap_certificate   Boolean              @default(false)
+  spouse_name           String?
+  spouse_phone          String?
+  spouse_relationship   String?
+  guardian_name         String?
+  guardian_phone        String?
   guardian_relationship String?
-  created_at      DateTime      @default(now())
-  updated_at      DateTime      @updatedAt
-  deleted_at      DateTime?
-  guardianships   ChildGuardian[]
-  teaching        ClassTeacher[]
-  memos           ParentMemo[]   @relation("MemoParent")
-  notifications   Notification[] @relation("UserNotifications")
-  wellness_checks StaffWellnessCheck[]
+  created_at            DateTime             @default(now())
+  updated_at            DateTime             @updatedAt
+  deleted_at            DateTime?
+  guardianships         ChildGuardian[]
+  teaching              ClassTeacher[]
+  memos                 ParentMemo[]         @relation("MemoParent")
+  notifications         Notification[]       @relation("UserNotifications")
+  wellness_checks       StaffWellnessCheck[]
+  centres               UserCentre[]
 }
 
 model Classroom {
-  id              Int      @id @default(autoincrement())
-  name            String   @unique
+  id              Int            @id @default(autoincrement())
+  centre_id       Int
+  name            String
   program         Program
-  capacity        Int      @default(10)
+  capacity        Int            @default(10)
   notes           String?
-  is_active       Boolean  @default(true)
+  is_active       Boolean        @default(true)
   import_batch_id Int?
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
   children        Child[]
   teachers        ClassTeacher[]
   activities      Activity[]
   announcements   Announcement[]
   fee_plans       FeePlan[]
   incidents       Incident[]
+  centre          Centre         @relation(fields: [centre_id], references: [id])
+
+  @@unique([centre_id, name])
+  @@index([centre_id])
 }
 
 model ClassTeacher {
@@ -136,42 +152,44 @@ model ClassTeacher {
   is_lead      Boolean   @default(false)
   classroom    Classroom @relation(fields: [classroom_id], references: [id], onDelete: Cascade)
   user         User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
   @@unique([classroom_id, user_id])
 }
 
 model Child {
-  id              Int         @id @default(autoincrement())
+  id              Int                   @id @default(autoincrement())
+  centre_id       Int
   full_name       String
   nickname        String?
-  mykid_no        String      @unique
-  dob             DateTime    @db.Date
+  mykid_no        String                @unique
+  dob             DateTime              @db.Date
   gender          Gender
   program         Program?
   classroom_id    Int?
-  status          ChildStatus @default(ACTIVE)
-  enrolled_on     DateTime    @db.Date
-  nfc_uid         String?     @unique
-  photo_consent   Boolean     @default(false)
-  photo_file_id   Int?        @unique
+  status          ChildStatus           @default(ACTIVE)
+  enrolled_on     DateTime              @db.Date
+  nfc_uid         String?               @unique
+  photo_consent   Boolean               @default(false)
+  photo_file_id   Int?                  @unique
   allergies       String?
-  medical_notes   String?     @db.Text
-  dietary_notes   String?     @db.Text
-  address         String?     @db.Text
+  medical_notes   String?               @db.Text
+  dietary_notes   String?               @db.Text
+  address         String?               @db.Text
   blood_type      String?
   school_name     String?
   school_session  String?
   transport_mode  String?
   import_batch_id Int?
   /// PARENT | ADMIN | IMPORT — how this child's record first arrived
-  source          String      @default("ADMIN")
+  source          String                @default("ADMIN")
   submitted_by    Int?
   approved_by     Int?
   approved_at     DateTime?
-  created_at      DateTime    @default(now())
-  updated_at      DateTime    @updatedAt
+  created_at      DateTime              @default(now())
+  updated_at      DateTime              @updatedAt
   deleted_at      DateTime?
-  classroom       Classroom?  @relation(fields: [classroom_id], references: [id])
-  photo           FileObject? @relation(fields: [photo_file_id], references: [id])
+  classroom       Classroom?            @relation(fields: [classroom_id], references: [id])
+  photo           FileObject?           @relation(fields: [photo_file_id], references: [id])
   guardians       ChildGuardian[]
   attendance      Attendance[]
   activities      Activity[]
@@ -184,7 +202,10 @@ model Child {
   photo_tags      PhotoTag[]
   incidents       IncidentParty[]
   fee_plans       FeePlan[]
+  centre          Centre                @relation(fields: [centre_id], references: [id])
+
   @@index([classroom_id])
+  @@index([centre_id])
 }
 
 model ChildGuardian {
@@ -203,13 +224,15 @@ model ChildGuardian {
   nfc_uid      String? @unique
   child        Child   @relation(fields: [child_id], references: [id], onDelete: Cascade)
   user         User?   @relation(fields: [user_id], references: [id])
+
   @@index([child_id])
 }
 
 model Attendance {
-  id               Int            @id @default(autoincrement())
+  id               Int                  @id @default(autoincrement())
+  centre_id        Int
   child_id         Int
-  date             DateTime       @db.Date
+  date             DateTime             @db.Date
   check_in_at      DateTime?
   check_in_method  CaptureMethod?
   check_in_by      Int?
@@ -220,15 +243,18 @@ model Attendance {
   check_out_device Int?
   picked_up_by     String?
   absent_reason    String?
-  was_queued       Boolean        @default(false)
-  notes            String?        @db.Text
-  edited           Boolean        @default(false)
-  created_at       DateTime       @default(now())
-  updated_at       DateTime       @updatedAt
-  child            Child          @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  was_queued       Boolean              @default(false)
+  notes            String?              @db.Text
+  edited           Boolean              @default(false)
+  created_at       DateTime             @default(now())
+  updated_at       DateTime             @updatedAt
+  child            Child                @relation(fields: [child_id], references: [id], onDelete: Cascade)
   temperatures     TemperatureReading[]
+  centre           Centre               @relation(fields: [centre_id], references: [id])
+
   @@unique([child_id, date])
   @@index([date])
+  @@index([centre_id])
 }
 
 model TemperatureReading {
@@ -245,16 +271,20 @@ model TemperatureReading {
 }
 
 model Device {
-  id           Int       @id @default(autoincrement())
+  id           Int           @id @default(autoincrement())
+  centre_id    Int
   name         String
   location     String?
   api_key_hash String
-  is_active    Boolean   @default(true)
+  is_active    Boolean       @default(true)
   firmware     String?
   ip           String?
   last_seen_at DateTime?
-  created_at   DateTime  @default(now())
+  created_at   DateTime      @default(now())
   events       DeviceEvent[]
+  centre       Centre        @relation(fields: [centre_id], references: [id])
+
+  @@index([centre_id])
 }
 
 model DeviceEvent {
@@ -266,11 +296,13 @@ model DeviceEvent {
   result     String?
   created_at DateTime @default(now())
   device     Device?  @relation(fields: [device_id], references: [id])
+
   @@index([created_at])
 }
 
 model ImportBatch {
   id            Int          @id @default(autoincrement())
+  centre_id     Int
   entity        ImportEntity
   status        ImportStatus @default(PARSING)
   file_name     String
@@ -289,7 +321,10 @@ model ImportBatch {
   undone_by     Int?
   created_at    DateTime     @default(now())
   rows          ImportRow[]
+  centre        Centre       @relation(fields: [centre_id], references: [id])
+
   @@index([entity, created_at])
+  @@index([centre_id])
 }
 
 model ImportRow {
@@ -304,11 +339,13 @@ model ImportRow {
   target_id   Int?
   errors      Json?
   batch       ImportBatch @relation(fields: [batch_id], references: [id], onDelete: Cascade)
+
   @@index([batch_id, verdict])
 }
 
 model AuditLog {
   id           BigInt        @id @default(autoincrement())
+  centre_id    Int?
   action       String
   severity     AuditSeverity @default(NOTICE)
   entity       String
@@ -325,10 +362,13 @@ model AuditLog {
   user_agent   String?       @db.Text
   request_id   String?
   created_at   DateTime      @default(now())
+  centre       Centre?       @relation(fields: [centre_id], references: [id])
+
   @@index([entity, entity_id])
   @@index([created_at])
   @@index([user_id, created_at])
   @@index([action, created_at])
+  @@index([centre_id, created_at])
 }
 
 model Setting {
@@ -357,16 +397,17 @@ model GreetingMessage {
 /// A lightweight temperature/wellness log for staff, separate from Attendance
 /// (which is child-only). One row per person per day.
 model StaffWellnessCheck {
-  id         Int           @id @default(autoincrement())
+  id         Int            @id @default(autoincrement())
   user_id    Int
-  date       DateTime      @db.Date
-  celsius    Decimal?      @db.Decimal(4,1)
-  is_fever   Boolean       @default(false)
+  date       DateTime       @db.Date
+  celsius    Decimal?       @db.Decimal(4, 1)
+  is_fever   Boolean        @default(false)
   method     CaptureMethod?
   device_id  Int?
-  created_at DateTime      @default(now())
-  updated_at DateTime      @updatedAt
-  user       User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  created_at DateTime       @default(now())
+  updated_at DateTime       @updatedAt
+  user       User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
   @@unique([user_id, date])
 }
 
@@ -446,35 +487,36 @@ enum BillingCycle {
 }
 
 model LearningDomain {
-  id           Int      @id @default(autoincrement())
-  code         String   @unique
+  id           Int              @id @default(autoincrement())
+  code         String           @unique
   name_en      String
   name_bm      String
-  curriculum   String   @default("KPN")
-  sort_order   Int      @default(0)
+  curriculum   String           @default("KPN")
+  sort_order   Int              @default(0)
   activities   ActivityDomain[]
   observations Observation[]
 }
 
 model Activity {
-  id            Int           @id @default(autoincrement())
-  scope         ActivityScope @default(CLASS)
-  classroom_id  Int?
-  child_id      Int?
-  date          DateTime      @db.Date
-  title         String
-  description   String?       @db.Text
-  start_time    String?
-  end_time      String?
-  created_by    Int
-  created_at    DateTime      @default(now())
-  updated_at    DateTime      @updatedAt
-  deleted_at    DateTime?
-  classroom     Classroom?    @relation(fields: [classroom_id], references: [id])
-  child         Child?        @relation(fields: [child_id], references: [id])
-  domains       ActivityDomain[]
-  participants  ActivityParticipant[]
-  photos        ActivityPhoto[]
+  id           Int                   @id @default(autoincrement())
+  scope        ActivityScope         @default(CLASS)
+  classroom_id Int?
+  child_id     Int?
+  date         DateTime              @db.Date
+  title        String
+  description  String?               @db.Text
+  start_time   String?
+  end_time     String?
+  created_by   Int
+  created_at   DateTime              @default(now())
+  updated_at   DateTime              @updatedAt
+  deleted_at   DateTime?
+  classroom    Classroom?            @relation(fields: [classroom_id], references: [id])
+  child        Child?                @relation(fields: [child_id], references: [id])
+  domains      ActivityDomain[]
+  participants ActivityParticipant[]
+  photos       ActivityPhoto[]
+
   @@index([date])
   @@index([classroom_id, date])
 }
@@ -485,6 +527,7 @@ model ActivityDomain {
   domain_id   Int
   activity    Activity       @relation(fields: [activity_id], references: [id], onDelete: Cascade)
   domain      LearningDomain @relation(fields: [domain_id], references: [id], onDelete: Cascade)
+
   @@unique([activity_id, domain_id])
 }
 
@@ -495,6 +538,7 @@ model ActivityParticipant {
   note        String?  @db.Text
   activity    Activity @relation(fields: [activity_id], references: [id], onDelete: Cascade)
   child       Child    @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
   @@unique([activity_id, child_id])
 }
 
@@ -510,51 +554,54 @@ model Observation {
   deleted_at  DateTime?
   child       Child            @relation(fields: [child_id], references: [id], onDelete: Cascade)
   domain      LearningDomain   @relation(fields: [domain_id], references: [id])
+
   @@index([child_id, observed_on])
 }
 
 model ParentMemo {
-  id           Int        @id @default(autoincrement())
-  child_id     Int
-  parent_id    Int
-  type         MemoType   @default(GENERAL)
-  body         String     @db.Text
-  for_date     DateTime   @db.Date
-  pickup_time  String?
-  pickup_by    String?
-  status       MemoStatus @default(NEW)
-  ack_by       Int?
-  ack_at       DateTime?
-  staff_reply  String?    @db.Text
-  created_at   DateTime   @default(now())
-  deleted_at   DateTime?
-  child        Child      @relation(fields: [child_id], references: [id], onDelete: Cascade)
-  parent       User       @relation("MemoParent", fields: [parent_id], references: [id])
+  id          Int        @id @default(autoincrement())
+  child_id    Int
+  parent_id   Int
+  type        MemoType   @default(GENERAL)
+  body        String     @db.Text
+  for_date    DateTime   @db.Date
+  pickup_time String?
+  pickup_by   String?
+  status      MemoStatus @default(NEW)
+  ack_by      Int?
+  ack_at      DateTime?
+  staff_reply String?    @db.Text
+  created_at  DateTime   @default(now())
+  deleted_at  DateTime?
+  child       Child      @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  parent      User       @relation("MemoParent", fields: [parent_id], references: [id])
+
   @@index([for_date, status])
   @@index([child_id])
 }
 
 model Announcement {
-  id          Int          @id @default(autoincrement())
-  title       String
-  body        String       @db.Text
-  audience    Audience     @default(ALL)
-  program     Program?
-  classroom_id Int?
-  tone        BannerTone   @default(INFO)
-  status      AnnouncementStatus @default(PUBLISHED)
-  approved_by Int?
-  approved_at DateTime?
-  rejection_reason String?  @db.Text
-  is_banner   Boolean      @default(false)
-  pinned      Boolean      @default(false)
-  starts_on   DateTime?    @db.Date
-  ends_on     DateTime?    @db.Date
-  created_by  Int
-  created_at  DateTime     @default(now())
-  deleted_at  DateTime?
-  classroom   Classroom?   @relation(fields: [classroom_id], references: [id])
-  reads       AnnouncementRead[]
+  id               Int                @id @default(autoincrement())
+  title            String
+  body             String             @db.Text
+  audience         Audience           @default(ALL)
+  program          Program?
+  classroom_id     Int?
+  tone             BannerTone         @default(INFO)
+  status           AnnouncementStatus @default(PUBLISHED)
+  approved_by      Int?
+  approved_at      DateTime?
+  rejection_reason String?            @db.Text
+  is_banner        Boolean            @default(false)
+  pinned           Boolean            @default(false)
+  starts_on        DateTime?          @db.Date
+  ends_on          DateTime?          @db.Date
+  created_by       Int
+  created_at       DateTime           @default(now())
+  deleted_at       DateTime?
+  classroom        Classroom?         @relation(fields: [classroom_id], references: [id])
+  reads            AnnouncementRead[]
+
   @@index([created_at])
 }
 
@@ -564,6 +611,7 @@ model AnnouncementRead {
   user_id         Int
   read_at         DateTime     @default(now())
   announcement    Announcement @relation(fields: [announcement_id], references: [id], onDelete: Cascade)
+
   @@unique([announcement_id, user_id])
 }
 
@@ -579,29 +627,35 @@ model Notification {
   read_at    DateTime?
   created_at DateTime  @default(now())
   user       User      @relation("UserNotifications", fields: [user_id], references: [id], onDelete: Cascade)
+
   @@index([user_id, read_at])
 }
 
 model FeePlan {
-  id                 Int          @id @default(autoincrement())
+  id                 Int           @id @default(autoincrement())
+  centre_id          Int
   name               String
   program            Program?
   classroom_id       Int?
   /// bills this one child directly, regardless of classroom/program — stacks alongside their normal plan
   child_id           Int?
   /// when targeting a classroom/program, these children are skipped (e.g. a concert fee only participants pay)
-  excluded_child_ids Int[]        @default([])
-  amount             Decimal      @db.Decimal(10, 2)
-  cycle              BillingCycle @default(MONTHLY)
-  is_active          Boolean      @default(true)
-  created_at         DateTime     @default(now())
-  classroom          Classroom?   @relation(fields: [classroom_id], references: [id])
-  child              Child?       @relation(fields: [child_id], references: [id])
+  excluded_child_ids Int[]         @default([])
+  amount             Decimal       @db.Decimal(10, 2)
+  cycle              BillingCycle  @default(MONTHLY)
+  is_active          Boolean       @default(true)
+  created_at         DateTime      @default(now())
+  classroom          Classroom?    @relation(fields: [classroom_id], references: [id])
+  child              Child?        @relation(fields: [child_id], references: [id])
   invoices           InvoiceItem[]
+  centre             Centre        @relation(fields: [centre_id], references: [id])
+
+  @@index([centre_id])
 }
 
 model Invoice {
   id           Int           @id @default(autoincrement())
+  centre_id    Int
   invoice_no   String        @unique
   child_id     Int
   period_month Int
@@ -619,8 +673,11 @@ model Invoice {
   child        Child         @relation(fields: [child_id], references: [id], onDelete: Cascade)
   items        InvoiceItem[]
   payments     Payment[]
+  centre       Centre        @relation(fields: [centre_id], references: [id])
+
   @@unique([child_id, period_year, period_month])
   @@index([status])
+  @@index([centre_id])
 }
 
 model InvoiceItem {
@@ -649,6 +706,7 @@ model Payment {
   receipt_no       String?       @unique
   created_at       DateTime      @default(now())
   invoice          Invoice       @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
   @@index([status])
 }
 
@@ -715,25 +773,26 @@ model AuthorizedPickup {
   note         String?
   created_at   DateTime @default(now())
   child        Child    @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
   @@index([child_id])
 }
 
 model FileObject {
-  id          Int      @id @default(autoincrement())
+  id          Int             @id @default(autoincrement())
   /// set when this file is a child's profile photo, for the permission check
   child_photo Child?
   path        String
   thumb_path  String?
   /// Vercel Blob URLs; null when the local driver is in use
-  url         String?  @db.Text
-  thumb_url   String?  @db.Text
+  url         String?         @db.Text
+  thumb_url   String?         @db.Text
   mime        String
   size        Int
   width       Int?
   height      Int?
   original    String?
   uploaded_by Int
-  created_at  DateTime @default(now())
+  created_at  DateTime        @default(now())
   deleted_at  DateTime?
   photos      ActivityPhoto[]
 }
@@ -747,6 +806,7 @@ model ActivityPhoto {
   activity    Activity   @relation(fields: [activity_id], references: [id], onDelete: Cascade)
   file        FileObject @relation(fields: [file_id], references: [id])
   tags        PhotoTag[]
+
   @@index([activity_id])
 }
 
@@ -756,58 +816,124 @@ model PhotoTag {
   child_id Int
   photo    ActivityPhoto @relation(fields: [photo_id], references: [id], onDelete: Cascade)
   child    Child         @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
   @@unique([photo_id, child_id])
 }
 
 model CareLog {
-  id           Int          @id @default(autoincrement())
-  child_id     Int
-  type         CareType
-  date         DateTime     @db.Date
-  at           DateTime     @default(now())
-  ended_at     DateTime?
-  meal_slot    MealSlot?
-  intake       IntakeLevel?
-  detail       String?      @db.Text
-  batch_id     String?
-  recorded_by  Int
-  created_at   DateTime     @default(now())
-  deleted_at   DateTime?
-  child        Child        @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  id          Int          @id @default(autoincrement())
+  child_id    Int
+  type        CareType
+  date        DateTime     @db.Date
+  at          DateTime     @default(now())
+  ended_at    DateTime?
+  meal_slot   MealSlot?
+  intake      IntakeLevel?
+  detail      String?      @db.Text
+  batch_id    String?
+  recorded_by Int
+  created_at  DateTime     @default(now())
+  deleted_at  DateTime?
+  child       Child        @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
   @@index([child_id, date])
   @@index([batch_id])
 }
 
 model Incident {
-  id          Int              @id @default(autoincrement())
-  type        IncidentType
-  severity    IncidentSeverity @default(MINOR)
-  happened_at DateTime
-  location    String?
-  description String           @db.Text
-  action_taken String?         @db.Text
-  first_aid   Boolean          @default(false)
+  id           Int              @id @default(autoincrement())
+  centre_id    Int
+  type         IncidentType
+  severity     IncidentSeverity @default(MINOR)
+  happened_at  DateTime
+  location     String?
+  description  String           @db.Text
+  action_taken String?          @db.Text
+  first_aid    Boolean          @default(false)
   classroom_id Int?
-  reported_by Int
-  created_at  DateTime         @default(now())
-  updated_at  DateTime         @updatedAt
-  deleted_at  DateTime?
-  classroom   Classroom?       @relation(fields: [classroom_id], references: [id])
-  parties     IncidentParty[]
+  reported_by  Int
+  created_at   DateTime         @default(now())
+  updated_at   DateTime         @updatedAt
+  deleted_at   DateTime?
+  classroom    Classroom?       @relation(fields: [classroom_id], references: [id])
+  parties      IncidentParty[]
+  centre       Centre           @relation(fields: [centre_id], references: [id])
+
   @@index([happened_at])
+  @@index([centre_id])
 }
 
 model IncidentParty {
-  id            Int       @id @default(autoincrement())
-  incident_id   Int
-  child_id      Int
-  role          PartyRole
-  injury        String?   @db.Text
+  id               Int       @id @default(autoincrement())
+  incident_id      Int
+  child_id         Int
+  role             PartyRole
+  injury           String?   @db.Text
   /// When false the other families see "another child" instead of this child's name.
-  reveal_to_others Boolean @default(false)
+  reveal_to_others Boolean   @default(false)
   acknowledged_at  DateTime?
   acknowledged_by  Int?
-  incident      Incident  @relation(fields: [incident_id], references: [id], onDelete: Cascade)
-  child         Child     @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  incident         Incident  @relation(fields: [incident_id], references: [id], onDelete: Cascade)
+  child            Child     @relation(fields: [child_id], references: [id], onDelete: Cascade)
+
   @@unique([incident_id, child_id])
+}
+
+/// A branch of the group, normally named for where it is — "Shah Alam", "Bangi".
+/// The group as a whole ("Taska Si Comel") is not a row here: it is the brand on the
+/// login page, kept in Setting, because before anyone signs in we cannot know which
+/// branch they belong to.
+model Centre {
+  id             Int             @id @default(autoincrement())
+  name           String          @unique
+  /// prefixes this branch's invoice and receipt numbers, e.g. "SA" -> SA-INV-2026-0001
+  code           String          @unique
+  address        String?         @db.Text
+  phone          String?
+  is_active      Boolean         @default(true)
+  created_at     DateTime        @default(now())
+  updated_at     DateTime        @updatedAt
+  classrooms     Classroom[]
+  children       Child[]
+  attendance     Attendance[]
+  invoices       Invoice[]
+  fee_plans      FeePlan[]
+  devices        Device[]
+  import_batches ImportBatch[]
+  incidents      Incident[]
+  audit_logs     AuditLog[]
+  staff          UserCentre[]
+  settings       CentreSetting[]
+}
+
+/// Which branches a staff member works at. A teacher can hold several; an admin can
+/// run more than one. Parents are deliberately absent: a parent's branches are the
+/// ones their children are in, worked out at query time, so there is nothing here to
+/// fall out of step when a child moves.
+model UserCentre {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  centre_id  Int
+  /// the branch this person lands in when they sign in
+  is_primary Boolean  @default(false)
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  centre     Centre   @relation(fields: [centre_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, centre_id])
+  @@index([centre_id])
+}
+
+/// Per-branch settings: its own display name, fever threshold, whether photos are on.
+/// Separate from Setting rather than a nullable centre_id on it, because Postgres
+/// treats NULLs as distinct in a unique index — two group-wide rows could share a key
+/// and nothing would stop them.
+model CentreSetting {
+  id        Int    @id @default(autoincrement())
+  centre_id Int
+  key       String
+  value     Json
+  centre    Centre @relation(fields: [centre_id], references: [id], onDelete: Cascade)
+
+  @@unique([centre_id, key])
 }
