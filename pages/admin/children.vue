@@ -10,7 +10,7 @@ const showUnmask = ref(false); const reason = ref('')
 const showAdd = ref(false)
 const preview = ref(null)
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 function added(r) {
   showAdd.value = false
   refresh()

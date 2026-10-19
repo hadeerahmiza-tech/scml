@@ -2,7 +2,7 @@
 const { t } = useLang()
 definePageMeta({ title: 'Incidents' })
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: children } = await useFetch('/api/admin/children')
 const { data: incidents, refresh } = await useFetch('/api/staff/incidents')

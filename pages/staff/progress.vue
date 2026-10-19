@@ -2,7 +2,7 @@
 const { t } = useLang()
 definePageMeta({ title: 'Progress' })
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const { data: children } = await useFetch('/api/admin/children')
 const { data: domains } = await useFetch('/api/staff/domains')
 const childId = ref('')

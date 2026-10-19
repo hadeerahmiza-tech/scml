@@ -2,7 +2,7 @@
 const { t } = useLang()
 definePageMeta({ title: 'Parent notes' })
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const status = ref('')
 const { data: memos, refresh } = await useFetch('/api/staff/memos', { query: { status } })
 const reply = reactive({})

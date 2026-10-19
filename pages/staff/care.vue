@@ -2,7 +2,7 @@
 definePageMeta({ title: 'Care log' })
 const { t: tt } = useLang()
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const { data: rooms } = await useFetch('/api/admin/classes')
 const room = ref('')
 const { data: board } = await useFetch('/api/staff/board', { query: computed(() => ({ classroomId: room.value || undefined })) })

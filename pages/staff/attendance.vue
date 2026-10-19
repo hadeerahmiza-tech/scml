@@ -3,7 +3,7 @@ definePageMeta({ title: 'Attendance' })
 const { data: rooms } = await useFetch('/api/staff/classrooms')
 const { user } = useAuth()
 const { t: tt } = useLang()
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const room = ref('')
 const { data: board, refresh } = await useFetch('/api/staff/board', {
   query: computed(() => ({ classroomId: room.value || undefined })),

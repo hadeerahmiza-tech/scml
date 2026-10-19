@@ -2,7 +2,7 @@
 const { t } = useLang()
 definePageMeta({ title: 'Export' })
 const { user } = useAuth()
-if (user.value?.role !== 'ADMIN') await navigateTo(user.value?.role === 'TEACHER' ? '/teacher' : '/login')
+if (!['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role)) await navigateTo(user.value?.role === 'TEACHER' ? '/teacher' : '/login')
 const reports = computed(() => [
   { key: 'children', label: t('export.reportChildren'), note: t('export.reportChildrenNote') },
   { key: 'attendance', label: t('export.reportAttendance'), note: t('export.reportAttendanceNote') },
