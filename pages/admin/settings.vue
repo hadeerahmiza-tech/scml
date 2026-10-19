@@ -15,7 +15,7 @@ async function save(key, value) {
 }
 
 const fever = ref(''); watchEffect(() => { fever.value = s.value?.fever_threshold ?? '' })
-const centreName = ref(''); watchEffect(() => { centreName.value = s.value?.centre_name ?? '' })
+const groupName = ref(""); watchEffect(() => { groupName.value = s.value?.group_name ?? "" })
 </script>
 
 <template>
@@ -96,11 +96,11 @@ const centreName = ref(''); watchEffect(() => { centreName.value = s.value?.cent
     </section>
 
     <section class="sc-card p-4">
-      <h2 class="font-semibold text-sc-n900 mb-1">Centre name</h2>
-      <p class="sc-hint mb-3">Shown on the login page, kiosk, and printed exports.</p>
+      <h2 class="font-semibold text-sc-n900 mb-1">Group name</h2>
+      <p class="sc-hint mb-3">The name for the whole group, shown on the login page and printed exports. Each branch's own name is set under Branches.</p>
       <div class="flex gap-2 items-center">
-        <input v-model="centreName" class="sc-input flex-1" />
-        <button class="sc-btn-primary h-9" :disabled="busy==='centre_name'" @click="save('centre_name', centreName)">Save</button>
+        <input v-model="groupName" class="sc-input flex-1" />
+        <button class="sc-btn-primary h-9" :disabled="busy==='group_name'" @click="save('group_name', groupName)">Save</button>
       </div>
     </section>
   </div>

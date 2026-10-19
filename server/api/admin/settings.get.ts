@@ -5,7 +5,7 @@ import { isBlob } from '~~/server/services/storage'
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
   const values = await getSettings([
-    'photos_enabled', 'fever_threshold', 'attendance_mode', 'centre_name',
+    'photos_enabled', 'fever_threshold', 'attendance_mode', 'group_name',
   ])
   return {
     ...values,

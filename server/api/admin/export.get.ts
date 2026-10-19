@@ -8,7 +8,7 @@ import { getSetting } from '~~/server/utils/settings'
 
 export default defineEventHandler(async (event) => {
   const actor = requireAdmin(event)   // exports carry family contact details, so admin only
-  const centreName = await getSetting<string>('centre_name')
+  const centreName = await getSetting<string>('group_name')
   const FOOTER = `Confidential — ${centreName}. Contains personal data of children. Handle under PDPA 2010.`
   const q = getQuery(event)
   const report = String(q.report || 'children')

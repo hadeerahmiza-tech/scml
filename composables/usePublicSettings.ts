@@ -1,4 +1,4 @@
 /** Centre name etc. — safe to call pre-login (kiosk, login page) and everywhere else. */
 export function usePublicSettings() {
-  return useFetch('/api/public/settings', { key: 'public-settings', default: () => ({ centre_name: 'Si Comel' }) })
+  return useFetch('/api/public/settings', { key: 'public-settings', default: () => ({ group_name: 'Si Comel' }) })
 }

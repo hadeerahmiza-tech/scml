@@ -26,7 +26,7 @@ async function submit() {
   <div class="w-full max-w-md">
     <div class="text-center mb-6">
       <img src="/img/logo/sicomel-logo-transparent.png" alt="Si Comel" class="h-20 w-auto mx-auto mb-3" />
-      <h1 class="font-brand text-2xl text-sc-ink">{{ t('login.title', { name: publicSettings?.centre_name || 'Si Comel' }) }}</h1>
+      <h1 class="font-brand text-2xl text-sc-ink">{{ t('login.title', { name: publicSettings?.group_name || 'Si Comel' }) }}</h1>
     </div>
 
     <form class="sc-card p-6 space-y-4" @submit.prevent="submit">

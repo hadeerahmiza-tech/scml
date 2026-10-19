@@ -15,7 +15,7 @@ const ALLOWED: Record<string, (v: any) => any> = {
       throw createError({ statusCode: 400, message: 'Attendance mode must be DEVICE, MANUAL or HYBRID.' })
     return v
   },
-  centre_name: (v) => String(v || '').trim().slice(0, 120) || 'Taska Si Comel',
+  group_name: (v) => String(v || '').trim().slice(0, 120) || 'Taska Si Comel',
 }
 
 export default defineEventHandler(async (event) => {

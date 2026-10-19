@@ -219,7 +219,7 @@ async function simulate(action, body = {}) {
       <img src="/img/logo/sicomel-logo-transparent.png" class="h-9 w-auto" alt="Si Comel" />
       <div>
         <div class="font-brand text-xl text-sc-ink leading-tight">{{ tt('attendance.checkIn') }}</div>
-        <div class="text-[11px] text-sc-n500 leading-tight">{{ publicSettings?.centre_name }}</div>
+        <div class="text-[11px] text-sc-n500 leading-tight">{{ publicSettings?.group_name }}</div>
       </div>
       <select v-model="focusKey" class="sc-input w-48 ml-4" :aria-label="tt('kiosk.chooseClass')">
         <option value="">{{ tt('kiosk.allClasses') }}</option>

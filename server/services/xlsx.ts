@@ -10,7 +10,7 @@ export async function buildTemplate(entity: string) {
   const spec = ENTITIES[entity]
   if (!spec) throw createError({ statusCode: 400, message: `Unknown import type "${entity}".` })
 
-  const centreName = await getSetting<string>('centre_name')
+  const centreName = await getSetting<string>('group_name')
   const wb = new ExcelJS.Workbook()
   wb.creator = centreName
   wb.created = new Date()
