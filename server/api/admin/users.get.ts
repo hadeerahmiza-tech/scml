@@ -66,6 +66,9 @@ export default defineEventHandler(async (event) => {
     classrooms: u.role === 'PARENT'
       ? [...new Set(u.guardianships.map((g) => g.child.classroom?.name).filter(Boolean))]
       : u.teaching.map((t) => t.classroom.name),
+    // A parent with nobody linked has no branch and so sees nothing. Counted rather than
+    // inferred from `centres` being empty, which is also true of a branchless staff member.
+    children_count: u.guardianships.length,
     // A parent has no membership of their own — their branches are their children's.
     centres: u.role === 'PARENT'
       ? [...new Set(u.guardianships.map((g) => g.child.centre.name))]

@@ -12,6 +12,7 @@ export default defineEventHandler(async (event) => {
     where: { id },
     include: {
       classroom: true,
+      centre: true,
       guardians: true,
       pickups: { orderBy: { priority: 'asc' } },
       attendance: { orderBy: { date: 'desc' }, take: 10, include: { temperatures: { orderBy: { id: 'desc' } } } },
@@ -35,6 +36,9 @@ export default defineEventHandler(async (event) => {
     mykid_no: full ? maskId(child.mykid_no) : null,
     dob: child.dob, age: months < 24 ? `${months} months` : `${Math.floor(months / 12)}y ${months % 12}m`,
     gender: child.gender, program: child.program, classroom: child.classroom?.name ?? null,
+    // The branch they are enrolled at now. Shown beside the classroom, because a transfer
+    // changes both and the classroom name alone does not say where they went.
+    branch: child.centre.name, centre_id: child.centre_id,
     status: child.status, enrolled_on: child.enrolled_on, source: full ? child.source : null,
     allergies: child.allergies, medical_notes: child.medical_notes,
     dietary_notes: child.dietary_notes, blood_type: child.blood_type,

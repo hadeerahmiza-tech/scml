@@ -11,6 +11,9 @@ const showAdd = ref(false)
 const preview = ref(null)
 const { user } = useAuth()
 const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
+// Only worth a column once there are two branches to tell apart; for a single-branch
+// admin every row would say the same thing.
+const { multi: multiBranch } = await useCentres()
 function added(r) {
   showAdd.value = false
   refresh()
@@ -90,6 +93,7 @@ const sortedChildren = computed(() => {
             <th v-if="isAdmin">{{ t('children.mykid') }}</th>
             <th class="cursor-pointer select-none" @click="sortBy('age')">{{ t('children.age') }} <span v-if="sortKey==='age'">{{ sortDir===1 ? '▲' : '▼' }}</span></th>
             <th class="cursor-pointer select-none" @click="sortBy('classroom')">{{ t('common.classroom') }} <span v-if="sortKey==='classroom'">{{ sortDir===1 ? '▲' : '▼' }}</span></th>
+            <th v-if="multiBranch" class="cursor-pointer select-none" @click="sortBy('branch')">{{ t('common.branch') }} <span v-if="sortKey==='branch'">{{ sortDir===1 ? '▲' : '▼' }}</span></th>
             <th>{{ t('children.program') }}</th><th>{{ t('children.guardian') }}</th><th>{{ t('children.health') }}</th><th v-if="isAdmin">{{ t('children.source') }}</th><th></th>
           </tr>
         </thead>
@@ -110,6 +114,7 @@ const sortedChildren = computed(() => {
               <span :class="c.classroom?.name ? 'sc-chip-honey' : 'sc-chip-warning'">{{ c.classroom?.name || '(pending)' }}</span>
               <span v-if="c.status === 'WITHDRAWN'" class="sc-chip-danger ml-1">deactivated</span>
             </td>
+            <td v-if="multiBranch"><span class="sc-chip-info">{{ c.branch }}</span></td>
             <td class="text-[12px] text-sc-n500">{{ c.program }}</td>
             <td>
               <div class="text-[13px]">
@@ -133,7 +138,7 @@ const sortedChildren = computed(() => {
             </td>
           </tr>
           <tr v-if="!children?.length">
-            <td colspan="9" class="text-center py-12">
+            <td :colspan="multiBranch ? 10 : 9" class="text-center py-12">
               <div class="text-sc-n500 mb-3">{{ t('children.none') }}</div>
               <div class="flex gap-2 justify-center">
                 <button class="sc-btn-primary" @click="showAdd = true">+ {{ t('children.addChild') }}</button>

@@ -24,12 +24,13 @@ export default defineEventHandler(async (event) => {
   ]
   const children = await prisma.child.findMany({
     where, orderBy: { full_name: 'asc' },
-    include: { classroom: true, guardians: { where: { is_primary: true }, take: 1 } },
+    include: { classroom: true, centre: true, guardians: { where: { is_primary: true }, take: 1 } },
   })
   const full = canSeeContact(actor)
   return children.map((c) => {
-    // Drop the raw guardian rows entirely — they carry phone, email and IC.
-    const { mykid_no, guardians, ...rest } = c
+    // Drop the raw guardian rows entirely — they carry phone, email and IC. The centre
+    // row goes too: the roll needs the branch's name, not the whole record.
+    const { mykid_no, guardians, centre, ...rest } = c
     return {
       ...rest,
       // A teacher never receives the ID number or a family phone number.
@@ -40,6 +41,9 @@ export default defineEventHandler(async (event) => {
       primary_guardian_relationship: c.guardians[0]?.relationship || null,
       guardian_phone: full ? (c.guardians[0]?.phone || null) : null,
       can_see_contact: full,
+      // Which branch they are enrolled at. Only ever more than one value for someone who
+      // covers both, but without it a merged roll gives no way to tell two branches apart.
+      branch: centre.name,
     }
   })
 })

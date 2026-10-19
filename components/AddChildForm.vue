@@ -10,6 +10,22 @@ const f = reactive({
   primary_parent:'MOTHER',
   emergency_name:'', emergency_phone:'', emergency_relationship:'',
 })
+/**
+ * Which branch they are enrolling at. The child's branch is taken from the classroom on
+ * the server, never from whoever is signed in, so this picker does not set it directly —
+ * it narrows the rooms to one branch, which is what makes the choice explicit rather than
+ * hidden inside a list of every room in the group.
+ */
+const { centres, multi: multiBranch } = await useCentres()
+const branchId = ref('')
+watchEffect(() => { if (!multiBranch.value && centres.value.length === 1) branchId.value = centres.value[0].id })
+const roomsForBranch = computed(() => (props.rooms || [])
+  .filter((r) => !branchId.value || r.centre_id === branchId.value))
+// A room chosen before the branch changed may not be at the new one.
+watch(branchId, () => {
+  if (f.classroom_id && !roomsForBranch.value.some((r) => r.id === f.classroom_id)) f.classroom_id = ''
+})
+
 const motherFilled = computed(() => f.mother_name.trim() && f.mother_phone.trim())
 const fatherFilled = computed(() => f.father_name.trim() && f.father_phone.trim())
 const hasAParent = computed(() => motherFilled.value || fatherFilled.value)
@@ -81,13 +97,21 @@ async function reactivate() {
           <label class="sc-label" for="gd">Gender</label>
           <select id="gd" v-model="f.gender" class="sc-input"><option value="FEMALE">Female</option><option value="MALE">Male</option></select>
         </div>
+        <div v-if="multiBranch">
+          <label class="sc-label" for="br">Branch (required)</label>
+          <select id="br" v-model="branchId" class="sc-input">
+            <option value="">Choose…</option>
+            <option v-for="c in centres" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+          <p class="sc-hint mt-1">Which branch this child is enrolling at. It can be changed later by moving them to a classroom at another branch.</p>
+        </div>
         <div>
           <label class="sc-label" for="cr">Classroom (required)</label>
-          <select id="cr" v-model="f.classroom_id" class="sc-input">
-            <option value="">Choose…</option>
-            <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }} — {{ r.program }}</option>
+          <select id="cr" v-model="f.classroom_id" class="sc-input" :disabled="multiBranch && !branchId">
+            <option value="">{{ multiBranch && !branchId ? 'Choose a branch first…' : 'Choose…' }}</option>
+            <option v-for="r in roomsForBranch" :key="r.id" :value="r.id">{{ r.name }} — {{ r.program }}</option>
           </select>
-          <p class="sc-hint mt-1">The programme is taken from the classroom.</p>
+          <p class="sc-hint mt-1">The programme is taken from the classroom, and so is the branch.</p>
         </div>
         <div><label class="sc-label" for="en">Enrolment date</label><input id="en" v-model="f.enrolled_on" type="date" class="sc-input" /></div>
         <div><label class="sc-label" for="nf">NFC card UID</label><input id="nf" v-model="f.nfc_uid" class="sc-input" placeholder="Optional — can be tapped later" /></div>

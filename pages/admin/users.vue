@@ -6,6 +6,7 @@ const { data: users, refresh } = await useFetch('/api/admin/users', {
   query: computed(() => ({ includeInactive: showInactive.value ? '1' : undefined, q: q.value || undefined })),
 })
 const { data: rooms } = await useFetch('/api/admin/classes')
+const { centres, multi: multiBranch } = await useCentres()
 const toggleBusy = ref(null)
 async function toggleActive(u) {
   toggleBusy.value = u.id
@@ -18,12 +19,45 @@ const { data: children } = await useFetch('/api/admin/children')
 const showAdd = ref(false); const busy = ref(false); const err = ref(''); const ok = ref('')
 const preview = ref(null)
 const f = reactive({ full_name:'', email:'', phone:'', role:'TEACHER', ic_number:'', classroomIds:[], childIds:[], relationship:'MOTHER' })
+
+/**
+ * Which branches a new staff member works at, settled here rather than left for later.
+ * A teacher created without one could sign in and then saw an empty system, with nothing
+ * to say why. A parent has no membership of their own — theirs follow their children — so
+ * for them this stays empty and the form says so instead.
+ */
+const fBranches = reactive({ ids: [], primary: '' })
+const needsBranch = computed(() => f.role !== 'PARENT')
+const branchMissing = computed(() => needsBranch.value && !fBranches.ids.length)
+// Only the rooms at a branch they work at; picking a room elsewhere is not a real choice.
+const roomsForBranches = computed(() => (rooms.value || [])
+  .filter((r) => !fBranches.ids.length || fBranches.ids.includes(r.centre_id)))
+
+// A single-branch admin is never asked: there is only one answer, so fill it in.
+watchEffect(() => {
+  if (needsBranch.value && !multiBranch.value && centres.value.length === 1)
+    fBranches.ids = [centres.value[0].id]
+})
+// Switching to Parent clears a branch that no longer applies; switching away from it
+// drops classroom ticks for rooms at a branch no longer chosen.
+watch(() => f.role, () => { if (f.role === 'PARENT') { fBranches.ids = []; fBranches.primary = '' } })
+watch(() => [...fBranches.ids], () => {
+  f.classroomIds = f.classroomIds.filter((id) => roomsForBranches.value.some((r) => r.id === id))
+  if (!fBranches.ids.includes(fBranches.primary)) fBranches.primary = ''
+})
+
 async function save() {
   err.value=''; ok.value=''; busy.value=true
   try {
-    const r = await $fetch('/api/admin/users', { method:'POST', body:{...f} })
+    const body = { ...f }
+    if (needsBranch.value) {
+      body.centreIds = fBranches.ids
+      if (fBranches.primary) body.primaryCentreId = fBranches.primary
+    }
+    const r = await $fetch('/api/admin/users', { method:'POST', body })
     ok.value = `${f.full_name} added. Starting password: ${r.starting_password} — they must change it at first sign-in.`
     Object.assign(f, { full_name:'', email:'', phone:'', ic_number:'', classroomIds:[], childIds:[] })
+    fBranches.ids = []; fBranches.primary = ''
     showAdd.value = false; await refresh()
   } catch(e){ err.value = e?.data?.message || 'Could not add.' }
   finally { busy.value=false }
@@ -66,7 +100,6 @@ async function createLogin(g) {
   finally { loginBusy.value = null }
 }
 
-const { centres, multi: multiBranch } = await useCentres()
 const { user: me } = useAuth()
 const iAmSuper = computed(() => me.value?.role === 'SUPER_ADMIN')
 
@@ -189,13 +222,37 @@ async function quickReset(u) {
           <div><label class="sc-label" for="ic">{{ t('people.icNumber') }}</label><input id="ic" v-model="f.ic_number" class="sc-input tnum" /></div>
         </div>
 
+        <!-- Which branch, settled with the role. A parent has none of their own. -->
+        <fieldset v-if="needsBranch && multiBranch" class="border-t border-sc-n200 pt-3">
+          <legend class="sc-label">{{ t('people.branchesWorkedAt') }} *</legend>
+          <p class="sc-hint mb-2">{{ t('people.branchesHint') }}</p>
+          <div class="flex flex-wrap gap-2 mb-2">
+            <label v-for="c in centres" :key="c.id"
+                   class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+                   :class="fBranches.ids.includes(c.id) ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
+              <input type="checkbox" :value="c.id" v-model="fBranches.ids" class="hidden" />{{ c.name }}
+            </label>
+          </div>
+          <div v-if="fBranches.ids.length > 1">
+            <label class="sc-label" for="f-pb">{{ t('people.primaryBranch') }}</label>
+            <select id="f-pb" v-model="fBranches.primary" class="sc-input w-full sm:w-56">
+              <option value="">{{ centres.find(x => x.id === fBranches.ids[0])?.name }}</option>
+              <option v-for="c in centres.filter(x => fBranches.ids.includes(x.id))" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+            <p class="sc-hint mt-1">{{ t('people.primaryBranchHint') }}</p>
+          </div>
+          <p v-if="branchMissing" class="sc-hint mt-1 text-sc-danger-700">{{ t('people.branchPickOne') }}</p>
+        </fieldset>
+        <p v-else-if="f.role === 'PARENT'" class="sc-hint border-t border-sc-n200 pt-3">{{ t('people.branchesParent') }}</p>
+
         <div v-if="f.role !== 'PARENT'">
           <span class="sc-label">{{ t('people.classroomsTaught') }}</span>
           <div class="flex flex-wrap gap-2">
-            <label v-for="r in rooms" :key="r.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+            <label v-for="r in roomsForBranches" :key="r.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
                    :class="f.classroomIds.includes(r.id) ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
-              <input type="checkbox" :value="r.id" v-model="f.classroomIds" class="hidden" />{{ r.name }}
+              <input type="checkbox" :value="r.id" v-model="f.classroomIds" class="hidden" />{{ multiBranch ? `${r.name} — ${r.branch}` : r.name }}
             </label>
+            <p v-if="!roomsForBranches.length" class="sc-hint">{{ branchMissing ? t('people.branchPickOne') : t('people.noRoomsAtBranch') }}</p>
           </div>
         </div>
 
@@ -204,14 +261,16 @@ async function quickReset(u) {
           <div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
             <label v-for="c in children" :key="c.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
                    :class="f.childIds.includes(c.id) ? 'bg-sc-honey-100 border-sc-honey text-sc-warning-700' : 'border-sc-n300'">
-              <input type="checkbox" :value="c.id" v-model="f.childIds" class="hidden" />{{ c.full_name }}
+              <input type="checkbox" :value="c.id" v-model="f.childIds" class="hidden" />{{ multiBranch ? `${c.full_name} — ${c.branch}` : c.full_name }}
             </label>
           </div>
+          <!-- Allowed, but never silently: a parent with nobody linked has no branch. -->
+          <p v-if="!f.childIds.length" class="sc-hint mt-2 text-sc-warning-700">⚠ {{ t('people.parentNoChild') }}</p>
         </div>
 
         <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
           <button class="sc-btn-secondary" @click="showAdd=false">{{ t('common.cancel') }}</button>
-          <button class="sc-btn-primary" :disabled="busy || !f.full_name || !f.email" @click="save">{{ busy ? t('common.saving') : t('people.addPerson') }}</button>
+          <button class="sc-btn-primary" :disabled="busy || !f.full_name || !f.email || branchMissing" @click="save">{{ busy ? t('common.saving') : t('people.addPerson') }}</button>
         </div>
       </div>
     </div>
@@ -293,6 +352,11 @@ async function quickReset(u) {
             <td class="font-medium text-sc-n900">
               {{ u.full_name }}
               <span v-if="u.nickname" class="text-[12px] text-sc-n500 font-normal">"{{ u.nickname }}"</span>
+              <span v-if="u.role === 'PARENT' ? !u.children_count : !(u.centres || []).length"
+                    class="sc-chip-warning ml-1 font-normal"
+                    :title="u.role === 'PARENT' ? t('people.parentNoChild') : t('people.branchesAtLeastOne')">
+                {{ u.role === 'PARENT' ? t('people.noChildLinked') : t('people.noBranch') }}
+              </span>
             </td>
             <td class="text-sc-n500">{{ u.email }}</td>
             <td class="tnum text-sc-n500">{{ u.phone || '—' }}</td>

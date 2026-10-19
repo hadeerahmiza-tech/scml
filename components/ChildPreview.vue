@@ -227,7 +227,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
           <h2 class="font-semibold text-sc-n900 truncate">{{ c ? childTopName(c) : '' }}</h2>
           <p v-if="c && c.full_name !== childTopName(c)" class="text-[12px] text-sc-n500 truncate">{{ c.full_name }}</p>
           <p class="text-[12px] text-sc-n500">
-            {{ c?.classroom || '(pending)' }} · {{ c?.age }}
+            {{ c?.classroom || '(pending)' }}<template v-if="multiBranch && c?.branch"> · {{ c.branch }}</template> · {{ c?.age }}
             <button v-if="isAdmin && c?.status !== 'WITHDRAWN'" class="text-sc-orange-700 ml-1"
                     @click="transferring = !transferring">{{ transferring ? 'Cancel' : 'Move' }}</button>
           </p>
