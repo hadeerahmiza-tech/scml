@@ -3,8 +3,35 @@ const props = defineProps({ childId: Number })
 const emit = defineEmits(['close'])
 const { t: tt } = useLang()
 const { data: c, pending, refresh } = await useFetch('/api/staff/child-detail', { query: { id: props.childId } })
+
+/**
+ * Move a child to a different classroom, including one at another branch. Only
+ * classroom assignments change going forward — their attendance, invoices and incident
+ * history stay at the branch they actually happened at.
+ */
+const { data: allRooms } = await useFetch('/api/admin/classes')
+const { multi: multiBranch } = await useCentres()
+const transferring = ref(false)
+const transferTo = ref('')
+const transferBusy = ref(false)
+const transferErr = ref('')
+const roomLabel = (r) => (multiBranch.value ? `${r.name} — ${r.branch}` : r.name)
+
+async function transferChild() {
+  if (!transferTo.value) return
+  transferErr.value = ''; transferBusy.value = true
+  try {
+    await $fetch('/api/admin/children/transfer', { method: 'POST', body: { id: props.childId, classroomId: transferTo.value } })
+    transferring.value = false; transferTo.value = ''
+    await refresh()
+  } catch (e) { transferErr.value = e?.data?.message || 'Could not move this child.' }
+  finally { transferBusy.value = false }
+}
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
+// A super admin is an admin everywhere — this gates every admin action in this drawer
+// (editing, deactivating, removing, transferring), and excluding them here would have
+// quietly denied the group's own owner all of it.
+const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const { data: settings } = await useFetch('/api/admin/settings').catch(() => ({ data: ref(null) }))
 const photosOn = computed(() => settings.value?.photos_enabled !== false)
 const adding = ref(false); const busy = ref(false); const err = ref('')
@@ -199,11 +226,30 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
         <div class="min-w-0">
           <h2 class="font-semibold text-sc-n900 truncate">{{ c ? childTopName(c) : '' }}</h2>
           <p v-if="c && c.full_name !== childTopName(c)" class="text-[12px] text-sc-n500 truncate">{{ c.full_name }}</p>
-          <p class="text-[12px] text-sc-n500">{{ c?.classroom || '(pending)' }} · {{ c?.age }}</p>
+          <p class="text-[12px] text-sc-n500">
+            {{ c?.classroom || '(pending)' }} · {{ c?.age }}
+            <button v-if="isAdmin && c?.status !== 'WITHDRAWN'" class="text-sc-orange-700 ml-1"
+                    @click="transferring = !transferring">{{ transferring ? 'Cancel' : 'Move' }}</button>
+          </p>
         </div>
         <span v-if="c?.status === 'WITHDRAWN'" class="sc-chip-danger">deactivated</span>
         <button class="sc-btn-secondary h-8 ml-auto" @click="emit('close')">Close</button>
       </header>
+
+      <div v-if="transferring" class="px-5 py-3 border-b border-sc-n200 bg-sc-n50 flex gap-2 items-end flex-wrap">
+        <div class="flex-1 min-w-[200px]">
+          <label class="sc-label" for="xfer-room">Move to classroom</label>
+          <select id="xfer-room" v-model="transferTo" class="sc-input">
+            <option value="">Choose…</option>
+            <option v-for="r in allRooms" :key="r.id" :value="r.id">{{ roomLabel(r) }}</option>
+          </select>
+          <p v-if="multiBranch" class="sc-hint mt-1">Moving to a classroom at another branch moves the child there. Past attendance, invoices and incidents stay with the branch they happened at.</p>
+        </div>
+        <button class="sc-btn-primary h-9" :disabled="transferBusy || !transferTo" @click="transferChild">
+          {{ transferBusy ? 'Moving…' : 'Confirm move' }}
+        </button>
+      </div>
+      <p v-if="transferErr" class="px-5 py-2 text-[13px] text-sc-danger-700 bg-[#FCEAE7]">⚠ {{ transferErr }}</p>
 
       <div v-if="pending" class="p-5 text-sc-n500">Loading…</div>
       <div v-else-if="c" class="p-5 space-y-5">
