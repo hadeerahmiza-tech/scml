@@ -13,8 +13,21 @@ export default defineEventHandler(async (event) => {
   if (!['ADMIN', 'TEACHER', 'PARENT'].includes(b.role)) throw createError({ statusCode: 400, message: 'Choose a role.' })
 
   const email = String(b.email).toLowerCase().trim()
-  if (await prisma.user.findUnique({ where: { email } }))
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, full_name: true, deleted_at: true },
+  })
+  if (existing) {
+    // A deactivated account still holds the email, so re-adding the same person hit a
+    // dead end. Offer to bring the account back instead of demanding a different address.
+    if (existing.deleted_at)
+      throw createError({
+        statusCode: 409,
+        data: { reactivatable: true, kind: 'user', id: existing.id, name: existing.full_name },
+        message: `${existing.full_name} already has an account on ${email} that was deactivated. Reactivate it and correct the details rather than making a second one.`,
+      })
     throw createError({ statusCode: 409, message: `${email} already has an account.` })
+  }
 
   const user = await prisma.user.create({
     data: {

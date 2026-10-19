@@ -1,12 +1,30 @@
 import { prisma } from './prisma'
 
-/** Defaults used when a centre has never touched the setting. */
+/** Defaults used when nobody has touched the setting. */
 const DEFAULTS: Record<string, any> = {
   photos_enabled: true,
   fever_threshold: 37.5,
   attendance_mode: 'MANUAL',
-  centre_name: 'Taska Si Comel',
+  group_name: 'Taska Si Comel',
   audit_retention_days: 2555,
+}
+
+/**
+ * Settings a branch answers for itself, kept in CentreSetting rather than Setting.
+ *
+ * Only banking: each centre collects into its own account, so one shared account number
+ * would send a family's money to the wrong branch. Fever threshold, attendance mode and
+ * photo consent are policy for the whole group and stay group-wide.
+ */
+export const CENTRE_KEYS = ['bank_name', 'bank_holder', 'bank_account', 'duitnow'] as const
+
+export async function getCentreSettings(centreId: number, keys: readonly string[] = CENTRE_KEYS) {
+  const rows = await prisma.centreSetting.findMany({
+    where: { centre_id: centreId, key: { in: [...keys] } },
+  })
+  const found = Object.fromEntries(rows.map((r) => [r.key, r.value]))
+  // No default for a bank account: a blank field is honest, a guessed one is dangerous.
+  return Object.fromEntries(keys.map((k) => [k, k in found ? found[k] : null]))
 }
 
 export async function getSetting<T = any>(key: string): Promise<T> {

@@ -1,7 +1,16 @@
-/** The Malaysian calendar date, stored as a UTC-midnight Date so date-only columns compare cleanly. */
+/**
+ * The Malaysian calendar date of a moment, as a UTC-midnight Date so date-only columns
+ * compare cleanly. A backdated care log files under the day it happened, not today, which
+ * is why this takes a moment rather than always reading the clock.
+ */
+export function malaysianDate(at: Date = new Date()) {
+  const s = new Date(at.getTime() + 8 * 3600 * 1000)
+  return new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate()))
+}
+
+/** Today in Malaysia. */
 export function today() {
-  const now = new Date(Date.now() + 8 * 3600 * 1000)
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  return malaysianDate()
 }
 
 /**

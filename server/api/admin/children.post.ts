@@ -2,6 +2,8 @@ import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import bcrypt from 'bcryptjs'
+import { allCentres } from '~~/server/utils/prisma.unscoped'
+import { resolveScope, isInScope } from '~~/server/utils/centre'
 
 /** Manual entry — the same records the importer produces, one at a time. */
 export default defineEventHandler(async (event) => {
@@ -14,11 +16,42 @@ export default defineEventHandler(async (event) => {
   const fatherFilled = b.father_name?.trim() && b.father_phone?.trim()
   if (!motherFilled && !fatherFilled) throw createError({ statusCode: 400, message: "Give at least the mother's or father's name and phone." })
 
-  const dup = await prisma.child.findUnique({ where: { mykid_no: b.mykid_no } })
-  if (dup) throw createError({ statusCode: 409, message: `MyKid ${b.mykid_no} already belongs to ${dup.full_name}.` })
+  // MyKid and a card UID are unique across the whole group, not per branch, so these
+  // checks deliberately look past the current branch — otherwise the clash would surface
+  // as a raw database error instead of something readable.
+  const anyBranch = allCentres('MyKid and card UID are unique across every branch')
+  const scope = await resolveScope(event)
+
+  const dup = await anyBranch.child.findUnique({
+    where: { mykid_no: b.mykid_no },
+    select: { id: true, full_name: true, nickname: true, centre_id: true, deleted_at: true },
+  })
+  if (dup) {
+    if (!isInScope(scope, dup.centre_id))
+      throw createError({ statusCode: 409, message: `MyKid ${b.mykid_no} is already registered at another branch.` })
+    // A deactivated record still holds the MyKid, which used to be a dead end: the error
+    // named a child who appears nowhere in the list. Offer to bring them back instead.
+    if (dup.deleted_at)
+      throw createError({
+        statusCode: 409,
+        data: { reactivatable: true, kind: 'child', id: dup.id, name: dup.nickname || dup.full_name },
+        message: `${dup.nickname || dup.full_name} was registered before and then deactivated. Reactivate them and update their details rather than entering them again.`,
+      })
+    throw createError({ statusCode: 409, message: `MyKid ${b.mykid_no} already belongs to ${dup.full_name}.` })
+  }
+
   if (b.nfc_uid) {
-    const c = await prisma.child.findUnique({ where: { nfc_uid: b.nfc_uid } })
-    if (c) throw createError({ statusCode: 409, message: `That card is already assigned to ${c.full_name}.` })
+    const c = await anyBranch.child.findUnique({
+      where: { nfc_uid: b.nfc_uid },
+      select: { full_name: true, centre_id: true },
+    })
+    if (c)
+      throw createError({
+        statusCode: 409,
+        message: isInScope(scope, c.centre_id)
+          ? `That card is already assigned to ${c.full_name}.`
+          : 'That card is already assigned to a child at another branch.',
+      })
   }
   const room = await prisma.classroom.findUnique({ where: { id: Number(b.classroom_id) } })
   if (!room) throw createError({ statusCode: 400, message: 'That classroom does not exist.' })

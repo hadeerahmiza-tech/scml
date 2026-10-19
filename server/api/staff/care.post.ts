@@ -3,6 +3,7 @@ import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { myClassroomIds } from '~~/server/utils/scope'
+import { malaysianDate } from '~~/server/utils/time'
 
 /** How far back staff may file an entry they could not log at the time. */
 const BACKDATE_DAYS = 7
@@ -10,11 +11,6 @@ const BACKDATE_DAYS = 7
 const CLOCK_SKEW_MS = 2 * 60 * 1000
 
 /** The Malaysian calendar date of an instant, as a UTC-midnight Date — matches `today()`. */
-function malaysianDate(d: Date) {
-  const s = new Date(d.getTime() + 8 * 3600 * 1000)
-  return new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate()))
-}
-
 /**
  * One tap logs the whole class. The batch id is what makes Undo possible —
  * a teacher who taps "Nap start" for 12 children must be able to take it back.
