@@ -17,6 +17,8 @@ const onlyErrors = ref(false)
 const committed = ref(null)
 
 const { data: batches, refresh: refreshBatches } = await useFetch('/api/admin/import')
+const { centres, multi: multiBranch, soleCentreId } = await useCentres()
+const centreId = ref('')
 
 const shown = computed(() => {
   const rows = result.value?.rows || []
@@ -32,6 +34,8 @@ async function upload() {
     const fd = new FormData()
     fd.append('entity', entity.value)
     fd.append('file', file.value)
+    // Falls back to the one branch a single-branch admin covers; the server does the same.
+    if (centreId.value || soleCentreId.value) fd.append('centre_id', String(centreId.value || soleCentreId.value))
     result.value = await $fetch('/api/admin/import/upload', { method: 'POST', body: fd })
     step.value = 2
   } catch (e) { err.value = e?.data?.message || t('import.couldNotRead') }
@@ -100,6 +104,8 @@ const verdictClass = { CREATE: 'sc-chip-success', UPDATE: 'sc-chip-warning', UNC
             </label>
           </div>
         </div>
+
+        <BranchPicker v-if="multiBranch" v-model="centreId" :centres="centres" id="im-branch" />
 
         <div>
           <label class="sc-label" for="f">{{ t('import.spreadsheetLabel') }}</label>
