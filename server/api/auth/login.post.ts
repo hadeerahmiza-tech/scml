@@ -22,6 +22,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, message: 'This account is not active. Please contact the centre.' })
 
   const actor = { id: user.id, role: user.role, full_name: user.full_name, email: user.email, must_change_pw: user.must_change_pw }
+  // Parenthood is a guardianship, not a role, so a teacher with a child here may
+  // open the parent area. Sent with the session so the router agrees with /auth/me.
+  const guardianships = await prisma.childGuardian.count({ where: { user_id: user.id } })
   setCookie(event, 'sc_token', signToken(actor), {
     httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 12,
   })
@@ -33,5 +36,5 @@ export default defineEventHandler(async (event) => {
     entityId: user.id, entityLabel: user.full_name,
     actorOverride: { name: user.full_name, role: user.role },
   })
-  return { user: { ...actor, language: user.language } }
+  return { user: { ...actor, language: user.language, has_children: guardianships > 0 } }
 })

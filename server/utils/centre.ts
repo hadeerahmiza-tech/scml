@@ -98,3 +98,31 @@ export function assertInScope(scope: CentreScope, centreId: number) {
   if (!isInScope(scope, centreId))
     throw createError({ statusCode: 403, message: 'That belongs to another branch.' })
 }
+
+/**
+ * Whether a person is reachable from this request's branches — through a staff membership
+ * of one, or by being the guardian of a child enrolled at one.
+ *
+ * `User` is group-level and carries no centre_id, so nothing narrows it automatically;
+ * every screen that takes a user id has to ask. Read unscoped on purpose: the question is
+ * which branches they belong to, which cannot be answered by a query already filtered to
+ * the branches we are asking about.
+ */
+export async function userInScope(scope: CentreScope, userId: number) {
+  if (scope.kind === 'all') return true
+  const u = await rawPrisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      centres: { select: { centre_id: true } },
+      guardianships: { select: { child: { select: { centre_id: true } } } },
+    },
+  })
+  if (!u) return false
+  return u.centres.some((c) => scope.ids.includes(c.centre_id))
+    || u.guardianships.some((g) => scope.ids.includes(g.child.centre_id))
+}
+
+export async function assertUserInScope(scope: CentreScope, userId: number) {
+  if (!(await userInScope(scope, userId)))
+    throw createError({ statusCode: 404, message: 'Person not found.' })
+}

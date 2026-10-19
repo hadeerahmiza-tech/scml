@@ -214,7 +214,8 @@ export async function board(classroomId?: number) {
     else if (a?.check_in_at) state = a.temperatures.length ? 'IN' : 'NEED_TEMP'
     return {
       id: c.id, name: c.full_name, nickname: childTopName(c),
-      classroom: c.classroom?.name, allergies: c.allergies, nfc_uid: c.nfc_uid,
+      classroom: c.classroom?.name, classroom_id: c.classroom_id ?? null,
+      allergies: c.allergies, nfc_uid: c.nfc_uid,
       photo_file_id: c.photo_file_id,
       state, attendance_id: a?.id ?? null,
       check_in_at: a?.check_in_at ?? null, check_out_at: a?.check_out_at ?? null,

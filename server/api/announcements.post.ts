@@ -1,12 +1,17 @@
-import { requireStaff } from '~~/server/utils/auth'
+import { requireStaff, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import { notify, parentsForClassroom } from '~~/server/services/notify'
+import { notify, adminsFor } from '~~/server/services/notify'
 import { assertMyClassroom } from '~~/server/utils/scope'
+import { resolveScope } from '~~/server/utils/centre'
+import { resolveTargeting, audienceTargets } from '~~/server/services/announcements'
 
 /**
  * An admin publishes straight away. A teacher's newsletter waits for an admin —
- * so nothing reaches every family in the centre without a second pair of eyes.
+ * so nothing reaches every family without a second pair of eyes.
+ *
+ * A newsletter is addressed to branches: a super admin may send to the whole group or to
+ * any selection, an admin only to the branches they cover.
  */
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
@@ -15,7 +20,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: 'A newsletter needs a title and a message.' })
 
   if (b.classroomId) await assertMyClassroom(actor, Number(b.classroomId))
-  const isAdmin = actor.role === 'ADMIN'
+
+  const scope = await resolveScope(event)
+  const targeting = resolveTargeting(b, scope)
+  const publishNow = isAdmin(actor)
 
   const a = await prisma.announcement.create({
     data: {
@@ -26,37 +34,39 @@ export default defineEventHandler(async (event) => {
       starts_on: b.startsOn ? new Date(b.startsOn) : null,
       ends_on: b.endsOn ? new Date(b.endsOn) : null,
       created_by: actor.id,
-      status: isAdmin ? 'PUBLISHED' : 'PENDING',
-      approved_by: isAdmin ? actor.id : null,
-      approved_at: isAdmin ? new Date() : null,
+      is_group_wide: targeting.isGroupWide,
+      centres: { create: targeting.centreIds.map((centre_id) => ({ centre_id })) },
+      status: publishNow ? 'PUBLISHED' : 'PENDING',
+      approved_by: publishNow ? actor.id : null,
+      approved_at: publishNow ? new Date() : null,
     },
   })
 
-  if (!isAdmin) {
-    const admins = await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE', deleted_at: null } })
-    await notify(admins.map((x) => x.id), {
+  const aimed = {
+    audience: a.audience, program: a.program, classroom_id: a.classroom_id,
+    is_group_wide: a.is_group_wide, centreIds: targeting.centreIds,
+  }
+
+  if (!publishNow) {
+    // Only the admins who could actually approve this are worth telling.
+    const approvers = await adminsFor(targeting.isGroupWide ? null : targeting.centreIds)
+    await notify(approvers, {
       title: `Newsletter to approve — "${a.title}"`,
       body: `${actor.full_name} wrote it for ${a.classroom_id ? 'one classroom' : 'everyone'}.`,
       link: '/admin/announcements', kind: 'APPROVAL', entity: 'Announcement', entityId: a.id,
     })
     await record(event, {
       action: 'ANNOUNCEMENT_SUBMITTED', entity: 'Announcement', entityId: a.id,
-      entityLabel: a.title, after: { audience: a.audience, status: 'PENDING' },
+      entityLabel: a.title, after: { audience: a.audience, status: 'PENDING', ...aimed },
     })
-    return { ok: true, id: a.id, status: 'PENDING', notified: admins.length }
+    return { ok: true, id: a.id, status: 'PENDING', notified: approvers.length }
   }
 
-  const targets = await audienceTargets(a)
+  const targets = await audienceTargets(aimed)
   await notify(targets, { title: a.title, body: a.body.slice(0, 160), link: '/parent/news', kind: 'NEWS', entity: 'Announcement', entityId: a.id })
   await record(event, {
     action: 'ANNOUNCEMENT_PUBLISHED', entity: 'Announcement', entityId: a.id,
-    entityLabel: a.title, after: { audience: a.audience, notified: targets.length },
+    entityLabel: a.title, after: { audience: a.audience, notified: targets.length, ...aimed },
   })
   return { ok: true, id: a.id, status: 'PUBLISHED', notified: targets.length }
 })
-
-export async function audienceTargets(a: any) {
-  if (a.audience === 'CLASSROOM' && a.classroom_id) return parentsForClassroom(a.classroom_id)
-  const gs = await prisma.childGuardian.findMany({ where: { user_id: { not: null } } })
-  return [...new Set(gs.map((g) => g.user_id!))]
-}

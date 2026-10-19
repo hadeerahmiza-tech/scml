@@ -2,9 +2,26 @@ import type { H3Event } from 'h3'
 import { prisma } from './prisma'
 import { requireRole } from './auth'
 
-/** A parent may only ever touch their own children. Enforced server-side, every time. */
+/**
+ * Being a parent here is a relationship to a child, not a role.
+ *
+ * A teacher may have their own child at the centre, and the data model already treats
+ * parenthood that way — `myChildren` resolves from ChildGuardian and never looks at a
+ * role. So the gate is "signed in, and a guardian of someone", which lets a teacher open
+ * their own child's pages while keeping full teacher access. It grants nothing extra:
+ * every parent endpoint is still confined to their own children by `myChildren` and
+ * `assertMyChild`.
+ */
 export async function requireParent(event: H3Event) {
-  return requireRole(event, ['PARENT'])
+  const actor = requireRole(event, ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'PARENT'])
+  if (actor.role !== 'PARENT') {
+    const link = await prisma.childGuardian.findFirst({
+      where: { user_id: actor.id, child: { deleted_at: null } },
+      select: { id: true },
+    })
+    if (!link) throw createError({ statusCode: 403, message: 'You do not have access to this.' })
+  }
+  return actor
 }
 
 export async function myChildren(userId: number) {

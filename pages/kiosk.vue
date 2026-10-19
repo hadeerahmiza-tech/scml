@@ -57,6 +57,29 @@ const counts = computed(() => {
     notIn: b.filter(c => c.state === 'NOT_IN').length,
   }
 })
+// With every classroom on screen at once the flat grid reads as one long wall of cards,
+// so group it under a heading per class. A specific classroom stays a plain grid —
+// a single header above it would say nothing the filter has not already said.
+const groups = computed(() => {
+  const byRoom = new Map()
+  for (const c of board.value || []) {
+    const key = c.classroom_id ?? 'none'
+    if (!byRoom.has(key)) byRoom.set(key, { key, name: c.classroom || null, children: [] })
+    byRoom.get(key).children.push(c)
+  }
+  const all = [...byRoom.values()]
+  for (const g of all) g.children.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+  // Children with no classroom yet come last, under their own heading.
+  return [
+    ...all.filter(g => g.key !== 'none').sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+    ...all.filter(g => g.key === 'none'),
+  ]
+})
+const grouped = computed(() => room.value === '')
+const sections = computed(() => grouped.value
+  ? groups.value
+  : [{ key: 'all', name: null, children: board.value || [] }])
+
 const stateChip = {
   NOT_IN: 'sc-chip-neutral', NEED_TEMP: 'sc-chip-warning', IN: 'sc-chip-success',
   OUT: 'sc-chip-info', ABSENT: 'sc-chip-neutral',
@@ -159,32 +182,40 @@ async function simulate(action, body = {}) {
 
     <main class="flex-1 p-6 space-y-4">
       <div class="flex gap-3 tnum text-[13px]">
-        <span class="sc-chip-success">{{ counts.in }} checked in</span>
-        <span class="sc-chip-warning">{{ counts.need }} need temperature</span>
-        <span class="sc-chip-neutral">{{ counts.notIn }} not yet arrived</span>
-        <span class="sc-chip-info">{{ counts.out }} checked out</span>
+        <span class="sc-chip-success">{{ tt('kiosk.countIn', { n: counts.in }) }}</span>
+        <span class="sc-chip-warning">{{ tt('kiosk.countNeedTemp', { n: counts.need }) }}</span>
+        <span class="sc-chip-neutral">{{ tt('kiosk.countNotIn', { n: counts.notIn }) }}</span>
+        <span class="sc-chip-info">{{ tt('kiosk.countOut', { n: counts.out }) }}</span>
       </div>
 
-      <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(190px, 1fr))">
-        <button v-for="c in board" :key="c.id"
-          class="sc-card p-3 text-left hover:border-sc-orange transition-colors"
-          :class="c.is_fever ? 'border-sc-danger-700' : ''"
-          @click="openChild(c)">
-          <div class="flex items-center gap-2.5 mb-2">
-            <ChildAvatar :name="c.nickname" :file-id="c.photo_file_id" :size="44" :ring="c.state==='IN'" />
-            <div class="min-w-0">
-              <div class="font-semibold text-sc-n900 truncate">{{ c.nickname }}</div>
-              <div v-if="c.name !== c.nickname" class="text-[11px] text-sc-n400 truncate">{{ c.name }}</div>
-              <div class="text-[12px] text-sc-n500 truncate">{{ c.classroom }}</div>
-            </div>
+      <div class="space-y-5">
+        <section v-for="g in sections" :key="g.key">
+          <h2 v-if="grouped" class="flex items-baseline gap-2 mb-2 pb-1 border-b border-sc-n200">
+            <span class="font-brand text-lg text-sc-ink">{{ g.name || tt('kiosk.noClassroom') }}</span>
+            <span class="text-[13px] text-sc-n500 tnum">· {{ g.children.length }}</span>
+          </h2>
+          <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(190px, 1fr))">
+            <button v-for="c in g.children" :key="c.id"
+              class="sc-card p-3 text-left hover:border-sc-orange transition-colors"
+              :class="c.is_fever ? 'border-sc-danger-700' : ''"
+              @click="openChild(c)">
+              <div class="flex items-center gap-2.5 mb-2">
+                <ChildAvatar :name="c.nickname" :file-id="c.photo_file_id" :size="44" :ring="c.state==='IN'" />
+                <div class="min-w-0">
+                  <div class="font-semibold text-sc-n900 truncate">{{ c.nickname }}</div>
+                  <div v-if="c.name !== c.nickname" class="text-[11px] text-sc-n400 truncate">{{ c.name }}</div>
+                  <div class="text-[12px] text-sc-n500 truncate">{{ c.classroom }}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <span :class="stateChip[c.state]">{{ stateWord[c.state] }}</span>
+                <span v-if="c.allergies" class="sc-chip-danger">⚠ {{ c.allergies }}</span>
+                <span v-if="c.temperature" :class="c.is_fever ? 'sc-chip-danger' : 'sc-chip-neutral'">{{ c.temperature }}°C</span>
+                <span v-if="c.check_in_method" class="sc-chip-neutral">{{ c.check_in_method }}</span>
+              </div>
+            </button>
           </div>
-          <div class="flex flex-wrap gap-1">
-            <span :class="stateChip[c.state]">{{ stateWord[c.state] }}</span>
-            <span v-if="c.allergies" class="sc-chip-danger">⚠ {{ c.allergies }}</span>
-            <span v-if="c.temperature" :class="c.is_fever ? 'sc-chip-danger' : 'sc-chip-neutral'">{{ c.temperature }}°C</span>
-            <span v-if="c.check_in_method" class="sc-chip-neutral">{{ c.check_in_method }}</span>
-          </div>
-        </button>
+        </section>
       </div>
 
       <!-- Path C: development simulator, clearly marked as not the real thing -->

@@ -55,6 +55,12 @@ export default {
     present: 'sudah masuk', notArrived: 'belum tiba', goneHome: 'sudah balik',
   },
 
+  kiosk: {
+    countIn: '{n} sudah masuk', countNeedTemp: '{n} perlu suhu',
+    countNotIn: '{n} belum tiba', countOut: '{n} sudah keluar',
+    noClassroom: 'Belum ditempatkan',
+  },
+
   dashboard: {
     centreOverview: 'Gambaran Keseluruhan Pusat', goodDay: 'Selamat sejahtera', hello: 'Salam',
     childrenEnrolled: 'Kanak-kanak berdaftar', inToday: 'Hadir hari ini', people: 'Pengguna',
@@ -169,6 +175,10 @@ export default {
     saveMeal: 'Simpan rekod makan untuk', todayEntries: 'Rekod hari ini', nothingYet: 'Tiada rekod hari ini lagi.',
     nobodyIn: 'Tiada kanak-kanak yang sudah masuk sekarang.', undo: 'Batalkan', ate: 'makan',
     breakfast: 'Sarapan', morningSnack: 'Minum pagi', lunch: 'Makan tengah hari', afternoonSnack: 'Minum petang',
+    whenHappened: 'Bila ia berlaku?', nowLabel: 'Sekarang',
+    whenHint: 'Biarkan seperti sedia ada untuk merekodkannya sebagai sekarang, atau tetapkan masa yang lebih awal — sehingga {n} hari ke belakang. Masa pada masa hadapan tidak diterima.',
+    resetToNow: 'Kembali kepada sekarang', backdating: 'Merekod untuk masa yang lebih awal',
+    loggedLate: 'direkod kemudian', loggedLateTitle: 'Dimasukkan selepas ia berlaku',
   },
 
   children: {

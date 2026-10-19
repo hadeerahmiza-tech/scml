@@ -14,7 +14,7 @@ export const useAuth = () => {
   async function login(email: string, password: string) {
     const res: any = await $fetch('/api/auth/login', { method: 'POST', body: { email, password } })
     user.value = res.user
-    await navigateTo(res.user.role === 'PARENT' ? '/parent' : '/admin')
+    await navigateTo(homeFor(res.user))
   }
   async function logout() {
     await $fetch('/api/auth/logout', { method: 'POST' })

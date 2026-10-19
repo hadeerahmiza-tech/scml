@@ -1,14 +1,26 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import { notify, parentsForClassroom } from '~~/server/services/notify'
+import { notify } from '~~/server/services/notify'
+import { resolveScope } from '~~/server/utils/centre'
+import { audienceTargets, canApprove, targetingOf } from '~~/server/services/announcements'
 
 export default defineEventHandler(async (event) => {
   const actor = requireAdmin(event)
   const { id, approve, reason } = await readBody(event)
-  const a = await prisma.announcement.findUnique({ where: { id: Number(id) } })
+  const a = await prisma.announcement.findUnique({
+    where: { id: Number(id) }, include: { centres: true },
+  })
   if (!a) throw createError({ statusCode: 404, message: 'That newsletter was not found.' })
   if (a.status !== 'PENDING') throw createError({ statusCode: 400, message: 'That newsletter has already been reviewed.' })
+
+  // An admin releases only what is aimed at a branch they cover. Anything addressed to
+  // the whole group is a super admin's to approve — previously any admin could approve
+  // anything, including a newsletter going to every family.
+  const scope = await resolveScope(event)
+  const targeting = targetingOf(a)
+  if (!canApprove(targeting, scope))
+    throw createError({ statusCode: 403, message: 'That newsletter is for another branch.' })
 
   if (!approve) {
     if (!reason?.trim()) throw createError({ statusCode: 400, message: 'Give a reason so the teacher knows what to change.' })
@@ -31,9 +43,10 @@ export default defineEventHandler(async (event) => {
     where: { id: a.id },
     data: { status: 'PUBLISHED', approved_by: actor.id, approved_at: new Date() },
   })
-  const targets = published.audience === 'CLASSROOM' && published.classroom_id
-    ? await parentsForClassroom(published.classroom_id)
-    : [...new Set((await prisma.childGuardian.findMany({ where: { user_id: { not: null } } })).map((g) => g.user_id!))]
+  const targets = await audienceTargets({
+    audience: published.audience, program: published.program,
+    classroom_id: published.classroom_id, ...targeting,
+  })
 
   await notify(targets, { title: published.title, body: published.body.slice(0, 160), link: '/parent/news', kind: 'NEWS', entity: 'Announcement', entityId: published.id })
   await notify([a.created_by], {

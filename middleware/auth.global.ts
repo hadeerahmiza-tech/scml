@@ -10,7 +10,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!user.value.must_change_pw && to.path === '/change-password') { /* allow voluntary change */ }
 
   const role = user.value.role
-  const home = role === 'PARENT' ? '/parent' : role === 'TEACHER' ? '/teacher' : '/admin'
+  const home = homeFor(user.value)
   if (to.path === '/login' || to.path === '/') return navigateTo(home)
   if (to.path === '/change-password') return
 
@@ -18,9 +18,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const shared = ['/profile', '/change-password']
   if (shared.includes(to.path)) return
 
-  // Parents never reach staff screens, and staff never reach the parent app.
+  // A parent never reaches staff screens. The parent area, though, is open to anyone who
+  // is a guardian of a child here — a teacher with their own child at the centre included.
+  // It shows them only their own children, as it does for any parent.
   if (role === 'PARENT' && !to.path.startsWith('/parent')) return navigateTo('/parent')
-  if (role !== 'PARENT' && to.path.startsWith('/parent')) return navigateTo(home)
+  if (role !== 'PARENT' && to.path.startsWith('/parent') && !user.value.has_children)
+    return navigateTo(home)
   // A teacher keeps the few /admin screens the nav offers them — children and
   // newsletters — but not the admin dashboard itself, which is centre-wide.
   if (role === 'TEACHER' && (to.path === '/admin'

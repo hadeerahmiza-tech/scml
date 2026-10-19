@@ -12,9 +12,31 @@ const picked = ref([])
 const lastBatch = ref(null)
 const busy = ref(false)
 const msg = ref('')
+const msgErr = ref(false)
 const meal = reactive({ slot: 'LUNCH', intake: {} })
 const showMeal = ref(false)
 const detail = ref('')
+
+// A teacher mid-nappy-change cannot stop to type. So the time is a field: it starts at
+// "now" and, until somebody touches it, nothing is sent and the server stamps the moment
+// the request lands. Backdating is capped at a week; the future is never allowed.
+const BACKDATE_DAYS = 7
+function localInput(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+// Filled in on the client: the server's clock and timezone are not the teacher's.
+const at = ref('')
+onMounted(() => { if (!at.value) at.value = localInput() })
+const atTouched = ref(false)
+const atMin = computed(() => localInput(new Date(Date.now() - BACKDATE_DAYS * 86400 * 1000)))
+const atMax = computed(() => localInput())
+const backdating = computed(() => {
+  if (!atTouched.value || !at.value) return false
+  const ms = new Date(at.value).getTime()
+  return !Number.isNaN(ms) && Date.now() - ms > 5 * 60 * 1000
+})
+function resetAt() { at.value = localInput(); atTouched.value = false }
 
 const present = computed(() => (board.value || []).filter(c => c.state === 'IN' || c.state === 'NEED_TEMP'))
 const allPicked = computed(() => picked.value.length === present.value.length && present.value.length > 0)
@@ -32,19 +54,26 @@ const quick = computed(() => [
 ])
 
 async function log(type, extra = {}) {
-  if (!picked.value.length) { msg.value = 'Choose at least one child first.'; return }
-  busy.value = true; msg.value = ''
+  if (!picked.value.length) { msg.value = 'Choose at least one child first.'; msgErr.value = true; return }
+  busy.value = true; msg.value = ''; msgErr.value = false
+  // Untouched time field: say nothing and let the server stamp "now".
+  const when = atTouched.value && at.value ? { at: new Date(at.value).toISOString() } : {}
   try {
-    const r = await $fetch('/api/staff/care', { method: 'POST', body: { type, childIds: picked.value, detail: detail.value || null, ...extra } })
+    const r = await $fetch('/api/staff/care', { method: 'POST', body: { type, childIds: picked.value, detail: detail.value || null, ...when, ...extra } })
     lastBatch.value = { id: r.batch_id, count: r.count, type }
     msg.value = `${type.toLowerCase()} recorded for ${r.count} child(ren).`
     picked.value = []; detail.value = ''; showMeal.value = false
+    resetAt()
     await refresh()
+  } catch (e) {
+    msg.value = e?.data?.message || 'Could not save that entry.'
+    msgErr.value = true
   } finally { busy.value = false }
 }
 async function undo() {
   const r = await $fetch(`/api/staff/care?batchId=${lastBatch.value.id}`, { method: 'DELETE' })
   msg.value = `Undone — ${r.removed} entr(ies) removed.`
+  msgErr.value = false
   lastBatch.value = null
   await refresh()
 }
@@ -69,9 +98,10 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
     </div>
     <p class="sc-hint">{{ tt('care.sub') }}</p>
 
-    <div v-if="msg" class="sc-card p-3 flex items-center gap-3 border-sc-success-700 bg-[#E8F5EF]">
-      <span class="text-sc-success-700 font-medium">{{ msg }}</span>
-      <button v-if="lastBatch" class="sc-btn-secondary h-8 ml-auto" @click="undo">{{ tt('care.undo') }}</button>
+    <div v-if="msg" class="sc-card p-3 flex items-center gap-3"
+         :class="msgErr ? 'border-sc-danger-700 bg-[#FCEAE7]' : 'border-sc-success-700 bg-[#E8F5EF]'">
+      <span class="font-medium" :class="msgErr ? 'text-sc-danger-700' : 'text-sc-success-700'">{{ msg }}</span>
+      <button v-if="lastBatch && !msgErr" class="sc-btn-secondary h-8 ml-auto" @click="undo">{{ tt('care.undo') }}</button>
     </div>
 
     <section class="sc-card p-4">
@@ -100,6 +130,17 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
     <section class="sc-card p-4 space-y-3">
       <h2 class="font-semibold">{{ tt('care.whatHappened') }}</h2>
       <input v-model="detail" class="sc-input" :placeholder="tt('care.detailPlaceholder')" />
+      <div class="flex flex-wrap items-end gap-2">
+        <div>
+          <label class="sc-label" for="at">{{ tt('care.whenHappened') }}</label>
+          <input id="at" v-model="at" type="datetime-local" class="sc-input w-60 tnum"
+                 :min="atMin" :max="atMax" @input="atTouched = true" />
+        </div>
+        <button class="sc-btn-ghost h-9" :disabled="!atTouched" @click="resetAt">{{ tt('care.resetToNow') }}</button>
+        <span v-if="backdating" class="sc-chip-honey">↺ {{ tt('care.backdating') }}</span>
+        <span v-else class="sc-chip-neutral">{{ tt('care.nowLabel') }}</span>
+      </div>
+      <p class="sc-hint">{{ tt('care.whenHint', { n: 7 }) }}</p>
       <div class="flex flex-wrap gap-2">
         <button v-for="q in quick" :key="q.type" class="sc-btn-secondary" :disabled="busy || !picked.length" @click="log(q.type)">
           {{ q.icon }} {{ q.label }}
@@ -141,7 +182,10 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
         <thead><tr><th>{{ tt('common.time') }}</th><th>{{ tt('common.child') }}</th><th>{{ tt('care.whatHappened') }}</th><th>{{ tt('common.notes') }}</th><th v-if="isAdmin"></th></tr></thead>
         <tbody>
           <tr v-for="l in logs" :key="l.id">
-            <td class="tnum text-sc-n500">{{ t(l.at) }}</td>
+            <td class="tnum text-sc-n500">
+              {{ t(l.at) }}
+              <span v-if="l.logged_late" class="sc-chip-neutral ml-1 align-middle" :title="tt('care.loggedLateTitle')">↺ {{ tt('care.loggedLate') }}</span>
+            </td>
             <td class="font-medium text-sc-n900">{{ l.child }}</td>
             <td>
               <span class="sc-chip-neutral">{{ typeIcon[l.type] }} {{ l.type.toLowerCase() }}</span>

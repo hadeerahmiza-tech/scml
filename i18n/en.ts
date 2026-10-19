@@ -44,6 +44,12 @@ export default {
     present: 'checked in', notArrived: 'not yet arrived', goneHome: 'gone home',
   },
 
+  kiosk: {
+    countIn: '{n} checked in', countNeedTemp: '{n} need temperature',
+    countNotIn: '{n} not yet arrived', countOut: '{n} checked out',
+    noClassroom: 'Not placed yet',
+  },
+
   dashboard: {
     centreOverview: 'Centre overview', goodDay: 'Good day', hello: 'Hello',
     childrenEnrolled: 'Children enrolled', inToday: 'In today', people: 'People',
@@ -156,6 +162,10 @@ export default {
     saveMeal: 'Save meal for', todayEntries: "Today's entries", nothingYet: 'Nothing logged today yet.',
     nobodyIn: 'No children are checked in right now.', undo: 'Undo', ate: 'ate',
     breakfast: 'Breakfast', morningSnack: 'Morning snack', lunch: 'Lunch', afternoonSnack: 'Afternoon snack',
+    whenHappened: 'When did it happen?', nowLabel: 'Now',
+    whenHint: 'Leave this as it is to record it as happening now, or set an earlier time — up to {n} days back. A time in the future is not accepted.',
+    resetToNow: 'Back to now', backdating: 'Recording for an earlier time',
+    loggedLate: 'logged later', loggedLateTitle: 'Entered after it happened',
   },
 
   children: {
