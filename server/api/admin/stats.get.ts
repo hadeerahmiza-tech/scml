@@ -1,6 +1,7 @@
 import { requireAdmin, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { today } from '~~/server/services/attendance'
+import { resolveScope, centreWhere } from '~~/server/utils/centre'
 
 /**
  * The admin overview: centre-wide totals, every classroom's fill rate, and the finance
@@ -12,6 +13,10 @@ import { today } from '~~/server/services/attendance'
 export default defineEventHandler(async (event) => {
   const actor = requireAdmin(event)
   const date = today()
+  // The two group-level models below carry no centre_id, so their branch is asserted
+  // through the child or invoice they belong to. Staff and parent head counts stay
+  // group-wide: a person belongs to the group, not to one branch.
+  const scope = await resolveScope(event)
 
   const [children, staff, parents, rooms, atts, memos, pendingPay, invoices] = await Promise.all([
     prisma.child.findMany({ where: { deleted_at: null, status: 'ACTIVE' }, include: { classroom: true } }),
@@ -19,8 +24,8 @@ export default defineEventHandler(async (event) => {
     prisma.user.count({ where: { role: 'PARENT', deleted_at: null } }),
     prisma.classroom.findMany({ include: { _count: { select: { children: true } } } }),
     prisma.attendance.findMany({ where: { date }, include: { temperatures: true } }),
-    prisma.parentMemo.count({ where: { status: 'NEW' } }),
-    prisma.payment.count({ where: { status: 'PENDING' } }),
+    prisma.parentMemo.count({ where: { status: 'NEW', child: { ...centreWhere(scope) } } }),
+    prisma.payment.count({ where: { status: 'PENDING', invoice: { ...centreWhere(scope) } } }),
     prisma.invoice.findMany({ select: { total: true, paid_amount: true, status: true } }),
   ])
 

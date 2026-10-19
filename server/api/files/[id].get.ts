@@ -2,6 +2,7 @@ import { readActor } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { getFile } from '~~/server/services/storage'
+import { resolveScope, isInScope } from '~~/server/utils/centre'
 
 /**
  * The only way a stored file reaches a browser. The blob URL is never handed out,
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event) => {
 
   const file = await prisma.fileObject.findUnique({
     where: { id },
-    include: { photos: { include: { tags: true } }, child_photo: true },
+    include: { photos: { include: { tags: true, activity: true } }, child_photo: true },
   })
   if (!file || file.deleted_at) throw createError({ statusCode: 404, message: 'File not found.' })
 
@@ -30,6 +31,29 @@ export default defineEventHandler(async (event) => {
         entityId: id, entityLabel: file.original,
       })
       throw createError({ statusCode: 403, message: 'That photo does not include your child.' })
+    }
+  } else {
+    /**
+     * FileObject is group-level and has no centre_id, so nothing narrows it for staff
+     * either — without this, any teacher could read another branch's child photos by
+     * walking ids. A file's branch is whatever it is attached to: the child whose
+     * profile photo it is, or the activities it was posted to. A file attached to
+     * nothing has no branch to check, so only the person who uploaded it may fetch it.
+     */
+    const scope = await resolveScope(event)
+    const centres = [
+      ...(file.child_photo ? [file.child_photo.centre_id] : []),
+      ...file.photos.map((p) => p.activity.centre_id),
+    ]
+    const allowed = centres.length
+      ? centres.some((c) => isInScope(scope, c))
+      : scope.kind === 'all' || file.uploaded_by === actor.id
+    if (!allowed) {
+      await record(event, {
+        action: 'UNAUTHORISED_FILE_ACCESS', severity: 'CRITICAL', entity: 'FileObject',
+        entityId: id, entityLabel: file.original,
+      })
+      throw createError({ statusCode: 404, message: 'File not found.' })
     }
   }
 

@@ -98,6 +98,21 @@ export function centreWhere(scope: CentreScope) {
   return scope.kind === 'all' ? {} : { centre_id: { in: scope.ids } }
 }
 
+/**
+ * Which newsletters these branches may read. Announcement carries no centre_id — it is
+ * targeted through a set of branches, or marked group-wide — so the filter is a shape the
+ * client cannot infer. Returns `{}` for a super admin, and is spread into a
+ * `prisma.announcement` where alongside whatever else that query asks for.
+ *
+ * Shared rather than written out at each site: the same predicate has to hold for the
+ * newsletter list and the unread badge, and two copies drift. Approving is deliberately
+ * not this rule — see canApprove, where a group-wide newsletter is a super admin's alone.
+ */
+export function announcementWhere(scope: CentreScope) {
+  if (scope.kind === 'all') return {}
+  return { OR: [{ is_group_wide: true }, { centres: { some: { centre_id: { in: scope.ids } } } }] }
+}
+
 /** The single branch a write belongs to, or null when that is ambiguous. */
 export function singleCentre(scope: CentreScope): number | null {
   return scope.kind === 'some' && scope.ids.length === 1 ? scope.ids[0] : null

@@ -2,6 +2,7 @@ import { readActor, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { myClassroomIds } from '~~/server/utils/scope'
 import { today } from '~~/server/services/attendance'
+import { resolveScope, centreWhere, announcementWhere } from '~~/server/utils/centre'
 
 /** Counts behind the red dots — only things that need a person to act. */
 export default defineEventHandler(async (event) => {
@@ -22,16 +23,24 @@ export default defineEventHandler(async (event) => {
   }
 
   const mine = await myClassroomIds(actor)
-  const memoWhere: any = { status: 'NEW' }
-  if (mine) memoWhere.child = { classroom_id: { in: mine } }
+  const scope = await resolveScope(event)
+
+  /**
+   * ParentMemo and Payment carry no centre_id, so these two counts are the only ones here
+   * the client cannot narrow — left alone, an admin's red dot counts the other branch's
+   * work as well as their own, and clicking through then shows fewer rows than the badge
+   * promised. Both assert the branch through the scoped row they hang off.
+   */
+  const memoWhere: any = { status: 'NEW', child: { ...centreWhere(scope) } }
+  if (mine) memoWhere.child.classroom_id = { in: mine }
 
   const [memos, incidents, approvals, payments, announcements, needTemp] = await Promise.all([
     prisma.parentMemo.count({ where: memoWhere }),
     // an incident nobody has acknowledged yet
     prisma.incident.count({ where: { deleted_at: null, parties: { some: { acknowledged_at: null } } } }),
     isAdmin(actor) ? prisma.child.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
-    isAdmin(actor) ? prisma.payment.count({ where: { status: 'PENDING' } }) : 0,
-    isAdmin(actor) ? prisma.announcement.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
+    isAdmin(actor) ? prisma.payment.count({ where: { status: 'PENDING', invoice: { ...centreWhere(scope) } } }) : 0,
+    isAdmin(actor) ? prisma.announcement.count({ where: { status: 'PENDING', deleted_at: null, ...announcementWhere(scope) } }) : 0,
     prisma.attendance.count({ where: { date: today(), check_in_at: { not: null }, check_out_at: null, temperatures: { none: {} } } }),
   ])
   return { memos, incidents, approvals, payments, announcements, needTemp }

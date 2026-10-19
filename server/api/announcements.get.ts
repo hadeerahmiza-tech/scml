@@ -1,7 +1,7 @@
 import { readActor } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { myChildren } from '~~/server/utils/scope'
-import { resolveScope } from '~~/server/utils/centre'
+import { resolveScope, announcementWhere } from '~~/server/utils/centre'
 
 /**
  * Parents see only what is aimed at them; staff see their own branches.
@@ -36,8 +36,8 @@ export default defineEventHandler(async (event) => {
     )
   } else {
     const scope = await resolveScope(event)
-    if (scope.kind === 'some')
-      and.push({ OR: [{ is_group_wide: true }, { centres: { some: { centre_id: { in: scope.ids } } } }] })
+    const branch = announcementWhere(scope)
+    if (Object.keys(branch).length) and.push(branch)
   }
   if (and.length) where.AND = and
 
