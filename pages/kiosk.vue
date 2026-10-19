@@ -6,10 +6,9 @@ const { data: publicSettings } = await usePublicSettings()
 const { data: rooms } = await useFetch('/api/staff/classrooms')
 const { data: devices, refresh: refreshDevices } = await useFetch('/api/kiosk/devices')
 const { data: staffWithCards } = await useFetch('/api/staff/cards')
-const room = ref('')
-const { data: board, refresh } = await useFetch('/api/staff/board', {
-  query: computed(() => ({ classroomId: room.value || undefined })),
-})
+// '' is every class; otherwise a classroom id, or 'none' for children not yet placed.
+const focusKey = ref('')
+const { data: board, refresh } = await useFetch('/api/staff/board')
 
 const selected = ref(null)
 const temp = ref('')
@@ -48,18 +47,8 @@ const online = computed(() => (devices.value || []).some(d => d.online))
 // With no device registered at all, this is a manual-only centre: say that plainly
 // rather than reporting a reader as "offline".
 const noDevice = computed(() => (devices.value || []).length === 0)
-const counts = computed(() => {
-  const b = board.value || []
-  return {
-    in: b.filter(c => c.state === 'IN').length,
-    need: b.filter(c => c.state === 'NEED_TEMP').length,
-    out: b.filter(c => c.state === 'OUT').length,
-    notIn: b.filter(c => c.state === 'NOT_IN').length,
-  }
-})
-// With every classroom on screen at once the flat grid reads as one long wall of cards,
-// so group it under a heading per class. A specific classroom stays a plain grid —
-// a single header above it would say nothing the filter has not already said.
+// One rosette per class. With every class on screen they sit side by side; focusing one
+// gives it the floor on its own, at a size you can read across a room.
 const groups = computed(() => {
   const byRoom = new Map()
   for (const c of board.value || []) {
@@ -75,10 +64,24 @@ const groups = computed(() => {
     ...all.filter(g => g.key === 'none'),
   ]
 })
-const grouped = computed(() => room.value === '')
-const sections = computed(() => grouped.value
+const allClasses = computed(() => focusKey.value === '')
+const shownGroups = computed(() => allClasses.value
   ? groups.value
-  : [{ key: 'all', name: null, children: board.value || [] }])
+  : groups.value.filter((g) => String(g.key) === String(focusKey.value)))
+// A single class gets cells big enough to read from a few steps back.
+const cellSize = computed(() => (allClasses.value ? 96 : 152))
+const hasUnplaced = computed(() => groups.value.some((g) => g.key === 'none'))
+
+// The chips describe what is on screen, so focusing a class narrows them too.
+const counts = computed(() => {
+  const b = shownGroups.value.flatMap((g) => g.children)
+  return {
+    in: b.filter(c => c.state === 'IN').length,
+    need: b.filter(c => c.state === 'NEED_TEMP').length,
+    out: b.filter(c => c.state === 'OUT').length,
+    notIn: b.filter(c => c.state === 'NOT_IN').length,
+  }
+})
 
 const stateChip = {
   NOT_IN: 'sc-chip-neutral', NEED_TEMP: 'sc-chip-warning', IN: 'sc-chip-success',
@@ -105,6 +108,70 @@ async function checkIn() {
   } catch (e) { say(e?.data?.message || 'Could not check in.', 'err') }
   finally { busy.value = false }
 }
+/**
+ * Register a whole class in one tap, then walk the teacher through temperatures.
+ *
+ * Each child is a separate check-in request — the same endpoint a single tap uses, so the
+ * audit trail and the fever rules are identical. Temperatures come afterwards rather than
+ * up front: the point of the one tap is to get a queue of children through the door, and
+ * /api/staff/checkin toggles, so it must never be called twice for the same child.
+ */
+const batchBusy = ref(false)
+const tempQueue = ref([])     // [{ child, attendanceId }] waiting for a reading
+const tempIdx = ref(0)
+const queueTemp = ref('')
+
+const queueCurrent = computed(() => tempQueue.value[tempIdx.value] ?? null)
+
+async function batchCheckIn(group) {
+  const waiting = group.children.filter((c) => c.state === 'NOT_IN')
+  if (!waiting.length || batchBusy.value) return
+  batchBusy.value = true
+  const done = []
+  const failed = []
+  try {
+    for (const c of waiting) {
+      try {
+        const r = await $fetch('/api/staff/checkin', { method: 'POST', body: { childId: c.id } })
+        if (r?.attendance_id) done.push({ child: c, attendanceId: r.attendance_id })
+      } catch (e) {
+        failed.push(c.nickname)
+      }
+    }
+    await refresh()
+    if (failed.length) say(tt('kiosk.batchPartly', { n: done.length, failed: failed.join(', ') }), 'err')
+    else say(tt('kiosk.batchDone', { n: done.length, name: group.name || tt('kiosk.noClassroom') }))
+    if (done.length) { tempQueue.value = done; tempIdx.value = 0; queueTemp.value = '' }
+  } finally {
+    batchBusy.value = false
+  }
+}
+
+async function saveQueueTemp() {
+  const row = queueCurrent.value
+  if (!row || !queueTemp.value) return
+  busy.value = true
+  try {
+    const r = await $fetch('/api/staff/temperature', {
+      method: 'POST', body: { attendanceId: row.attendanceId, celsius: queueTemp.value },
+    })
+    if (r.is_fever) say(tt('kiosk.queueFever', { name: row.child.nickname, c: r.celsius }), 'fever')
+    nextInQueue()
+  } catch (e) { say(e?.data?.message || tt('kiosk.couldNotSave'), 'err') }
+  finally { busy.value = false }
+}
+
+function nextInQueue() {
+  queueTemp.value = ''
+  if (tempIdx.value + 1 < tempQueue.value.length) tempIdx.value++
+  else closeQueue()
+}
+
+function closeQueue() {
+  tempQueue.value = []; tempIdx.value = 0; queueTemp.value = ''
+  refresh()
+}
+
 async function addTemp() {
   busy.value = true
   try {
@@ -154,9 +221,10 @@ async function simulate(action, body = {}) {
         <div class="font-brand text-xl text-sc-ink leading-tight">{{ tt('attendance.checkIn') }}</div>
         <div class="text-[11px] text-sc-n500 leading-tight">{{ publicSettings?.centre_name }}</div>
       </div>
-      <select v-model="room" class="sc-input w-48 ml-4">
-        <option value="">{{ tt('common.allClassrooms') }}</option>
+      <select v-model="focusKey" class="sc-input w-48 ml-4" :aria-label="tt('kiosk.chooseClass')">
+        <option value="">{{ tt('kiosk.allClasses') }}</option>
         <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+        <option v-if="hasUnplaced" value="none">{{ tt('kiosk.noClassroom') }}</option>
       </select>
       <div class="ml-auto flex items-center gap-3 text-[13px]">
         <span v-if="noDevice" class="sc-chip-neutral">○ Manual check-in</span>
@@ -188,34 +256,19 @@ async function simulate(action, body = {}) {
         <span class="sc-chip-info">{{ tt('kiosk.countOut', { n: counts.out }) }}</span>
       </div>
 
-      <div class="space-y-5">
-        <section v-for="g in sections" :key="g.key">
-          <h2 v-if="grouped" class="flex items-baseline gap-2 mb-2 pb-1 border-b border-sc-n200">
-            <span class="font-brand text-lg text-sc-ink">{{ g.name || tt('kiosk.noClassroom') }}</span>
-            <span class="text-[13px] text-sc-n500 tnum">· {{ g.children.length }}</span>
-          </h2>
-          <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(190px, 1fr))">
-            <button v-for="c in g.children" :key="c.id"
-              class="sc-card p-3 text-left hover:border-sc-orange transition-colors"
-              :class="c.is_fever ? 'border-sc-danger-700' : ''"
-              @click="openChild(c)">
-              <div class="flex items-center gap-2.5 mb-2">
-                <ChildAvatar :name="c.nickname" :file-id="c.photo_file_id" :size="44" :ring="c.state==='IN'" />
-                <div class="min-w-0">
-                  <div class="font-semibold text-sc-n900 truncate">{{ c.nickname }}</div>
-                  <div v-if="c.name !== c.nickname" class="text-[11px] text-sc-n400 truncate">{{ c.name }}</div>
-                  <div class="text-[12px] text-sc-n500 truncate">{{ c.classroom }}</div>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-1">
-                <span :class="stateChip[c.state]">{{ stateWord[c.state] }}</span>
-                <span v-if="c.allergies" class="sc-chip-danger">⚠ {{ c.allergies }}</span>
-                <span v-if="c.temperature" :class="c.is_fever ? 'sc-chip-danger' : 'sc-chip-neutral'">{{ c.temperature }}°C</span>
-                <span v-if="c.check_in_method" class="sc-chip-neutral">{{ c.check_in_method }}</span>
-              </div>
-            </button>
-          </div>
-        </section>
+      <!-- One rosette per class side by side, or a single big one when focused -->
+      <div class="flex flex-wrap items-start justify-center gap-x-6 gap-y-8">
+        <HoneycombClass v-for="g in shownGroups" :key="g.key"
+          :group="g" :cell="cellSize" :busy="batchBusy"
+          :focused="!allClasses"
+          @open="openChild" @batch="batchCheckIn"
+          @focus="(k) => (focusKey = k)" />
+      </div>
+
+      <p v-if="!shownGroups.length" class="text-center text-sc-n500 py-10">{{ tt('kiosk.noChildren') }}</p>
+
+      <div v-if="!allClasses" class="text-center">
+        <button class="sc-btn-secondary h-9" @click="focusKey = ''">{{ tt('kiosk.backToAll') }}</button>
       </div>
 
       <!-- Path C: development simulator, clearly marked as not the real thing -->
@@ -312,5 +365,29 @@ async function simulate(action, body = {}) {
         <button class="sc-btn-secondary w-full" @click="selected=null">Close</button>
       </div>
     </div>
-  </div>
+  
+    <!-- After a one-tap class register: take each child's temperature in turn -->
+    <div v-if="queueCurrent" class="fixed inset-0 bg-black/50 grid place-items-center p-4 z-50">
+      <div class="sc-card p-6 w-full max-w-sm">
+        <div class="flex items-baseline justify-between mb-1">
+          <h2 class="text-lg font-semibold">{{ tt('kiosk.temperatureFor', { name: queueCurrent.child.nickname }) }}</h2>
+          <span class="text-[13px] text-sc-n500 tnum">{{ tempIdx + 1 }}/{{ tempQueue.length }}</span>
+        </div>
+        <p v-if="queueCurrent.child.allergies" class="sc-chip-danger mb-2">⚠ {{ queueCurrent.child.allergies }}</p>
+        <p class="sc-hint mb-3">{{ tt('kiosk.queueHint') }}</p>
+
+        <label class="sc-label" for="qt">{{ tt('kiosk.temperatureC') }}</label>
+        <input id="qt" v-model="queueTemp" inputmode="decimal" placeholder="36.6"
+               class="sc-input text-2xl h-14 tnum" @keyup.enter="saveQueueTemp" />
+
+        <div class="flex gap-2 mt-4">
+          <button class="sc-btn-primary flex-1 h-12" :disabled="busy || !queueTemp" @click="saveQueueTemp">
+            {{ tempIdx + 1 < tempQueue.length ? tt('kiosk.saveAndNext') : tt('common.save') }}
+          </button>
+          <button class="sc-btn-secondary h-12" :disabled="busy" @click="nextInQueue">{{ tt('kiosk.skip') }}</button>
+        </div>
+        <button class="sc-btn-ghost w-full mt-2 h-9 text-[13px]" @click="closeQueue">{{ tt('kiosk.finishLater') }}</button>
+      </div>
+    </div>
+</div>
 </template>
