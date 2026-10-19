@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs'
 import { requireAdmin, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
+import { resolveScope } from '~~/server/utils/centre'
 import { record, maskId } from '~~/server/utils/audit'
 import { buildRoundTrip } from '~~/server/services/xlsx'
 import { getSetting } from '~~/server/utils/settings'
@@ -76,7 +77,21 @@ export default defineEventHandler(async (event) => {
     }))
   } else if (report === 'staff') {
     title = 'Staff'
-    const users = await prisma.user.findMany({ where: { role: { in: ['ADMIN', 'TEACHER'] }, deleted_at: null }, include: { teaching: { include: { classroom: true } } } })
+    // Staff are group-level, so the branch filter is explicit: an admin exports the
+    // people at their own branches, and only those branches' classroom names.
+    const scope = await resolveScope(event)
+    const users = await prisma.user.findMany({
+      where: {
+        role: { in: ['SUPER_ADMIN', 'ADMIN', 'TEACHER'] }, deleted_at: null,
+        ...(scope.kind === 'all' ? {} : { centres: { some: { centre_id: { in: scope.ids } } } }),
+      },
+      include: {
+        teaching: {
+          include: { classroom: true },
+          ...(scope.kind === 'all' ? {} : { where: { classroom: { centre_id: { in: scope.ids } } } }),
+        },
+      },
+    })
     rows = users.map(u => ({
       Name: u.full_name, Email: u.email, Phone: u.phone, Role: u.role, Status: u.status,
       IC: unmasked ? u.ic_number : maskId(u.ic_number),

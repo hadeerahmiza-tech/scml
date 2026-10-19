@@ -1,5 +1,6 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
+import { resolveScope, assertInScope } from '~~/server/utils/centre'
 import { record } from '~~/server/utils/audit'
 import { notify, parentsForChild } from '~~/server/services/notify'
 import { nextReceiptNo } from '~~/server/services/billing'
@@ -12,6 +13,8 @@ export default defineEventHandler(async (event) => {
     where: { id: Number(id) }, include: { invoice: { include: { child: true } } },
   })
   if (!payment) throw createError({ statusCode: 404, message: 'That payment was not found.' })
+  // The branch lives on the invoice, so it has to be checked by hand here.
+  assertInScope(await resolveScope(event), payment.invoice.centre_id)
   if (payment.status !== 'PENDING') throw createError({ statusCode: 400, message: 'That payment has already been decided.' })
 
   if (approve) {

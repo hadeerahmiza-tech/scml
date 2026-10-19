@@ -1,10 +1,16 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
+import { resolveScope, centreWhere } from '~~/server/utils/centre'
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
   const status = String(getQuery(event).status || 'PENDING')
+  const scope = await resolveScope(event)
   const rows = await prisma.payment.findMany({
-    where: status === 'ALL' ? {} : { status: status as any },
+    where: {
+      ...(status === 'ALL' ? {} : { status: status as any }),
+      // A payment hangs off an invoice, which is where its branch lives.
+      invoice: { ...centreWhere(scope) },
+    },
     orderBy: { id: 'desc' }, take: 200,
     include: { invoice: { include: { child: true } } },
   })

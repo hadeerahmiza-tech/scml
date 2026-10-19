@@ -1,5 +1,6 @@
 import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
+import { resolveScope, assertInScope } from '~~/server/utils/centre'
 import { deleteFile } from '~~/server/services/storage'
 import { record } from '~~/server/utils/audit'
 
@@ -10,6 +11,8 @@ export default defineEventHandler(async (event) => {
     where: { id: Number(photoId) }, include: { file: true, activity: true },
   })
   if (!photo) throw createError({ statusCode: 404, message: 'That photo was not found.' })
+  // The branch is on the activity, not the photo.
+  assertInScope(await resolveScope(event), photo.activity.centre_id)
 
   await prisma.activityPhoto.delete({ where: { id: photo.id } })
   await deleteFile(photo.file.path, photo.file.url)

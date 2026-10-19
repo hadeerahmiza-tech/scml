@@ -84,6 +84,20 @@ export async function resolveScope(event: H3Event): Promise<CentreScope> {
   return scope
 }
 
+/**
+ * A `where` fragment confining a branch-carrying relation to this request's branches.
+ *
+ * For the queries the client extension cannot reach: it only sees the top-level
+ * operation, so a query that starts on an unscoped model — a payment, a memo, a
+ * guardian — and reaches a child or an invoice through `include` is filtered here or not
+ * at all. Spread it into the relation's own `where`:
+ *
+ *     where: { deleted_at: null, child: { ...centreWhere(scope) } }
+ */
+export function centreWhere(scope: CentreScope) {
+  return scope.kind === 'all' ? {} : { centre_id: { in: scope.ids } }
+}
+
 /** The single branch a write belongs to, or null when that is ambiguous. */
 export function singleCentre(scope: CentreScope): number | null {
   return scope.kind === 'some' && scope.ids.length === 1 ? scope.ids[0] : null

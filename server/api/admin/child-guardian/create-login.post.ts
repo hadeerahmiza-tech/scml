@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
+import { resolveScope, assertInScope } from '~~/server/utils/centre'
 import { record } from '~~/server/utils/audit'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -16,6 +17,8 @@ export default defineEventHandler(async (event) => {
 
   const guardian = await prisma.childGuardian.findUnique({ where: { id }, include: { child: true } })
   if (!guardian) throw createError({ statusCode: 404, message: 'That contact was not found.' })
+  // ChildGuardian carries no branch; the child it belongs to does.
+  assertInScope(await resolveScope(event), guardian.child.centre_id)
   if (guardian.user_id) throw createError({ statusCode: 400, message: `${guardian.name} already has a login.` })
 
   const email = String(b.email || guardian.email || '').trim().toLowerCase()

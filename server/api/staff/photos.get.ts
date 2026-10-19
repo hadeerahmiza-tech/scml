@@ -1,10 +1,15 @@
 import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
+import { resolveScope, centreWhere } from '~~/server/utils/centre'
 export default defineEventHandler(async (event) => {
   requireStaff(event)
   const activityId = Number(getQuery(event).activityId)
+  const scope = await resolveScope(event)
   const photos = await prisma.activityPhoto.findMany({
-    where: activityId ? { activity_id: activityId } : {},
+    where: {
+      ...(activityId ? { activity_id: activityId } : {}),
+      activity: { ...centreWhere(scope) },
+    },
     orderBy: { id: 'desc' }, take: 120,
     include: { activity: true, tags: { include: { child: true } } },
   })
