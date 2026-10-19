@@ -1,7 +1,7 @@
 import { requireParent } from '~~/server/utils/scope'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import { notify } from '~~/server/services/notify'
+import { notify, adminsFor } from '~~/server/services/notify'
 
 /**
  * The third way a child reaches the system: the parent fills in their own details.
@@ -21,8 +21,21 @@ export default defineEventHandler(async (event) => {
   const dob = new Date(b.dob)
   if (dob > new Date()) throw createError({ statusCode: 400, message: 'Date of birth cannot be in the future.' })
 
+  // There is no classroom yet to take a branch from, so a sibling decides it, and a
+  // family new to us says which centre they are applying to. Not checked against the
+  // parent's own scope: a new family legitimately has no branch yet.
+  const sibling = await prisma.child.findFirst({
+    where: { guardians: { some: { user_id: actor.id } }, deleted_at: null },
+    select: { centre_id: true },
+  })
+  const centreId = sibling?.centre_id ?? (b.centre_id ? Number(b.centre_id) : null)
+  if (!centreId) throw createError({ statusCode: 400, message: 'Choose which centre you are applying to.' })
+  const centre = await prisma.centre.findFirst({ where: { id: centreId, is_active: true } })
+  if (!centre) throw createError({ statusCode: 400, message: 'That centre is not taking registrations.' })
+
   const child = await prisma.child.create({
     data: {
+      centre_id: centreId,
       full_name: String(b.full_name).trim(),
       nickname: b.nickname?.trim() || String(b.full_name).trim().split(' ')[0],
       mykid_no: String(b.mykid_no).trim(), dob, gender: b.gender,
@@ -51,8 +64,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const admins = await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE', deleted_at: null } })
-  await notify(admins.map((a) => a.id), {
+  await notify(await adminsFor(child.centre_id), {
     title: `New child to place — ${child.full_name}`,
     body: `${actor.full_name} registered their child. Assign a classroom to finish enrolment.`,
     link: '/admin/approvals', kind: 'APPROVAL', entity: 'Child', entityId: child.id,

@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   if (approve) {
     const paid = Number(payment.invoice.paid_amount) + Number(payment.amount)
     const total = Number(payment.invoice.total)
-    const receipt = await nextReceiptNo(payment.invoice.period_year)
+    const receipt = await nextReceiptNo(payment.invoice.period_year, payment.invoice.centre_id)
     await prisma.$transaction([
       prisma.payment.update({
         where: { id: payment.id },

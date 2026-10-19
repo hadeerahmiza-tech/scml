@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   }))
 
   await prisma.importBatch.update({ where: { id }, data: { status: 'COMMITTING', mode } })
-  const { created, updated } = await commitRows(entity, id, rows, mode)
+  const { created, updated } = await commitRows(entity, id, rows, mode, batch.centre_id)
 
   for (const r of rows) {
     if (r.target_id) {

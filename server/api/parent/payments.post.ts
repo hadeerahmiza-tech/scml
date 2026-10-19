@@ -1,7 +1,7 @@
 import { requireParent, assertMyChild } from '~~/server/utils/scope'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import { notify } from '~~/server/services/notify'
+import { notify, adminsFor } from '~~/server/services/notify'
 
 /** "I have paid" — the parent reports a transfer they made elsewhere; admin verifies. */
 export default defineEventHandler(async (event) => {
@@ -24,8 +24,7 @@ export default defineEventHandler(async (event) => {
       status: 'PENDING', submitted_by: actor.id,
     },
   })
-  const admins = await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE' } })
-  await notify(admins.map((a) => a.id), {
+  await notify(await adminsFor(invoice.centre_id), {
     title: `Payment to verify — ${invoice.invoice_no}`,
     body: `${actor.full_name} reported RM ${Number(b.amount).toFixed(2)} for ${invoice.child.full_name}.`,
     link: '/admin/payments', kind: 'PAYMENT', entity: 'Payment', entityId: p.id,

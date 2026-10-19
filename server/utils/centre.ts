@@ -1,0 +1,100 @@
+import type { H3Event } from 'h3'
+import { readActor } from './auth'
+import { rawPrisma } from './prisma.unscoped'
+
+/**
+ * Which branches the current request is allowed to touch.
+ *
+ * `all` is a super admin, or a device scoped by its own branch having already narrowed
+ * things. `some` with an empty list sees nothing, which is the safe answer for a staff
+ * account nobody has assigned to a branch yet.
+ */
+export type CentreScope = { kind: 'all' } | { kind: 'some'; ids: number[] }
+
+/**
+ * The models that carry `centre_id` and are therefore filtered automatically.
+ * Keyed by Prisma's model name. Anything hanging off a child or classroom derives its
+ * branch through that parent and is deliberately absent.
+ */
+export const SCOPED_MODELS = new Set([
+  'Child', 'Classroom', 'Attendance', 'Device',
+  'ImportBatch', 'FeePlan', 'Invoice', 'Incident', 'Activity',
+])
+
+/** Set explicitly where the branch comes from something other than a signed-in person. */
+export function setScope(event: H3Event, scope: CentreScope) {
+  event.context.centreScope = scope
+}
+
+export function peekScope(event: H3Event): CentreScope | undefined {
+  return event.context.centreScope
+}
+
+/**
+ * A parent's branches are their children's, derived rather than stored, so nothing falls
+ * out of step when a child moves. Read on the raw client: `Child` is itself filtered, so
+ * going through the wrapped client here would recurse.
+ */
+async function centresOfMyChildren(userId: number): Promise<number[]> {
+  const rows = await rawPrisma.childGuardian.findMany({
+    where: { user_id: userId, child: { deleted_at: null } },
+    select: { child: { select: { centre_id: true } } },
+  })
+  return [...new Set(rows.map((r) => r.child.centre_id))]
+}
+
+async function centresOfStaff(userId: number): Promise<number[]> {
+  const rows = await rawPrisma.userCentre.findMany({
+    where: { user_id: userId },
+    select: { centre_id: true },
+  })
+  return rows.map((r) => r.centre_id)
+}
+
+/**
+ * Resolve once per request and cache on the event.
+ *
+ * Staff and parent scopes are kept apart on purpose. Someone can be both — a teacher
+ * whose own child attends the centre — and if the two were merged, a teacher whose child
+ * is enrolled at the other branch would start seeing that branch's children on staff
+ * screens. Which hat they are wearing is taken from the path: the parent area derives
+ * branches from their children, everything else from their staff memberships.
+ */
+export async function resolveScope(event: H3Event): Promise<CentreScope> {
+  const cached = event.context.centreScope as CentreScope | undefined
+  if (cached) return cached
+
+  const actor = readActor(event)
+  if (!actor)
+    throw new Error(
+      'A branch-scoped query ran with nobody signed in and no branch set. ' +
+      'If this is deliberately cross-branch, use allCentres(reason) from prisma.unscoped.',
+    )
+
+  let scope: CentreScope
+  if (actor.role === 'SUPER_ADMIN') {
+    scope = { kind: 'all' }
+  } else if (event.path?.startsWith('/api/parent') || actor.role === 'PARENT') {
+    scope = { kind: 'some', ids: await centresOfMyChildren(actor.id) }
+  } else {
+    scope = { kind: 'some', ids: await centresOfStaff(actor.id) }
+  }
+
+  event.context.centreScope = scope
+  return scope
+}
+
+/** The single branch a write belongs to, or null when that is ambiguous. */
+export function singleCentre(scope: CentreScope): number | null {
+  return scope.kind === 'some' && scope.ids.length === 1 ? scope.ids[0] : null
+}
+
+export function isInScope(scope: CentreScope, centreId: number): boolean {
+  return scope.kind === 'all' || scope.ids.includes(centreId)
+}
+
+/** Refuse to act on a branch this request has no business in. */
+export function assertInScope(scope: CentreScope, centreId: number) {
+  if (!isInScope(scope, centreId))
+    throw createError({ statusCode: 403, message: 'That belongs to another branch.' })
+}

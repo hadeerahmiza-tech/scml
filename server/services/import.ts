@@ -61,7 +61,7 @@ export async function readSheet(source: string | Buffer) {
 }
 
 /** Validate every row before anything is written. */
-export async function validateRows(entity: string, headers: string[], rows: { number: number; values: any[] }[]) {
+export async function validateRows(entity: string, headers: string[], rows: { number: number; values: any[] }[], centreId: number) {
   const { map } = mapHeaders(headers, entity)
   const out: Parsed[] = []
   const seenKeys = new Map<string, number>()
@@ -123,7 +123,7 @@ export async function validateRows(entity: string, headers: string[], rows: { nu
 
     // ---- create vs update vs unchanged ----
     if (!errors.length && key) {
-      const existing = await findExisting(entity, parsed)
+      const existing = await findExisting(entity, parsed, centreId)
       if (existing) {
         const changes: Record<string, [any, any]> = {}
         for (const [k, v] of Object.entries(parsed)) {
@@ -166,14 +166,15 @@ function suggest(input: string, options: string[]) {
   return bestScore > 0.6 ? best : null
 }
 
-async function findExisting(entity: string, parsed: any) {
+async function findExisting(entity: string, parsed: any, centreId: number) {
+  // MyKid and email are unique across the group; a classroom name only within a branch.
   if (entity === 'children') return prisma.child.findUnique({ where: { mykid_no: parsed.mykid_no } })
   if (entity === 'staff') return prisma.user.findUnique({ where: { email: parsed.email } })
-  return prisma.classroom.findUnique({ where: { name: parsed.name } })
+  return prisma.classroom.findFirst({ where: { name: parsed.name, centre_id: centreId } })
 }
 
 /** Commit the batch. Upserts only — nothing is ever deleted. */
-export async function commitRows(entity: string, batchId: number, rows: Parsed[], mode: string) {
+export async function commitRows(entity: string, batchId: number, rows: Parsed[], mode: string, centreId: number) {
   const usable = rows.filter(r => r.verdict === 'CREATE' || r.verdict === 'UPDATE')
   if (mode === 'ALL_OR_NOTHING' && rows.some(r => r.verdict === 'ERROR'))
     throw createError({ statusCode: 400, message: 'The file has errors and "all or nothing" was chosen. Nothing was imported.' })
@@ -183,7 +184,12 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
     const p = r.parsed
     if (entity === 'classrooms') {
       const data: any = { name: p.name, program: p.program, capacity: p.capacity, notes: p.notes ?? undefined, import_batch_id: batchId }
-      const rec = await prisma.classroom.upsert({ where: { name: p.name }, update: strip(data), create: data })
+      // Not an upsert: the name is unique per branch, so there is no single unique key
+      // to upsert on.
+      const found = await prisma.classroom.findFirst({ where: { name: p.name, centre_id: centreId } })
+      const rec = found
+        ? await prisma.classroom.update({ where: { id: found.id }, data: strip(data) })
+        : await prisma.classroom.create({ data: { ...data, centre_id: centreId } })
       r.target_type = 'Classroom'; r.target_id = rec.id
     } else if (entity === 'staff') {
       const data: any = {
@@ -199,7 +205,7 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
       r.target_type = 'User'; r.target_id = rec.id
       if (p.assigned_classrooms) {
         for (const nm of String(p.assigned_classrooms).split(';').map((s: string) => s.trim()).filter(Boolean)) {
-          const room = await prisma.classroom.findUnique({ where: { name: nm } })
+          const room = await prisma.classroom.findFirst({ where: { name: nm, centre_id: centreId } })
           if (room) await prisma.classTeacher.upsert({
             where: { classroom_id_user_id: { classroom_id: room.id, user_id: rec.id } },
             update: {}, create: { classroom_id: room.id, user_id: rec.id },
@@ -217,7 +223,10 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
         school_session: p.school_session ?? undefined, transport_mode: p.transport_mode ?? undefined,
         import_batch_id: batchId,
       }
-      const rec = await prisma.child.upsert({ where: { mykid_no: p.mykid_no }, update: strip(data), create: data })
+      const rec = await prisma.child.upsert({
+        where: { mykid_no: p.mykid_no }, update: strip(data),
+        create: { ...data, centre_id: centreId },
+      })
       r.target_type = 'Child'; r.target_id = rec.id
       await upsertGuardians(rec.id, p)
     }

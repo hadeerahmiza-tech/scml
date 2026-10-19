@@ -15,8 +15,9 @@ export default defineEventHandler(async (event) => {
   if (!room) throw createError({ statusCode: 404, message: 'Classroom not found.' })
 
   const name = b.name.trim()
-  if (name !== room.name && await prisma.classroom.findUnique({ where: { name } }))
-    throw createError({ statusCode: 409, message: `A classroom called "${name}" already exists.` })
+  // Unique within the branch, so the clash check has to be scoped to it too.
+  if (name !== room.name && await prisma.classroom.findFirst({ where: { name, centre_id: room.centre_id } }))
+    throw createError({ statusCode: 409, message: `A classroom called "${name}" already exists at this branch.` })
 
   const teacherIds: number[] = Array.isArray(b.teacherIds) ? b.teacherIds.map(Number) : []
   const after = await prisma.$transaction(async (tx) => {

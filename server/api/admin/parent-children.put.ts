@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
 
   const parent = await prisma.user.findUnique({ where: { id: parentId } })
   if (!parent) throw createError({ statusCode: 404, message: 'Parent not found.' })
-  if (parent.role === 'ADMIN' || parent.role === 'TEACHER') throw createError({ statusCode: 403, message: 'Only parents can be linked to children.' })
+  if (parent.role !== 'PARENT') throw createError({ statusCode: 403, message: 'Only parents can be linked to children.' })
 
   const current = await prisma.childGuardian.findMany({ where: { user_id: parentId } })
   const currentChildIds = current.map(c => c.child_id)

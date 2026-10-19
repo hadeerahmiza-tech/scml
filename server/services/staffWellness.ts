@@ -2,7 +2,7 @@ import { prisma } from '../utils/prisma'
 import { today, feverThreshold } from './attendance'
 import { firstName } from '../utils/time'
 import { pickGreeting } from './greeting'
-import { notify } from './notify'
+import { notify, adminsFor, centresOfUser } from './notify'
 import type { CaptureMethod } from '@prisma/client'
 
 /**
@@ -63,8 +63,7 @@ export async function recordStaffTemperature(opts: { checkId: number; celsius: n
   const greeting = is_fever ? undefined : await pickGreeting(display_name, opts.celsius)
 
   if (is_fever) {
-    const admins = await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE', deleted_at: null } })
-    await notify(admins.map((a) => a.id), {
+    await notify(await adminsFor(await centresOfUser(check.user_id)), {
       title: `Fever — ${check.user.full_name}`,
       body: `${opts.celsius.toFixed(1)} °C recorded at check-in.`,
       kind: 'URGENT', entity: 'StaffWellnessCheck', entityId: check.id,

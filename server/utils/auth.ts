@@ -27,5 +27,24 @@ export function requireRole(event: H3Event, roles: string[]) {
   return actor
 }
 
-export const requireAdmin = (e: H3Event) => requireRole(e, ['ADMIN'])
-export const requireStaff = (e: H3Event) => requireRole(e, ['ADMIN', 'TEACHER'])
+/**
+ * A super admin is an admin everywhere, so it belongs in both of these. Without it here
+ * every one of the ~130 admin endpoints would answer 403 to the person who owns the
+ * group. What a super admin additionally gets is reach across branches, which comes from
+ * their branch scope rather than from a separate gate.
+ */
+export const requireAdmin = (e: H3Event) => requireRole(e, ['SUPER_ADMIN', 'ADMIN'])
+export const requireStaff = (e: H3Event) => requireRole(e, ['SUPER_ADMIN', 'ADMIN', 'TEACHER'])
+
+/** Group-wide acts only: branches, promoting a super admin, erasing billed records. */
+export const requireSuperAdmin = (e: H3Event) => requireRole(e, ['SUPER_ADMIN'])
+
+export const isSuperAdmin = (actor: { role: string }) => actor.role === 'SUPER_ADMIN'
+
+/**
+ * True for both tiers of admin — use this rather than comparing a role to 'ADMIN'.
+ * A bare `role === 'ADMIN'` silently excludes the group owner, which is how a super
+ * admin ends up unable to see a phone number or export a report.
+ */
+export const isAdmin = (actor: { role: string }) =>
+  actor.role === 'ADMIN' || actor.role === 'SUPER_ADMIN'

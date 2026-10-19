@@ -2,13 +2,24 @@ import { prisma } from '../utils/prisma'
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
-export async function nextInvoiceNo(year: number) {
-  const n = await prisma.invoice.count({ where: { period_year: year } })
-  return `SC-INV-${year}-${String(n + 1).padStart(4, '0')}`
+/**
+ * Each branch numbers its own invoices, prefixed with its code — KPKM-INV-2026-0001 —
+ * so a number is traceable to where it was issued. The count is filtered by branch
+ * explicitly: a super admin's scope spans every branch, and relying on the ambient
+ * filter would make the sequence depend on who happened to run the billing.
+ */
+export async function nextInvoiceNo(year: number, centreId: number) {
+  const centre = await prisma.centre.findUnique({ where: { id: centreId }, select: { code: true } })
+  const n = await prisma.invoice.count({ where: { period_year: year, centre_id: centreId } })
+  return `${centre?.code ?? 'SC'}-INV-${year}-${String(n + 1).padStart(4, '0')}`
 }
-export async function nextReceiptNo(year: number) {
-  const n = await prisma.payment.count({ where: { receipt_no: { not: null } } })
-  return `SC-RCP-${year}-${String(n + 1).padStart(4, '0')}`
+
+export async function nextReceiptNo(year: number, centreId: number) {
+  const centre = await prisma.centre.findUnique({ where: { id: centreId }, select: { code: true } })
+  const n = await prisma.payment.count({
+    where: { receipt_no: { not: null }, invoice: { centre_id: centreId } },
+  })
+  return `${centre?.code ?? 'SC'}-RCP-${year}-${String(n + 1).padStart(4, '0')}`
 }
 
 /** Every plan that applies to this child — a child-specific fee always applies; a classroom/program
@@ -65,7 +76,8 @@ export async function generateInvoices(year: number, month: number, commit: bool
       const due = new Date(Date.UTC(year, month - 1, 10))
       await prisma.invoice.create({
         data: {
-          invoice_no: await nextInvoiceNo(year), child_id: child.id,
+          invoice_no: await nextInvoiceNo(year, child.centre_id), child_id: child.id,
+          centre_id: child.centre_id,
           period_month: month, period_year: year, issued_on: issued, due_on: due,
           subtotal: total, total, status: 'UNPAID', created_by: userId,
           items: { create: matched.map((p) => ({

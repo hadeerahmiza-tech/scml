@@ -1,4 +1,4 @@
-import { readActor } from '~~/server/utils/auth'
+import { readActor, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { myClassroomIds } from '~~/server/utils/scope'
 import { today } from '~~/server/services/attendance'
@@ -29,9 +29,9 @@ export default defineEventHandler(async (event) => {
     prisma.parentMemo.count({ where: memoWhere }),
     // an incident nobody has acknowledged yet
     prisma.incident.count({ where: { deleted_at: null, parties: { some: { acknowledged_at: null } } } }),
-    actor.role === 'ADMIN' ? prisma.child.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
-    actor.role === 'ADMIN' ? prisma.payment.count({ where: { status: 'PENDING' } }) : 0,
-    actor.role === 'ADMIN' ? prisma.announcement.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
+    isAdmin(actor) ? prisma.child.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
+    isAdmin(actor) ? prisma.payment.count({ where: { status: 'PENDING' } }) : 0,
+    isAdmin(actor) ? prisma.announcement.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
     prisma.attendance.count({ where: { date: today(), check_in_at: { not: null }, check_out_at: null, temperatures: { none: {} } } }),
   ])
   return { memos, incidents, approvals, payments, announcements, needTemp }

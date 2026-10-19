@@ -1,4 +1,4 @@
-import { requireStaff } from '~~/server/utils/auth'
+import { requireStaff, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { canSeeContact, guardianFor, pickupFor } from '~~/server/utils/visibility'
 import { maskId } from '~~/server/utils/audit'
@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
     },
   })
   // An admin may still open a deactivated child's profile (e.g. to reactivate them).
-  if (!child || (child.deleted_at && actor.role !== 'ADMIN')) throw createError({ statusCode: 404, message: 'Child not found.' })
+  if (!child || (child.deleted_at && !isAdmin(actor))) throw createError({ statusCode: 404, message: 'Child not found.' })
 
   const [careToday, recentActivities, openMemos] = await Promise.all([
     prisma.careLog.findMany({ where: { child_id: id, deleted_at: null }, orderBy: { at: 'desc' }, take: 8 }),

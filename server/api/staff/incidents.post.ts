@@ -35,8 +35,15 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // The incident belongs to the branch the children are enrolled at. Children from two
+  // branches cannot be in one incident — they are never in the same room.
+  const centreIds = [...new Set(children.map((c) => c.centre_id))]
+  if (centreIds.length > 1)
+    throw createError({ statusCode: 400, message: 'Those children are at different branches.' })
+
   const incident = await prisma.incident.create({
     data: {
+      centre_id: centreIds[0],
       type: b.type || 'OTHER', severity: b.severity || 'MINOR',
       happened_at: b.happenedAt ? new Date(b.happenedAt) : new Date(),
       location: b.location || null, description: b.description.trim(),

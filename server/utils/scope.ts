@@ -28,7 +28,10 @@ export async function assertMyChild(userId: number, childId: number) {
  * this — otherwise a teacher sees children who are not in their care.
  */
 export async function myClassroomIds(actor: { id: number; role: string }) {
-  if (actor.role === 'ADMIN') return null            // null means "no restriction"
+  // null means "no restriction" — within the branches the request can see, which the
+  // Prisma client narrows separately. A super admin must be here too, or they fall
+  // through to the teacher branch and see only classrooms they personally teach: none.
+  if (actor.role === 'ADMIN' || actor.role === 'SUPER_ADMIN') return null
   const mine = await prisma.classTeacher.findMany({
     where: { user_id: actor.id }, select: { classroom_id: true },
   })

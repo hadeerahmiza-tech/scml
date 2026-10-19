@@ -29,6 +29,9 @@ export default defineEventHandler(async (event) => {
     data: {
       full_name: b.full_name.trim(), nickname: b.nickname?.trim() || b.full_name.trim().split(' ')[0],
       mykid_no: b.mykid_no, dob, gender: b.gender, program: room.program, classroom_id: room.id,
+      // Taken from the classroom rather than from whoever is signed in, so a super admin
+      // can enrol at either branch and nobody can place a child in another branch's room.
+      centre_id: room.centre_id,
       enrolled_on: b.enrolled_on ? new Date(b.enrolled_on) : new Date(),
       status: 'ACTIVE', nfc_uid: b.nfc_uid || null, photo_consent: !!b.photo_consent,
       allergies: b.allergies || null, medical_notes: b.medical_notes || null,

@@ -114,7 +114,7 @@ export async function handleScan(opts: {
           data: { check_in_at: new Date(), check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null, absent_reason: null },
         })
       : await prisma.attendance.create({
-          data: { child_id: child.id, date, check_in_at: new Date(), check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null },
+          data: { child_id: child.id, centre_id: child.centre_id, date, check_in_at: new Date(), check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null },
         })
     return {
       result: 'NEED_TEMP' as ScanResult, attendance_id: att.id, child: pub(child),

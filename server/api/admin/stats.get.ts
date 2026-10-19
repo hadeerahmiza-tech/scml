@@ -1,4 +1,4 @@
-import { requireAdmin } from '~~/server/utils/auth'
+import { requireAdmin, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { today } from '~~/server/services/attendance'
 
@@ -60,7 +60,7 @@ export default defineEventHandler(async (event) => {
       notArrived: children.length - present - out - absent,
       newMemos: memos, pendingPayments: pendingPay,
     },
-    finance: actor.role === 'ADMIN' ? {
+    finance: isAdmin(actor) ? {
       billed: invoices.filter((i) => i.status !== 'CANCELLED').reduce((s, i) => s + Number(i.total), 0),
       collected: invoices.filter((i) => i.status !== 'CANCELLED').reduce((s, i) => s + Number(i.paid_amount), 0),
       outstanding: invoices.filter((i) => !['PAID', 'CANCELLED'].includes(i.status))

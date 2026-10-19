@@ -2,6 +2,7 @@ import { putFile } from '~~/server/services/storage'
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { readSheet, mapHeaders, validateRows } from '~~/server/services/import'
+import { resolveScope, singleCentre, assertInScope } from '~~/server/utils/centre'
 import { ENTITIES } from '~~/server/services/importSpec'
 import { record } from '~~/server/utils/audit'
 
@@ -26,11 +27,19 @@ export default defineEventHandler(async (event) => {
   const stored = await putFile(name, file.data, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   const path = stored.url || name
 
+  // A spreadsheet is imported into one branch. Someone who covers a single branch gets
+  // it filled in; a super admin has to say which.
+  const scope = await resolveScope(event)
+  const asked = Number(parts.find((p) => p.name === 'centre_id')?.data.toString() || 0)
+  const centreId = asked || singleCentre(scope)
+  if (!centreId) throw createError({ statusCode: 400, message: 'Choose which branch to import into.' })
+  assertInScope(scope, centreId)
+
   const batch = await prisma.importBatch.create({
     data: {
       entity: entity.toUpperCase() === 'CHILDREN' ? 'CHILD' : entity.toUpperCase() === 'STAFF' ? 'STAFF' : 'CLASSROOM',
       status: 'VALIDATING', file_name: file.filename || name, file_path: path,
-      file_size: file.data.length, uploaded_by: actor.id,
+      file_size: file.data.length, uploaded_by: actor.id, centre_id: centreId,
     },
   })
 
@@ -49,7 +58,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const parsed = await validateRows(entity, headers, rows)
+  const parsed = await validateRows(entity, headers, rows, centreId)
   await prisma.importRow.createMany({
     data: parsed.map(p => ({
       batch_id: batch.id, row_number: p.row_number, verdict: p.verdict,

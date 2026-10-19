@@ -1,4 +1,5 @@
 import { maskId } from './audit'
+import { isAdmin } from './auth'
 
 /**
  * Teachers care for children; they do not contact families. Contact details and
@@ -6,7 +7,7 @@ import { maskId } from './audit'
  * Redacting here rather than hiding in the template means it is not in the payload
  * at all — a teacher cannot read it out of the network tab.
  */
-export const canSeeContact = (actor: { role: string }) => actor.role === 'ADMIN'
+export const canSeeContact = (actor: { role: string }) => isAdmin(actor)
 
 export const HIDDEN = null
 

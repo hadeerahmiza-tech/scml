@@ -6,6 +6,9 @@ export default defineNuxtConfig({
     preset: process.env.VERCEL ? 'vercel' : undefined,
     // sharp and the Prisma engine are native; keep them out of the bundler
     externals: { external: ['sharp', '@prisma/client', '.prisma/client'] },
+    // Lets the Prisma branch filter reach the current request from inside the client
+    // extension, and from the service modules that are never handed the event.
+    experimental: { asyncContext: true },
   },
   css: ['~/assets/css/main.css'],
   runtimeConfig: {

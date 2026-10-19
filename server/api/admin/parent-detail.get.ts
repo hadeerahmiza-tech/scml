@@ -1,19 +1,45 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { maskId } from '~~/server/utils/audit'
+import { resolveScope } from '~~/server/utils/centre'
 
-/** Admin only — this is the screen that carries a family's contact details. */
+/**
+ * Admin only — this is the screen that carries a family's contact details.
+ *
+ * `User` is group-level and so carries no centre_id, which means the Prisma client
+ * cannot narrow anything here: every branch filter below is written by hand. Reaching
+ * for somebody at another branch has to 404 rather than answer.
+ */
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
   const id = Number(getQuery(event).id)
+  const scope = await resolveScope(event)
+  const all = scope.kind === 'all'
+  const mine = { centre_id: { in: all ? [] : scope.ids } }
+
   const user = await prisma.user.findUnique({
     where: { id },
     include: {
-      guardianships: { include: { child: { include: { classroom: true } } } },
-      teaching: { include: { classroom: true } },
+      guardianships: {
+        include: { child: { include: { classroom: true } } },
+        ...(all ? {} : { where: { child: mine } }),
+      },
+      teaching: {
+        include: { classroom: true },
+        ...(all ? {} : { where: { classroom: mine } }),
+      },
+      centres: true,
     },
   })
   if (!user) throw createError({ statusCode: 404, message: 'Person not found.' })
+
+  // Visible only through a shared branch: a staff membership, or a child enrolled at one
+  // of mine. Without this a branch admin could read any family in the group by id.
+  if (!all) {
+    const reachable =
+      user.centres.some((c) => scope.ids.includes(c.centre_id)) || user.guardianships.length > 0
+    if (!reachable) throw createError({ statusCode: 404, message: 'Person not found.' })
+  }
 
   const childIds = user.guardianships.map((g) => g.child_id)
   const [invoices, memos] = await Promise.all([

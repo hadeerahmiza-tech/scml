@@ -499,6 +499,9 @@ model LearningDomain {
 
 model Activity {
   id           Int                   @id @default(autoincrement())
+  /// Carried rather than derived: classroom_id is optional, so a centre-wide activity
+  /// has no classroom to take its branch from.
+  centre_id    Int
   scope        ActivityScope         @default(CLASS)
   classroom_id Int?
   child_id     Int?
@@ -513,12 +516,14 @@ model Activity {
   deleted_at   DateTime?
   classroom    Classroom?            @relation(fields: [classroom_id], references: [id])
   child        Child?                @relation(fields: [child_id], references: [id])
+  centre       Centre                @relation(fields: [centre_id], references: [id])
   domains      ActivityDomain[]
   participants ActivityParticipant[]
   photos       ActivityPhoto[]
 
   @@index([date])
   @@index([classroom_id, date])
+  @@index([centre_id])
 }
 
 model ActivityDomain {
@@ -594,6 +599,9 @@ model Announcement {
   rejection_reason String?            @db.Text
   is_banner        Boolean            @default(false)
   pinned           Boolean            @default(false)
+  /// Explicit rather than inferred from an empty `centres`, so that reaching every
+  /// branch can never be the accidental result of a failed insert. Super admin only.
+  is_group_wide    Boolean            @default(false)
   starts_on        DateTime?          @db.Date
   ends_on          DateTime?          @db.Date
   created_by       Int
@@ -601,8 +609,21 @@ model Announcement {
   deleted_at       DateTime?
   classroom        Classroom?         @relation(fields: [classroom_id], references: [id])
   reads            AnnouncementRead[]
+  centres          AnnouncementCentre[]
 
   @@index([created_at])
+}
+
+/// Which branches a newsletter was sent to. Empty when is_group_wide is set.
+model AnnouncementCentre {
+  id              Int          @id @default(autoincrement())
+  announcement_id Int
+  centre_id       Int
+  announcement    Announcement @relation(fields: [announcement_id], references: [id], onDelete: Cascade)
+  centre          Centre       @relation(fields: [centre_id], references: [id], onDelete: Cascade)
+
+  @@unique([announcement_id, centre_id])
+  @@index([centre_id])
 }
 
 model AnnouncementRead {
@@ -901,9 +922,11 @@ model Centre {
   devices        Device[]
   import_batches ImportBatch[]
   incidents      Incident[]
+  activities     Activity[]
   audit_logs     AuditLog[]
   staff          UserCentre[]
   settings       CentreSetting[]
+  announcements  AnnouncementCentre[]
 }
 
 /// Which branches a staff member works at. A teacher can hold several; an admin can
