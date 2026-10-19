@@ -22,16 +22,53 @@ watchEffect(() => {
   if (f.primary_parent === 'FATHER' && !fatherFilled.value && motherFilled.value) f.primary_parent = 'MOTHER'
 })
 const busy = ref(false); const err = ref('')
+const { t: tt } = useLang()
+
+/**
+ * A MyKid that belongs to a deactivated child used to be a dead end: the server refused
+ * the registration and named a child who appears nowhere in the list. It now says the
+ * record can be brought back, and this offers to do it rather than asking the office to
+ * invent a different number.
+ */
+const reactivatable = ref(null)   // { kind, id, name } from the server's 409
+const reactivating = ref(false)
+
 async function save() {
-  err.value=''; busy.value=true
-  try { const r = await $fetch('/api/admin/children', { method:'POST', body:{...f} }); emit('saved', r) }
-  catch(e){ err.value = e?.data?.message || 'Could not save.' }
-  finally { busy.value=false }
+  err.value = ''; reactivatable.value = null; busy.value = true
+  try {
+    const r = await $fetch('/api/admin/children', { method: 'POST', body: { ...f } })
+    emit('saved', r)
+  } catch (e) {
+    // createError's payload sits under e.data; its own `data` is one level deeper.
+    const offer = e?.data?.data ?? e?.data
+    if (offer?.reactivatable) reactivatable.value = offer
+    err.value = e?.data?.message || 'Could not save.'
+  } finally { busy.value = false }
+}
+
+async function reactivate() {
+  if (!reactivatable.value) return
+  reactivating.value = true
+  try {
+    await $fetch('/api/admin/children/status', {
+      method: 'PUT', body: { id: reactivatable.value.id, active: true },
+    })
+    // Hand the caller the child that is now live again, so it can be opened and corrected.
+    emit('saved', { id: reactivatable.value.id, reactivated: true, name: reactivatable.value.name })
+  } catch (e) { err.value = e?.data?.message || tt('reactivate.failed') }
+  finally { reactivating.value = false }
 }
 </script>
 <template>
   <div class="space-y-4">
     <p v-if="err" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ err }}</p>
+
+    <div v-if="reactivatable" class="sc-card border-sc-warning-700 bg-sc-honey-100 p-3 space-y-2">
+      <p class="text-[13px] text-sc-warning-700">{{ tt('reactivate.explain') }}</p>
+      <button class="sc-btn-primary h-9" :disabled="reactivating" @click="reactivate">
+        {{ reactivating ? tt('reactivate.working') : tt('reactivate.offer') }}
+      </button>
+    </div>
 
     <fieldset class="space-y-3">
       <legend class="font-semibold text-sc-n900 mb-2">Child</legend>

@@ -5,16 +5,17 @@ const { data: rooms, refresh } = await useFetch('/api/admin/classes')
 const { data: users } = await useFetch('/api/admin/users', { query: { role: 'TEACHER' } })
 const showAdd = ref(false); const busy = ref(false); const err = ref('')
 const editingId = ref(null) // null = adding, otherwise the classroom being edited
-const f = reactive({ name:'', program:'TODDLER', capacity:12, notes:'', teacherIds:[] })
+const f = reactive({ name:'', program:'TODDLER', capacity:12, notes:'', teacherIds:[], centre_id:'' })
+const { centres, multi: multiBranch, soleCentreId } = await useCentres()
 const programs = ['BABY_1','BABY_2','TODDLER','PLAYSCHOOL','TADIKA','TRANSIT']
 function openAdd() {
   editingId.value = null
-  Object.assign(f, { name:'', program:'TODDLER', capacity:12, notes:'', teacherIds:[] })
+  Object.assign(f, { name:'', program:'TODDLER', capacity:12, notes:'', teacherIds:[], centre_id: soleCentreId.value })
   err.value = ''; showAdd.value = true
 }
 function openEdit(r) {
   editingId.value = r.id
-  Object.assign(f, { name:r.name, program:r.program, capacity:r.capacity, notes:r.notes||'', teacherIds:[...r.teacherIds] })
+  Object.assign(f, { name:r.name, program:r.program, capacity:r.capacity, notes:r.notes||'', teacherIds:[...r.teacherIds], centre_id:'' })
   err.value = ''; showAdd.value = true
 }
 async function save() {
@@ -51,6 +52,7 @@ async function removeRoom(r) {
         <h2 class="text-lg font-semibold">{{ editingId ? t('classes.editClassroom') : t('classes.addClassroom') }}</h2>
         <p v-if="err" class="text-[13px] text-sc-danger-700">⚠ {{ err }}</p>
         <div class="grid sm:grid-cols-2 gap-3">
+          <BranchPicker v-if="multiBranch && !editingId" v-model="f.centre_id" :centres="centres" id="cl-branch" />
           <div><label class="sc-label" for="nm">{{ t('common.name') }}</label><input id="nm" v-model="f.name" class="sc-input" placeholder="e.g. Rama-rama" /></div>
           <div>
             <label class="sc-label" for="pg">{{ t('classes.programme') }}</label>

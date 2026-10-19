@@ -8,7 +8,7 @@ export default {
     newsletter: 'Newsletter', childrenList: 'Children', classrooms: 'Classrooms', people: 'People',
     registrations: 'Registrations', invoices: 'Invoices', payments: 'Payments', feePlans: 'Fee plans',
     import: 'Import', export: 'Export', auditLog: 'Audit log',
-    devices: 'Devices', greetings: 'Greetings', settings: 'Settings',
+    devices: 'Devices', greetings: 'Greetings', settings: 'Settings', branches: 'Branches',
     today: 'Today', photos: 'Photos', notes: 'Notes', reports: 'Reports', news: 'News', fees: 'Fees',
   },
 
@@ -221,6 +221,7 @@ export default {
     branchesAtLeastOne: 'A staff member needs at least one branch.',
     branchesOnlyMine: 'Only the branches you run are shown. Any other branch this person works at is left exactly as it is.',
     allBranches: 'All branches',
+    roleTeacher: 'Teacher', roleAdmin: 'Admin', roleParent: 'Parent',
     superAdmin: 'Super admin', makeSuperAdmin: 'Make super admin', withdrawSuperAdmin: 'Withdraw super admin',
     makeSuperAdminConfirm: 'Make {name} a super admin? They will see and be able to change every branch in the group — children, people, billing and the branches themselves.',
     withdrawSuperAdminConfirm: 'Withdraw super admin from {name}? They stay an admin of the branches they are a member of, and lose sight of every other branch.',

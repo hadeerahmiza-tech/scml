@@ -27,6 +27,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // A teacher keeps the few /admin screens the nav offers them — children and
   // newsletters — but not the admin dashboard itself, which is centre-wide.
   if (role === 'TEACHER' && (to.path === '/admin'
-      || /^\/admin\/(users|classes|import|export|audit|invoices|payments|fees|approvals|devices|greetings|settings)/.test(to.path)))
+      || /^\/admin\/(users|classes|import|export|audit|invoices|payments|fees|approvals|devices|greetings|settings|centres)/.test(to.path)))
     return navigateTo('/teacher')
 })

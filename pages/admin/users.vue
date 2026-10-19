@@ -28,18 +28,21 @@ async function save() {
   } catch(e){ err.value = e?.data?.message || 'Could not add.' }
   finally { busy.value=false }
 }
-const roleFilter = ref(''); const classroomFilter = ref('')
+const roleFilter = ref(''); const classroomFilter = ref(''); const branchFilter = ref('')
 const nameSortDir = ref(1)
 function toggleNameSort() { nameSortDir.value *= -1 }
 function byName(list) {
   return [...list].sort((a, b) => a.full_name.toLowerCase() < b.full_name.toLowerCase() ? -nameSortDir.value : nameSortDir.value)
 }
+const inBranch = (u) => !branchFilter.value || (u.centres || []).includes(branchFilter.value)
 const staff = computed(() => byName((users.value || [])
   .filter(u => u.role !== 'PARENT')
-  .filter(u => !roleFilter.value || u.role === roleFilter.value)))
+  .filter(u => !roleFilter.value || u.role === roleFilter.value)
+  .filter(inBranch)))
 const parents = computed(() => byName((users.value || [])
   .filter(u => u.role === 'PARENT')
-  .filter(u => !classroomFilter.value || u.classrooms.includes(classroomFilter.value))))
+  .filter(u => !classroomFilter.value || u.classrooms.includes(classroomFilter.value))
+  .filter(inBranch)))
 const tab = ref('staff')
 
 // Parents recorded against a child but with no account — the gap left when a child is
@@ -61,6 +64,84 @@ async function createLogin(g) {
     await Promise.all([refreshNoLogin(), refresh()])
   } catch (e) { err.value = e?.data?.message || 'Could not create the login.' }
   finally { loginBusy.value = null }
+}
+
+const { centres, multi: multiBranch } = await useCentres()
+const { user: me } = useAuth()
+const iAmSuper = computed(() => me.value?.role === 'SUPER_ADMIN')
+
+/**
+ * One modal for a person: their details, the branches they work at, whether they oversee
+ * the group, and — last and clearly separated — erasing them.
+ *
+ * Until now there was no way to correct a name, email or IC at all, which is what made a
+ * wrongly registered person unfixable.
+ */
+const editing = ref(null)
+const ef = reactive({ id: 0, full_name: '', nickname: '', email: '', phone: '', ic_number: '', role: '' })
+const efBranches = reactive({ ids: [], primary: '' })
+const editBusy = ref(false)
+const editErr = ref('')
+
+async function openEdit(u) {
+  editing.value = u
+  editErr.value = ''
+  Object.assign(ef, {
+    id: u.id, full_name: u.full_name || '', nickname: u.nickname || '',
+    email: u.email || '', phone: u.phone || '', ic_number: '', role: u.role,
+  })
+  // The list carries branch names; the editor needs their ids.
+  const mine = centres.value.filter((c) => (u.centres || []).includes(c.name))
+  efBranches.ids = mine.map((c) => c.id)
+  efBranches.primary = mine[0]?.id ?? ''
+}
+
+async function saveEdit() {
+  editErr.value = ''; editBusy.value = true
+  try {
+    // ic_number is only sent when actually typed — a blank box must not wipe what is on
+    // file, since the list only ever shows it masked.
+    const body = {
+      id: ef.id, full_name: ef.full_name, nickname: ef.nickname,
+      email: ef.email, phone: ef.phone,
+      ...(ef.ic_number.trim() ? { ic_number: ef.ic_number } : {}),
+      ...(ef.role !== editing.value.role ? { role: ef.role } : {}),
+    }
+    await $fetch('/api/admin/users/profile', { method: 'PUT', body })
+
+    if (ef.role !== 'PARENT' && efBranches.ids.length) {
+      await $fetch('/api/admin/users/centres', {
+        method: 'PUT',
+        body: { id: ef.id, centreIds: efBranches.ids, primaryCentreId: efBranches.primary || undefined },
+      })
+    }
+    ok.value = t('people.saved'); editing.value = null
+    await refresh()
+  } catch (e) { editErr.value = e?.data?.message || t('people.couldNotSave') }
+  finally { editBusy.value = false }
+}
+
+async function toggleSuperAdmin(u) {
+  const grant = u.role !== 'SUPER_ADMIN'
+  const msg = grant
+    ? t('people.makeSuperAdminConfirm', { name: u.full_name })
+    : t('people.withdrawSuperAdminConfirm', { name: u.full_name })
+  if (!confirm(msg)) return
+  editBusy.value = true
+  try {
+    await $fetch('/api/admin/users/super-admin', { method: 'PUT', body: { id: u.id, grant } })
+    editing.value = null; ok.value = t('people.saved')
+    await refresh()
+  } catch (e) { editErr.value = e?.data?.message || t('people.couldNotSave') }
+  finally { editBusy.value = false }
+}
+
+/** { entity, id, name } while the removal confirmation is open. */
+const removing = ref(null)
+async function onRemoved(name) {
+  removing.value = null; editing.value = null
+  ok.value = t('removal.removed', { name })
+  await Promise.all([refresh(), refreshNoLogin()])
 }
 
 const resetBusy = ref(null)
@@ -97,7 +178,9 @@ async function quickReset(u) {
           <div>
             <label class="sc-label" for="ro">{{ t('people.role') }}</label>
             <select id="ro" v-model="f.role" class="sc-input">
-              <option value="TEACHER">Teacher</option><option value="ADMIN">Admin</option><option value="PARENT">Parent</option>
+              <option value="TEACHER">{{ t('people.roleTeacher') }}</option>
+              <option value="ADMIN">{{ t('people.roleAdmin') }}</option>
+              <option value="PARENT">{{ t('people.roleParent') }}</option>
             </select>
           </div>
           <div><label class="sc-label" for="fn">{{ t('common.name') }}</label><input id="fn" v-model="f.full_name" class="sc-input" /></div>
@@ -143,12 +226,17 @@ async function quickReset(u) {
       <input v-if="tab!=='nologin'" v-model="q" class="sc-input h-8 w-48 ml-2 mb-2" placeholder="Search name, nickname, email…" />
       <select v-if="tab==='staff'" v-model="roleFilter" class="sc-input h-8 w-32 mb-2">
         <option value="">All roles</option>
-        <option value="TEACHER">Teacher</option>
-        <option value="ADMIN">Admin</option>
+        <option value="TEACHER">{{ t('people.roleTeacher') }}</option>
+        <option value="ADMIN">{{ t('people.roleAdmin') }}</option>
       </select>
       <select v-else-if="tab==='parents'" v-model="classroomFilter" class="sc-input h-8 w-44 mb-2">
         <option value="">All classrooms</option>
         <option v-for="r in rooms" :key="r.id" :value="r.name">{{ r.name }}</option>
+      </select>
+      <select v-if="multiBranch && tab!=='nologin'" v-model="branchFilter" class="sc-input h-8 w-44 mb-2"
+              :aria-label="t('people.branches')">
+        <option value="">{{ t('people.allBranches') }}</option>
+        <option v-for="c in centres" :key="c.id" :value="c.name">{{ c.name }}</option>
       </select>
       <label v-if="tab!=='nologin'" class="ml-auto mb-2 flex items-center gap-1.5 text-[13px] text-sc-n500 cursor-pointer">
         <input type="checkbox" v-model="showInactive" class="w-4 h-4" /> Show inactive
@@ -196,7 +284,9 @@ async function quickReset(u) {
       <table class="sc-table">
         <thead><tr>
           <th class="cursor-pointer select-none" @click="toggleNameSort">{{ t('common.name') }} <span>{{ nameSortDir===1 ? '▲' : '▼' }}</span></th>
-          <th>{{ t('common.email') }}</th><th>{{ t('common.phone') }}</th><th>{{ t('people.role') }}</th><th>{{ t('common.status') }}</th><th>{{ t('people.classrooms') }}</th><th>{{ t('people.access') }}</th><th></th>
+          <th>{{ t('common.email') }}</th><th>{{ t('common.phone') }}</th><th>{{ t('people.role') }}</th><th>{{ t('common.status') }}</th>
+          <th v-if="multiBranch">{{ t('people.branches') }}</th>
+          <th>{{ t('people.classrooms') }}</th><th>{{ t('people.access') }}</th><th></th>
         </tr></thead>
         <tbody>
           <tr v-for="u in (tab==='staff' ? staff : parents)" :key="u.id">
@@ -208,6 +298,7 @@ async function quickReset(u) {
             <td class="tnum text-sc-n500">{{ u.phone || '—' }}</td>
             <td><span class="sc-chip-neutral">{{ u.role }}</span></td>
             <td><span :class="u.status==='ACTIVE' ? 'sc-chip-success' : u.status==='PENDING' ? 'sc-chip-warning' : 'sc-chip-danger'">{{ u.status.toLowerCase() }}</span></td>
+            <td v-if="multiBranch" class="text-[12px] text-sc-n500">{{ (u.centres || []).join(', ') || '—' }}</td>
             <td>{{ u.classrooms.join(', ') || '—' }}</td>
             <td>
               <template v-if="!u.has_password">
@@ -222,6 +313,7 @@ async function quickReset(u) {
               <button class="sc-btn-ghost h-8 px-2 text-[12px]" :disabled="toggleBusy === u.id"
                       :class="u.status === 'SUSPENDED' ? 'text-sc-success-700' : 'text-sc-danger-700'"
                       @click="toggleActive(u)">{{ u.status === 'SUSPENDED' ? 'Activate' : 'Deactivate' }}</button>
+              <button class="sc-btn-ghost h-8 px-2 text-[12px]" @click="openEdit(u)">{{ t('people.editDetails') }}</button>
               <button class="sc-btn-ghost h-8 w-8 px-0" :title="`View ${u.full_name}`"
                       :aria-label="`View ${u.full_name}`" @click="preview = u.id"><IconView /></button>
             </td>
@@ -229,5 +321,88 @@ async function quickReset(u) {
         </tbody>
       </table>
     </div>
-  </div>
+  
+    <!-- Everything about one person in one place: details, branches, oversight, removal -->
+    <div v-if="editing" class="fixed inset-0 bg-black/40 overflow-y-auto p-4 z-50" @click.self="editing = null">
+      <div class="sc-card p-6 w-full max-w-2xl mx-auto my-4 space-y-4">
+        <h2 class="text-lg font-semibold">{{ t('people.editDetailsTitle', { name: editing.full_name }) }}</h2>
+        <p v-if="editErr" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ editErr }}</p>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div><label class="sc-label" for="ef-n">{{ t('common.name') }}</label><input id="ef-n" v-model="ef.full_name" class="sc-input" /></div>
+          <div><label class="sc-label" for="ef-k">{{ t('people.nickname') }}</label><input id="ef-k" v-model="ef.nickname" class="sc-input" /></div>
+          <div class="sm:col-span-2">
+            <label class="sc-label" for="ef-e">{{ t('people.theirLogin') }}</label>
+            <input id="ef-e" v-model="ef.email" type="email" class="sc-input" />
+            <p v-if="ef.email !== editing.email" class="sc-hint mt-1 text-sc-warning-700">
+              {{ t('people.emailIsLogin', { name: editing.full_name }) }}
+            </p>
+          </div>
+          <div><label class="sc-label" for="ef-p">{{ t('common.phone') }}</label><input id="ef-p" v-model="ef.phone" class="sc-input tnum" /></div>
+          <div>
+            <label class="sc-label" for="ef-i">{{ t('people.icNumber') }}</label>
+            <input id="ef-i" v-model="ef.ic_number" class="sc-input tnum" :placeholder="editing.ic_number || ''" />
+          </div>
+        </div>
+
+        <div v-if="editing.role !== 'PARENT'">
+          <label class="sc-label" for="ef-r">{{ t('people.role') }}</label>
+          <select id="ef-r" v-model="ef.role" class="sc-input w-full sm:w-56" :disabled="editing.role === 'SUPER_ADMIN'">
+            <option value="TEACHER">{{ t('people.roleTeacher') }}</option>
+            <option value="ADMIN">{{ t('people.roleAdmin') }}</option>
+            <option v-if="editing.role === 'SUPER_ADMIN'" value="SUPER_ADMIN">{{ t('people.superAdmin') }}</option>
+          </select>
+          <p class="sc-hint mt-1">{{ t('people.roleSwapHint') }}</p>
+        </div>
+
+        <!-- Branches. A parent has none of their own: theirs are their children's. -->
+        <fieldset v-if="editing.role !== 'PARENT' && multiBranch" class="border-t border-sc-n200 pt-3">
+          <legend class="sc-label">{{ t('people.branchesWorkedAt') }}</legend>
+          <p class="sc-hint mb-2">{{ t('people.branchesHint') }}</p>
+          <div class="flex flex-wrap gap-2 mb-2">
+            <label v-for="c in centres" :key="c.id"
+                   class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+                   :class="efBranches.ids.includes(c.id) ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'border-sc-n300'">
+              <input type="checkbox" :value="c.id" v-model="efBranches.ids" class="hidden" />{{ c.name }}
+            </label>
+          </div>
+          <div v-if="efBranches.ids.length > 1">
+            <label class="sc-label" for="ef-pb">{{ t('people.primaryBranch') }}</label>
+            <select id="ef-pb" v-model="efBranches.primary" class="sc-input w-full sm:w-56">
+              <option v-for="c in centres.filter(x => efBranches.ids.includes(x.id))" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+            <p class="sc-hint mt-1">{{ t('people.primaryBranchHint') }}</p>
+          </div>
+          <p class="sc-hint mt-1">{{ t('people.branchesOnlyMine') }}</p>
+        </fieldset>
+        <p v-else-if="editing.role === 'PARENT'" class="sc-hint border-t border-sc-n200 pt-3">{{ t('people.branchesParent') }}</p>
+
+        <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
+          <button class="sc-btn-secondary" @click="editing = null">{{ t('common.cancel') }}</button>
+          <button class="sc-btn-primary" :disabled="editBusy || !ef.full_name.trim() || !ef.email.trim()" @click="saveEdit">
+            {{ editBusy ? t('common.saving') : t('common.save') }}
+          </button>
+        </div>
+
+        <!-- Deliberately last, and visually apart from everything above -->
+        <div v-if="iAmSuper || editing.role !== 'SUPER_ADMIN'" class="border-t-2 border-dashed border-sc-n300 pt-3 space-y-2">
+          <button v-if="iAmSuper && editing.role !== 'PARENT'" class="sc-btn-secondary h-9 text-[13px]"
+                  :disabled="editBusy" @click="toggleSuperAdmin(editing)">
+            {{ editing.role === 'SUPER_ADMIN' ? t('people.withdrawSuperAdmin') : t('people.makeSuperAdmin') }}
+          </button>
+          <div>
+            <button class="sc-btn-ghost h-9 text-[13px] text-sc-danger-700"
+                    @click="removing = { entity: 'user', id: editing.id, name: editing.full_name }">
+              {{ t('removal.remove') }}
+            </button>
+            <p class="sc-hint">{{ t('removal.deactivateIsNormalUser') }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <RemoveConfirm v-if="removing" :entity="removing.entity" :id="removing.id" :name="removing.name"
+                   @close="removing = null" @removed="onRemoved(removing.name)"
+                   @deactivate="removing = null" />
+</div>
 </template>

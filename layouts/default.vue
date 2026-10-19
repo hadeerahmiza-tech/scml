@@ -2,7 +2,9 @@
 const route = useRoute()
 const { user } = useAuth()
 const { t } = useLang()
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
+// Branches are opened, renamed and closed by whoever answers for the whole group.
+const isSuperAdmin = computed(() => user.value?.role === 'SUPER_ADMIN')
 const { data: badges, refresh: refreshBadges } = await useFetch('/api/badges')
 if (import.meta.client) { const t = setInterval(refreshBadges, 30000); onUnmounted(() => clearInterval(t)) }
 watch(() => route.path, () => refreshBadges())
@@ -46,6 +48,7 @@ const nav = computed(() => [
     { to: '/admin/audit', label: t('nav.auditLog'), icon: '⎙', show: isAdmin.value },
     { to: '/admin/devices', label: t('nav.devices'), icon: '◫', show: isAdmin.value },
     { to: '/admin/greetings', label: t('nav.greetings'), icon: '☺', show: isAdmin.value },
+    { to: '/admin/centres', label: t('nav.branches'), icon: '⌂', show: isSuperAdmin.value },
     { to: '/admin/settings', label: t('nav.settings'), icon: '⚙', show: isAdmin.value },
   ]},
 ].map(g => ({ ...g, items: g.items.filter(i => i.show) })).filter(g => g.items.length))

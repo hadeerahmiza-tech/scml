@@ -7,7 +7,8 @@ const money = (n) => 'RM ' + Number(n||0).toFixed(2)
 const show = ref(false); const busy = ref(false); const err = ref('')
 const programs = ['BABY_1','BABY_2','TODDLER','PLAYSCHOOL','TADIKA','TRANSIT']
 const targetMode = ref('CLASS') // CLASS | CHILD — mutually exclusive targeting
-const f = reactive({ name:'', amount:'', cycle:'MONTHLY', program:'TODDLER', classroomId:'', childId:'', excludedChildIds:[] })
+const f = reactive({ name:'', amount:'', cycle:'MONTHLY', program:'TODDLER', classroomId:'', childId:'', excludedChildIds:[], centre_id:'' })
+const { centres, multi: multiBranch, soleCentreId } = await useCentres()
 
 const classChildren = computed(() => {
   if (!f.classroomId) return []
@@ -19,7 +20,7 @@ async function save() {
   try {
     const body = targetMode.value === 'CHILD'
       ? { name: f.name, amount: f.amount, cycle: f.cycle, childId: f.childId }
-      : { name: f.name, amount: f.amount, cycle: f.cycle, program: f.program, classroomId: f.classroomId, excludedChildIds: f.excludedChildIds }
+      : { name: f.name, amount: f.amount, cycle: f.cycle, program: f.program, classroomId: f.classroomId, excludedChildIds: f.excludedChildIds, centre_id: f.centre_id || undefined }
     await $fetch('/api/admin/fees',{method:'POST',body})
     show.value=false; f.name=''; f.amount=''; f.excludedChildIds=[]; await refresh()
   }
@@ -77,6 +78,7 @@ async function saveExclusions() {
       </div>
 
       <div class="grid sm:grid-cols-4 gap-3">
+        <BranchPicker v-if="multiBranch" v-model="f.centre_id" :centres="centres" id="fp-branch" />
         <div class="sm:col-span-2"><label class="sc-label" for="nm">Name</label><input id="nm" v-model="f.name" class="sc-input" placeholder="Toddler programme" /></div>
         <div><label class="sc-label" for="am">Amount (RM)</label><input id="am" v-model="f.amount" class="sc-input tnum" inputmode="decimal" /></div>
         <div>

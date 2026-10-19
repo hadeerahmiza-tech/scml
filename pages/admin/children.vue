@@ -11,7 +11,12 @@ const showAdd = ref(false)
 const preview = ref(null)
 const { user } = useAuth()
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
-function added() { showAdd.value = false; refresh() }
+function added(r) {
+  showAdd.value = false
+  refresh()
+  // A reactivated child opens straight away, since the point was to correct their details.
+  if (r?.reactivated) preview.value = r.id
+}
 function exportUrl(format) {
   const p = new URLSearchParams({ report: 'children' })
   if (format) p.set('format', format)

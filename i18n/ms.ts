@@ -18,7 +18,7 @@ export default {
     newsletter: 'Surat Berita', childrenList: 'Kanak-kanak', classrooms: 'Kelas', people: 'Pengguna',
     registrations: 'Pendaftaran', invoices: 'Invois', payments: 'Pembayaran', feePlans: 'Pelan Yuran',
     import: 'Import', export: 'Eksport', auditLog: 'Log Audit',
-    devices: 'Peranti', greetings: 'Ucapan', settings: 'Tetapan',
+    devices: 'Peranti', greetings: 'Ucapan', settings: 'Tetapan', branches: 'Cawangan',
     today: 'Hari Ini', photos: 'Gambar', notes: 'Nota', reports: 'Laporan', news: 'Berita', fees: 'Yuran',
   },
 
@@ -234,6 +234,7 @@ export default {
     branchesAtLeastOne: 'Kakitangan perlu sekurang-kurangnya satu cawangan.',
     branchesOnlyMine: 'Hanya cawangan yang anda uruskan ditunjukkan. Cawangan lain tempat orang ini bertugas dibiarkan seperti sedia ada.',
     allBranches: 'Semua cawangan',
+    roleTeacher: 'Guru', roleAdmin: 'Admin', roleParent: 'Ibu bapa',
     superAdmin: 'Super admin', makeSuperAdmin: 'Jadikan super admin', withdrawSuperAdmin: 'Tarik balik super admin',
     makeSuperAdminConfirm: 'Jadikan {name} seorang super admin? Mereka akan dapat melihat dan mengubah setiap cawangan dalam kumpulan ini — kanak-kanak, pengguna, bil dan cawangan itu sendiri.',
     withdrawSuperAdminConfirm: 'Tarik balik super admin daripada {name}? Mereka kekal sebagai admin bagi cawangan yang mereka anggotai, dan tidak lagi dapat melihat cawangan lain.',

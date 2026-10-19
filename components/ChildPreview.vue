@@ -158,6 +158,12 @@ async function reactivateChild() {
   } catch (e) { statusErr.value = e?.data?.message || 'Could not reactivate.' }
   finally { statusBusy.value = false }
 }
+const removing = ref(false)
+function childRemoved() {
+  removing.value = false
+  emit('close')          // the record no longer exists; the list refetches behind us
+}
+
 const photoBusy = ref(false); const photoErr = ref('')
 const { prepare } = useImagePrep()
 async function uploadPhoto(e) {
@@ -507,8 +513,20 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
               </div>
             </div>
           </template>
+
+          <!-- Erasing the record, kept well apart from ending an enrolment -->
+          <div class="border-t-2 border-dashed border-sc-n300 mt-4 pt-3">
+            <button class="sc-btn-ghost h-9 text-[13px] text-sc-danger-700" @click="removing = true">
+              {{ tt('removal.remove') }}
+            </button>
+            <p class="sc-hint">{{ tt('removal.deactivateIsNormal') }}</p>
+          </div>
         </section>
       </div>
     </aside>
-  </div>
+  
+    <RemoveConfirm v-if="removing" entity="child" :id="childId" :name="c?.full_name || ''"
+                   @close="removing = false" @removed="childRemoved"
+                   @deactivate="removing = false; showDeactivate = true" />
+</div>
 </template>

@@ -3,7 +3,8 @@ const { t } = useLang()
 definePageMeta({ title: 'Devices' })
 const { data: devices, refresh } = await useFetch('/api/admin/devices')
 const show = ref(false); const busy = ref(false); const err = ref('')
-const f = reactive({ name: '', location: '' })
+const { centres, multi: multiBranch, soleCentreId } = await useCentres()
+const f = reactive({ name: '', location: '', centre_id: soleCentreId.value })
 const newKey = ref(null)   // { id, key } — shown once
 
 async function create() {
@@ -50,6 +51,7 @@ async function toggle(d) {
 
     <section v-if="show" class="sc-card p-4 space-y-3">
       <div class="grid sm:grid-cols-2 gap-3">
+        <BranchPicker v-if="multiBranch" v-model="f.centre_id" :centres="centres" id="dv-branch" />
         <div><label class="sc-label" for="dn">{{ t('common.name') }}</label><input id="dn" v-model="f.name" class="sc-input" placeholder="e.g. Pintu Depan" /></div>
         <div><label class="sc-label" for="dl">{{ t('devices.location') }}</label><input id="dl" v-model="f.location" class="sc-input" :placeholder="t('devices.locationPlaceholder')" /></div>
       </div>
