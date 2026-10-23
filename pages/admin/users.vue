@@ -7,6 +7,8 @@ const { data: users, refresh } = await useFetch('/api/admin/users', {
 })
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { centres, multi: multiBranch } = await useCentres()
+const { user: me } = useAuth()
+const iAmSuper = computed(() => me.value?.role === 'SUPER_ADMIN')
 const toggleBusy = ref(null)
 async function toggleActive(u) {
   toggleBusy.value = u.id
@@ -29,13 +31,14 @@ const f = reactive({ full_name:'', email:'', phone:'', role:'TEACHER', ic_number
 const fBranches = reactive({ ids: [], primary: '' })
 const needsBranch = computed(() => f.role !== 'PARENT')
 const branchMissing = computed(() => needsBranch.value && !fBranches.ids.length)
+const showBranchPicker = computed(() => needsBranch.value && (multiBranch.value || iAmSuper.value))
 // Only the rooms at a branch they work at; picking a room elsewhere is not a real choice.
 const roomsForBranches = computed(() => (rooms.value || [])
   .filter((r) => !fBranches.ids.length || fBranches.ids.includes(r.centre_id)))
 
-// A single-branch admin is never asked: there is only one answer, so fill it in.
+// A single-branch admin (not super) is never asked: there is only one answer, so fill it in.
 watchEffect(() => {
-  if (needsBranch.value && !multiBranch.value && centres.value.length === 1)
+  if (needsBranch.value && !iAmSuper.value && !multiBranch.value && centres.value.length === 1)
     fBranches.ids = [centres.value[0].id]
 })
 // Switching to Parent clears a branch that no longer applies; switching away from it
@@ -99,9 +102,6 @@ async function createLogin(g) {
   } catch (e) { err.value = e?.data?.message || 'Could not create the login.' }
   finally { loginBusy.value = null }
 }
-
-const { user: me } = useAuth()
-const iAmSuper = computed(() => me.value?.role === 'SUPER_ADMIN')
 
 /**
  * One modal for a person: their details, the branches they work at, whether they oversee
@@ -223,7 +223,7 @@ async function quickReset(u) {
         </div>
 
         <!-- Which branch, settled with the role. A parent has none of their own. -->
-        <fieldset v-if="needsBranch && multiBranch" class="border-t border-sc-n200 pt-3">
+        <fieldset v-if="showBranchPicker" class="border-t border-sc-n200 pt-3">
           <legend class="sc-label">{{ t('people.branchesWorkedAt') }} *</legend>
           <p class="sc-hint mb-2">{{ t('people.branchesHint') }}</p>
           <div class="flex flex-wrap gap-2 mb-2">
@@ -420,7 +420,7 @@ async function quickReset(u) {
         </div>
 
         <!-- Branches. A parent has none of their own: theirs are their children's. -->
-        <fieldset v-if="editing.role !== 'PARENT' && multiBranch" class="border-t border-sc-n200 pt-3">
+        <fieldset v-if="editing.role !== 'PARENT' && (multiBranch || iAmSuper)" class="border-t border-sc-n200 pt-3">
           <legend class="sc-label">{{ t('people.branchesWorkedAt') }}</legend>
           <p class="sc-hint mb-2">{{ t('people.branchesHint') }}</p>
           <div class="flex flex-wrap gap-2 mb-2">

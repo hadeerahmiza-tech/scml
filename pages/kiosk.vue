@@ -15,6 +15,9 @@ const temp = ref('')
 const busy = ref(false)
 const toast = ref(null)
 const pickup = ref('')
+const pickupOther = ref('')
+const pickupPeople = ref([])
+const pickupLoading = ref(false)
 const simUid = ref('')
 const simTemp = ref('36.6')
 const lastCheckId = ref(null)   // set when a staff card's scan comes back needing a temperature
@@ -91,11 +94,31 @@ const stateWord = computed(() => ({ NOT_IN: tt('attendance.notIn'), NEED_TEMP: t
 
 function say(msg, tone = 'ok') { toast.value = { msg, tone }; setTimeout(() => (toast.value = null), 4000) }
 
-function openChild(c) {
+async function openChild(c) {
   selected.value = c
   temp.value = c.temperature ? String(c.temperature) : ''
   pickup.value = ''
+  pickupOther.value = ''
+  pickupPeople.value = []
+  if (c.state === 'IN') {
+    pickupLoading.value = true
+    try {
+      const r = await $fetch('/api/staff/pickups', { query: { childId: c.id } })
+      const people = []
+      for (const g of (r.guardians || [])) {
+        if (g.can_pickup) people.push({ name: g.name, relationship: g.relationship })
+      }
+      for (const p of (r.pickups || [])) {
+        if (p.is_active) people.push({ name: p.name, relationship: p.relationship })
+      }
+      pickupPeople.value = people
+    } catch (e) { /* fall back to free text */ }
+    finally { pickupLoading.value = false }
+  }
 }
+const pickupResolved = computed(() =>
+  pickup.value === '__other__' ? pickupOther.value.trim() : pickup.value
+)
 
 async function checkIn() {
   busy.value = true
@@ -183,11 +206,12 @@ async function addTemp() {
   finally { busy.value = false }
 }
 async function checkOut() {
-  if (!pickup.value) return say('Record who is collecting the child.', 'err')
+  const who = pickupResolved.value
+  if (!who) return say('Record who is collecting the child.', 'err')
   busy.value = true
   try {
-    await $fetch('/api/staff/checkout', { method: 'POST', body: { childId: selected.value.id, pickedUpBy: pickup.value } })
-    say(`${selected.value.nickname} checked out with ${pickup.value}.`)
+    await $fetch('/api/staff/checkout', { method: 'POST', body: { childId: selected.value.id, pickedUpBy: who } })
+    say(`${selected.value.nickname} checked out with ${who}.`)
     selected.value = null; await refresh()
   } catch (e) { say(e?.data?.message || 'Could not check out.', 'err') }
   finally { busy.value = false }
@@ -352,9 +376,28 @@ async function simulate(action, body = {}) {
         <template v-else-if="selected.state==='IN'">
           <div>
             <label class="sc-label" for="pu">Collected by</label>
-            <input id="pu" v-model="pickup" class="sc-input" placeholder="Name of the person collecting" />
+            <div v-if="pickupLoading" class="text-[13px] text-sc-n500 py-2">Loading…</div>
+            <template v-else>
+              <div v-if="pickupPeople.length" class="flex flex-wrap gap-2 mb-2">
+                <button v-for="p in pickupPeople" :key="p.name" type="button"
+                        class="px-4 py-2 rounded-lg border text-sm font-medium transition-colors"
+                        :class="pickup === p.name ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'bg-white border-sc-n300 text-sc-n700 hover:border-sc-n400'"
+                        @click="pickup = pickup === p.name ? '' : p.name; pickupOther = ''">
+                  {{ p.name }}<span class="font-normal text-[12px] ml-1 opacity-60">{{ p.relationship }}</span>
+                </button>
+                <button type="button"
+                        class="px-4 py-2 rounded-lg border text-sm font-medium transition-colors"
+                        :class="pickup === '__other__' ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'bg-white border-sc-n300 text-sc-n700 hover:border-sc-n400'"
+                        @click="pickup = pickup === '__other__' ? '' : '__other__'">
+                  Other…
+                </button>
+              </div>
+              <input v-if="!pickupPeople.length || pickup === '__other__'" id="pu-other"
+                     v-model="pickupOther" class="sc-input"
+                     placeholder="Name of the person collecting" />
+            </template>
           </div>
-          <button class="sc-btn-primary w-full h-12" :disabled="busy" @click="checkOut">Check out</button>
+          <button class="sc-btn-primary w-full h-12" :disabled="busy || !pickupResolved" @click="checkOut">Check out</button>
         </template>
 
         <template v-else>
