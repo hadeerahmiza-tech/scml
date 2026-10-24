@@ -6,12 +6,12 @@ const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.rol
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: children } = await useFetch('/api/staff/all-children')
 const { data: incidents, refresh } = await useFetch('/api/staff/incidents')
-const partyRoom = ref('')
-const filteredChildren = computed(() => {
+function childrenForRoom(roomId) {
   if (!children.value) return []
-  if (!partyRoom.value) return children.value
-  return children.value.filter(c => c.classroom === rooms.value?.find(r => String(r.id) === String(partyRoom.value))?.name)
-})
+  if (!roomId) return children.value
+  const room = rooms.value?.find(r => String(r.id) === String(roomId))
+  return room ? children.value.filter(c => c.classroom === room.name) : children.value
+}
 const show = ref(false); const busy = ref(false); const err = ref(''); const ok = ref('')
 
 const f = reactive({
@@ -32,7 +32,7 @@ async function removeIncident(id) {
   await refresh()
 }
 
-function addParty() { f.parties.push({ childId: '', role: 'AFFECTED', injury: '', revealToOthers: false }) }
+function addParty() { f.parties.push({ childId: '', role: 'AFFECTED', injury: '', revealToOthers: false, roomId: '' }) }
 function removeParty(i) { f.parties.splice(i, 1) }
 if (!f.parties.length) { addParty(); addParty() }
 
@@ -78,21 +78,24 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
       <div>
         <div class="flex items-center gap-2 mb-2">
           <span class="sc-label !mb-0">{{ t('incidents.involved') }}</span>
-          <select v-model="partyRoom" class="sc-input w-auto h-8 text-[13px]">
-            <option value="">{{ t('progress.allClassrooms') }}</option>
-            <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
-          </select>
           <button class="sc-btn-ghost h-8" @click="addParty">+ {{ t('incidents.addChild') }}</button>
         </div>
         <div v-for="(p, i) in f.parties" :key="i" class="grid sm:grid-cols-12 gap-2 items-end mb-2 p-2 border border-sc-n200 rounded-md">
-          <div class="sm:col-span-4">
-            <label class="sc-label">{{ t('common.child') }}</label>
-            <select v-model="p.childId" class="sc-input">
-              <option value="">{{ t('common.chooseOne') }}</option>
-              <option v-for="c in filteredChildren" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom }}</option>
+          <div class="sm:col-span-2">
+            <label class="sc-label">{{ t('common.classroom') }}</label>
+            <select v-model="p.roomId" class="sc-input" @change="p.childId = ''">
+              <option value="">{{ t('common.all') }}</option>
+              <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
             </select>
           </div>
           <div class="sm:col-span-3">
+            <label class="sc-label">{{ t('common.child') }}</label>
+            <select v-model="p.childId" class="sc-input">
+              <option value="">{{ t('common.chooseOne') }}</option>
+              <option v-for="c in childrenForRoom(p.roomId)" :key="c.id" :value="c.id">{{ c.full_name }}</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
             <label class="sc-label">{{ t('incidents.theirPart') }}</label>
             <select v-model="p.role" class="sc-input">
               <option value="AFFECTED">{{ t('incidents.wasHurt') }}</option>
