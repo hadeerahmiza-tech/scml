@@ -3,6 +3,9 @@ definePageMeta({ layout: 'family' })
 const { data: d, refresh } = await useFetch('/api/parent/dashboard')
 const { data: news } = await useFetch('/api/announcements')
 const { data: care } = await useFetch('/api/parent/care')
+const { data: menu } = await useFetch('/api/daily-menu')
+const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTERNOON_SNACK: '🍪', DINNER: '🌙' }
+const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
 const careFor = (id) => (care.value || []).filter(c => c.child_id === id)
 const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉', DRINK:'○', BATH:'≋', MEDICATION:'✚' }
 const intakeWord = { NONE:'ate none of it', SOME:'ate some', MOST:'ate most', ALL:'ate all of it' }
@@ -53,6 +56,19 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
       <NuxtLink to="/parent/register-child" class="sc-btn-primary">Register your child</NuxtLink>
       <p class="sc-hint">Already registered? The centre may still be placing them in a class.</p>
     </div>
+
+    <section v-if="menu?.length" class="sc-card p-4" style="border-radius:12px">
+      <h2 class="font-brand text-lg text-sc-ink mb-3">{{ t('dailyMenu.todayMenu') }}</h2>
+      <ul class="space-y-2">
+        <li v-for="m in menu" :key="m.id" class="flex items-start gap-3">
+          <span class="text-lg leading-none mt-0.5">{{ menuIcon[m.meal_slot] }}</span>
+          <div class="min-w-0">
+            <div class="text-[12px] font-medium text-sc-n500">{{ t('dailyMenu.' + menuSlotKey[m.meal_slot]) }}</div>
+            <div class="text-[14px] text-sc-n900">{{ m.description }}</div>
+          </div>
+        </li>
+      </ul>
+    </section>
 
     <template v-for="(k, i) in kids" :key="k.id">
       <div v-show="active === i || kids.length === 1" class="space-y-4">

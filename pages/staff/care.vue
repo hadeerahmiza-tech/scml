@@ -3,10 +3,23 @@ definePageMeta({ title: 'Care log' })
 const { t: tt } = useLang()
 const { user } = useAuth()
 const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
+const isTeacher = computed(() => user.value?.role === 'TEACHER')
 const { data: rooms } = await useFetch('/api/admin/classes')
+const { data: myClassIds } = await useFetch('/api/staff/my-classes')
 const room = ref('')
-const { data: board } = await useFetch('/api/staff/board', { query: computed(() => ({ classroomId: room.value || undefined })) })
+
+const boardQuery = computed(() => {
+  if (room.value) return { classroomId: room.value }
+  if (isTeacher.value && myClassIds.value?.length) return { classroomIds: myClassIds.value.join(',') }
+  return {}
+})
+const { data: board } = await useFetch('/api/staff/board', { query: boardQuery })
 const { data: logs, refresh } = await useFetch('/api/staff/care', { query: computed(() => ({ classroomId: room.value || undefined })) })
+
+const teacherRooms = computed(() => {
+  if (!isTeacher.value || !myClassIds.value?.length) return null
+  return (rooms.value || []).filter(r => myClassIds.value.includes(r.id))
+})
 
 const picked = ref([])
 const lastBatch = ref(null)
@@ -92,8 +105,8 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
     <div class="flex items-center gap-3 flex-wrap">
       <h1 class="text-xl font-semibold">{{ tt('nav.careLog') }}</h1>
       <select v-model="room" class="sc-input w-52 ml-auto">
-        <option value="">{{ tt('common.allClassrooms') }}</option>
-        <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+        <option value="">{{ isTeacher ? tt('care.myClasses') : tt('common.allClassrooms') }}</option>
+        <option v-for="r in (teacherRooms || rooms)" :key="r.id" :value="r.id">{{ r.name }}</option>
       </select>
     </div>
     <p class="sc-hint">{{ tt('care.sub') }}</p>

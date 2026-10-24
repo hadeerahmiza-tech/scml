@@ -1,5 +1,7 @@
 import { prisma } from '../utils/prisma'
 import { today } from '../utils/time'
+import { setPending, isPending } from '../utils/pendingPickup'
+import { notify, parentsForChild } from './notify'
 // Imported explicitly: Nitro auto-imports server/utils only, not the app-side utils/ dir.
 import { childTopName } from '../../utils/name'
 export { today }
@@ -17,7 +19,7 @@ export async function feverThreshold() {
 }
 
 export type ScanResult =
-  | 'CHECK_IN_COMPLETE' | 'NEED_TEMP' | 'CHECK_OUT' | 'DUPLICATE' | 'ALREADY_OUT' | 'UNKNOWN_CARD' | 'ERROR'
+  | 'CHECK_IN_COMPLETE' | 'NEED_TEMP' | 'CHECK_OUT' | 'PENDING_PICKUP' | 'DUPLICATE' | 'ALREADY_OUT' | 'UNKNOWN_CARD' | 'ERROR'
 
 /**
  * A card may belong to a child, a guardian, or an authorised pickup person.
@@ -61,6 +63,7 @@ export async function collectorTap(opts: { name: string; childIds: number[]; met
       },
     })
     collected.push(childTopName(a.child))
+    notifyPickup(a.child_id, childTopName(a.child), opts.name).catch(() => {})
   }
   return {
     result: 'CHECK_OUT' as ScanResult,
@@ -139,6 +142,7 @@ export async function handleScan(opts: {
       check_out_by: opts.userId ?? null, picked_up_by: opts.pickedUpBy ?? null,
     },
   })
+  notifyPickup(child.id, childTopName(child), opts.pickedUpBy ?? null).catch(() => {})
   return { result: 'CHECK_OUT' as ScanResult, attendance_id: out.id, child: pub(child), display: `Bye ${childTopName(child)}!`.slice(0, 32), led: 'GREEN', beep: 2 }
 }
 
@@ -189,6 +193,16 @@ export async function recordTemperature(opts: {
     display: is_fever ? `FEVER ${opts.celsius}C` : `OK ${opts.celsius}C`,
     led: is_fever ? 'RED' : 'GREEN', reading_id: reading.id, greeting,
   }
+}
+
+async function notifyPickup(childId: number, childName: string, collectorName: string | null) {
+  const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' })
+  const who = collectorName || 'Staff'
+  await notify(await parentsForChild(childId), {
+    title: `${childName} has been picked up`,
+    body: `Picked up by ${who} at ${time}.`,
+    link: '/parent', kind: 'ATTENDANCE', entity: 'Attendance', entityId: childId,
+  })
 }
 
 const pub = (c: any) => ({ id: c.id, display_name: childTopName(c), full_name: c.full_name, classroom: c.classroom?.name, allergies: c.allergies })

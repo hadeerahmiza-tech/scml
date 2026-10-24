@@ -4,9 +4,12 @@ const { user } = useAuth()
 const { t } = useLang()
 const { data: s } = await useFetch('/api/admin/stats')
 const { data: news } = await useFetch('/api/announcements')
+const { data: menu } = await useFetch('/api/daily-menu')
 const { data: audit } = await useFetch('/api/admin/audit', { query: { limit: 8 } })
 const { data: memos } = await useFetch('/api/staff/memos', { query: { status: 'NEW' } })
 const money = (n) => 'RM ' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTERNOON_SNACK: '🍪', DINNER: '🌙' }
+const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
 const h = computed(() => s.value?.headline || {})
 const banner = computed(() => (news.value || []).find(a => a.is_banner && a.status !== 'PENDING' && a.status !== 'REJECTED'))
 </script>
@@ -72,6 +75,22 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
         <div class="text-[12px] text-sc-n500 mt-1">{{ money(s.finance.collected) }} collected of {{ money(s.finance.billed) }}</div>
       </div>
     </div>
+
+    <section v-if="menu?.length" class="sc-card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">{{ t('dailyMenu.todayMenu') }}</h2>
+        <NuxtLink to="/admin/daily-menu" class="text-[13px] text-sc-orange-700">{{ t('common.edit') }}</NuxtLink>
+      </div>
+      <div class="flex gap-4 flex-wrap">
+        <div v-for="m in menu" :key="m.id" class="flex items-start gap-2">
+          <span class="text-lg">{{ menuIcon[m.meal_slot] }}</span>
+          <div>
+            <div class="text-[12px] font-medium text-sc-n500">{{ t('dailyMenu.' + menuSlotKey[m.meal_slot]) }}</div>
+            <div class="text-[13px] text-sc-n900">{{ m.description }}</div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <div class="grid lg:grid-cols-3 gap-6">
       <section class="sc-card p-4 lg:col-span-2">

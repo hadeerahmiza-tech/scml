@@ -20,9 +20,12 @@ const f = reactive({
 })
 
 const classKids = computed(() =>
-  (children.value || []).filter(c => f.scope === 'CLASS' && String(c.classroom_id) === String(f.classroomId)))
+  (children.value || []).filter(c => (f.scope === 'CLASS' || f.scope === 'MULTI') && String(c.classroom_id) === String(f.classroomId)))
 
-watch(() => [f.classroomId, f.scope], () => { f.participantIds = classKids.value.map(c => c.id) })
+watch(() => [f.classroomId, f.scope], () => {
+  if (f.scope === 'CLASS') f.participantIds = classKids.value.map(c => c.id)
+  else if (f.scope === 'MULTI') f.participantIds = []
+})
 
 function toggleDomain(id) {
   const i = f.domainIds.indexOf(id)
@@ -36,14 +39,21 @@ function toggleKid(id) {
 const MAX_PHOTOS = 3
 const { prepareAll } = useImagePrep()
 const upload = reactive({ activityId: null, files: [], busy: false, result: null, prep: '' })
+const formPhotos = reactive({ files: [], prep: '' })
 
 async function pickFiles(e) {
   const chosen = Array.from(e.target.files || []).slice(0, MAX_PHOTOS)
   if (!chosen.length) { upload.files = []; return }
   upload.prep = tt('activities.uploading')
-  // Shrink before upload: phone photos are far larger than the platform accepts.
   upload.files = await prepareAll(chosen, (n, total) => { upload.prep = `${n}/${total}` })
   upload.prep = ''
+}
+async function pickFormPhotos(e) {
+  const chosen = Array.from(e.target.files || []).slice(0, MAX_PHOTOS)
+  if (!chosen.length) { formPhotos.files = []; return }
+  formPhotos.prep = tt('activities.uploading')
+  formPhotos.files = await prepareAll(chosen, (n, total) => { formPhotos.prep = `${n}/${total}` })
+  formPhotos.prep = ''
 }
 async function removePhoto(photoId) {
   if (!confirm('Remove this photo?')) return
@@ -68,8 +78,19 @@ async function save() {
   err.value = ''; ok.value = ''; busy.value = true
   try {
     const r = await $fetch('/api/staff/activities', { method: 'POST', body: { ...f } })
-    ok.value = `Saved. ${r.participants} child(ren) recorded, ${r.notified} parent(s) notified.`
+
+    if (formPhotos.files.length && r.id) {
+      const fd = new FormData()
+      fd.append('activityId', String(r.id))
+      formPhotos.files.forEach(f => fd.append('photos', f))
+      const pr = await $fetch('/api/staff/photos', { method: 'POST', body: fd })
+      ok.value = `Saved. ${r.participants} child(ren) recorded, ${r.notified} parent(s) notified. ${pr.uploaded} photo(s) uploaded.`
+    } else {
+      ok.value = `Saved. ${r.participants} child(ren) recorded, ${r.notified} parent(s) notified.`
+    }
+
     Object.assign(f, { title: '', description: '', startTime: '', endTime: '', domainIds: [], notes: {} })
+    formPhotos.files = []
     showForm.value = false
     await refresh()
   } catch (e) { err.value = e?.data?.message || 'Could not save the activity.' }
@@ -93,14 +114,20 @@ async function save() {
     <section v-if="showForm" class="sc-card p-5 space-y-4">
       <div>
         <span class="sc-label">{{ tt('activities.whoFor') }}</span>
-        <div class="flex gap-2">
-          <label class="flex-1 flex items-start gap-2 p-3 rounded-md border cursor-pointer"
+        <div class="flex gap-2 flex-wrap">
+          <label class="flex-1 min-w-[180px] flex items-start gap-2 p-3 rounded-md border cursor-pointer"
                  :class="f.scope==='CLASS' ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'">
             <input type="radio" value="CLASS" v-model="f.scope" class="mt-0.5" />
             <span><span class="font-medium text-sc-n900 block">{{ tt('activities.wholeClass') }}</span>
             <span class="sc-hint">{{ tt('activities.wholeClassHint') }}</span></span>
           </label>
-          <label class="flex-1 flex items-start gap-2 p-3 rounded-md border cursor-pointer"
+          <label class="flex-1 min-w-[180px] flex items-start gap-2 p-3 rounded-md border cursor-pointer"
+                 :class="f.scope==='MULTI' ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'">
+            <input type="radio" value="MULTI" v-model="f.scope" class="mt-0.5" />
+            <span><span class="font-medium text-sc-n900 block">{{ tt('activities.multiChild') }}</span>
+            <span class="sc-hint">{{ tt('activities.multiChildHint') }}</span></span>
+          </label>
+          <label class="flex-1 min-w-[180px] flex items-start gap-2 p-3 rounded-md border cursor-pointer"
                  :class="f.scope==='INDIVIDUAL' ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'">
             <input type="radio" value="INDIVIDUAL" v-model="f.scope" class="mt-0.5" />
             <span><span class="font-medium text-sc-n900 block">{{ tt('activities.oneChild') }}</span>
@@ -110,7 +137,7 @@ async function save() {
       </div>
 
       <div class="grid sm:grid-cols-3 gap-3">
-        <div v-if="f.scope==='CLASS'">
+        <div v-if="f.scope==='CLASS' || f.scope==='MULTI'">
           <label class="sc-label" for="cl">{{ tt('common.classroom') }}</label>
           <select id="cl" v-model="f.classroomId" class="sc-input">
             <option value="">{{ tt('common.chooseOne') }}</option>
@@ -154,7 +181,7 @@ async function save() {
         </div>
       </div>
 
-      <div v-if="f.scope==='CLASS' && classKids.length">
+      <div v-if="(f.scope==='CLASS' || f.scope==='MULTI') && classKids.length">
         <span class="sc-label">{{ tt('activities.whoTookPart') }} ({{ f.participantIds.length }} / {{ classKids.length }})</span>
         <p class="sc-hint mb-2">{{ tt('activities.participantsHint') }}</p>
         <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(230px,1fr))">
@@ -170,9 +197,16 @@ async function save() {
         </div>
       </div>
 
+      <div v-if="photosOn" class="space-y-2">
+        <span class="sc-label">{{ tt('activities.addPhotos') }} ({{ formPhotos.files.length }}/{{ MAX_PHOTOS }})</span>
+        <input type="file" accept="image/*" multiple class="sc-input py-2 h-auto" @change="pickFormPhotos" />
+        <p class="sc-hint">{{ tt('activities.photoConsentHint') }}</p>
+        <span v-if="formPhotos.prep" class="sc-hint">{{ formPhotos.prep }}</span>
+      </div>
+
       <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
         <button class="sc-btn-secondary" @click="showForm=false">{{ tt('common.cancel') }}</button>
-        <button class="sc-btn-primary" :disabled="busy || !f.title || (f.scope==='CLASS' ? !f.classroomId : !f.childId)" @click="save">
+        <button class="sc-btn-primary" :disabled="busy || !f.title || (f.scope==='CLASS' ? !f.classroomId : f.scope==='MULTI' ? (!f.classroomId || !f.participantIds.length) : !f.childId)" @click="save">
           {{ busy ? tt('common.saving') : tt('activities.saveNotify') }}
         </button>
       </div>

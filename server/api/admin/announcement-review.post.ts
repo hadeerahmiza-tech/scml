@@ -7,7 +7,7 @@ import { audienceTargets, canApprove, targetingOf } from '~~/server/services/ann
 
 export default defineEventHandler(async (event) => {
   const actor = requireAdmin(event)
-  const { id, approve, reason } = await readBody(event)
+  const { id, approve, reason, title, body } = await readBody(event)
   const a = await prisma.announcement.findUnique({
     where: { id: Number(id) }, include: { centres: true },
   })
@@ -39,9 +39,13 @@ export default defineEventHandler(async (event) => {
     return { ok: true }
   }
 
+  const edits: Record<string, any> = {}
+  if (title?.trim() && title.trim() !== a.title) edits.title = title.trim()
+  if (body?.trim() && body.trim() !== a.body) edits.body = body.trim()
+
   const published = await prisma.announcement.update({
     where: { id: a.id },
-    data: { status: 'PUBLISHED', approved_by: actor.id, approved_at: new Date() },
+    data: { status: 'PUBLISHED', approved_by: actor.id, approved_at: new Date(), ...edits },
   })
   const targets = await audienceTargets({
     audience: published.audience, program: published.program,
@@ -55,7 +59,7 @@ export default defineEventHandler(async (event) => {
   })
   await record(event, {
     action: 'ANNOUNCEMENT_APPROVED', entity: 'Announcement', entityId: a.id,
-    entityLabel: a.title, after: { notified: targets.length },
+    entityLabel: published.title, after: { notified: targets.length, edited: Object.keys(edits).length > 0 },
   })
   return { ok: true, notified: targets.length }
 })

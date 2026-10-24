@@ -18,7 +18,7 @@ export default {
     newsletter: 'Surat Berita', childrenList: 'Kanak-kanak', classrooms: 'Kelas', people: 'Pengguna',
     registrations: 'Pendaftaran', invoices: 'Invois', payments: 'Pembayaran', feePlans: 'Pelan Yuran',
     import: 'Import', export: 'Eksport', auditLog: 'Log Audit',
-    devices: 'Peranti', greetings: 'Ucapan', settings: 'Tetapan', branches: 'Cawangan',
+    devices: 'Peranti', greetings: 'Ucapan', settings: 'Tetapan', branches: 'Cawangan', dailyMenu: 'Menu Harian',
     today: 'Hari Ini', photos: 'Gambar', notes: 'Nota', reports: 'Laporan', news: 'Berita', fees: 'Yuran',
   },
 
@@ -130,6 +130,7 @@ export default {
     title: 'Aktiviti', record: 'Rekod aktiviti',
     whoFor: 'Untuk siapa?',
     wholeClass: 'Satu kelas penuh', wholeClassHint: 'Satu rekod akan muncul pada garis masa setiap kanak-kanak yang menyertainya.',
+    multiChild: 'Kanak-kanak terpilih', multiChildHint: 'Pilih kelas, kemudian pilih kanak-kanak yang terlibat.',
     oneChild: 'Seorang kanak-kanak', oneChildHint: 'Untuk sesi satu dengan satu atau sesuatu yang hanya dilakukan oleh kanak-kanak itu.',
     from: 'Dari', to: 'Hingga', whatDid: 'Apa yang mereka lakukan?',
     titlePlaceholder: 'cth. Main air dan lukisan span',
@@ -144,6 +145,7 @@ export default {
     none: 'Tiada aktiviti direkodkan lagi.', recordFirst: 'Rekod yang pertama',
     addPhotos: 'Tambah gambar', photoLimit: 'gambar ditambah — buang satu untuk menukarnya.',
     photoHint: 'Sehingga {max} gambar bagi setiap aktiviti. Kanak-kanak tanpa kebenaran gambar tidak akan ditandakan. Data lokasi dibuang dan gambar hanya sampai kepada ibu bapa kanak-kanak yang ditandakan.',
+    photoConsentHint: 'Sehingga 3 gambar. Kanak-kanak tanpa kebenaran foto tidak akan ditag. Data lokasi dibuang secara automatik.',
     uploading: 'Memuat naik…', upload: 'Muat naik', photosUploaded: 'gambar dimuat naik',
     notTagged: 'Tidak ditandakan (tiada kebenaran gambar)',
     savedCount: 'Disimpan. {n} kanak-kanak direkodkan, {p} ibu bapa dimaklumkan.',
@@ -178,6 +180,8 @@ export default {
     save: 'Simpan pemerhatian', emerging: 'Baru muncul', developing: 'Sedang berkembang', achieved: 'Telah dicapai',
     none: 'Tiada pemerhatian lagi bagi kanak-kanak ini.',
     saved: 'Disimpan dan ibu bapa telah dimaklumkan.',
+    addPhotos: 'Gambar', preparing: 'Menyediakan…',
+    allClassrooms: 'Semua kelas',
   },
 
   care: {
@@ -194,6 +198,7 @@ export default {
     whenHint: 'Biarkan seperti sedia ada untuk merekodkannya sebagai sekarang, atau tetapkan masa yang lebih awal — sehingga {n} hari ke belakang. Masa pada masa hadapan tidak diterima.',
     resetToNow: 'Kembali kepada sekarang', backdating: 'Merekod untuk masa yang lebih awal',
     loggedLate: 'direkod kemudian', loggedLateTitle: 'Dimasukkan selepas ia berlaku',
+    myClasses: 'Kelas saya',
   },
 
   children: {
@@ -334,7 +339,7 @@ export default {
     waitingApproval: 'Menunggu kelulusan anda',
     pending: 'menunggu', everyone: 'semua orang', by: 'oleh',
     whatChange: 'Apa yang perlu guru ubah?',
-    sendBack: 'Hantar semula', approvePublish: 'Luluskan dan terbitkan',
+    sendBack: 'Hantar semula', approvePublish: 'Luluskan dan terbitkan', edit: 'Sunting', savePublish: 'Simpan dan terbitkan',
     sentBackChip: 'dihantar semula', sentBackLabel: 'Dihantar semula:',
     titleLabel: 'Tajuk', titlePlaceholder: 'contohnya Hari Keluarga — 10 Oktober', message: 'Mesej',
     whoSees: 'Siapa yang melihatnya', audienceAll: 'Semua orang', audienceClassroom: 'Satu kelas',
@@ -434,6 +439,18 @@ export default {
     revoked: 'ditarik balik', online: 'dalam talian', offline: 'luar talian', never: 'tiada',
     newKey: 'Kunci baharu', revoke: 'Tarik balik', reEnable: 'Aktifkan semula',
     noDevices: 'Tiada peranti didaftarkan lagi.',
+  },
+
+  dailyMenu: {
+    title: 'Menu Harian', addMenu: 'Tambah item',
+    hint: 'Tetapkan menu setiap hari. Ibu bapa, guru dan admin akan nampak menu cawangan masing-masing di papan pemuka.',
+    mealSlot: 'Hidangan', whatServed: 'Apa yang dihidangkan?',
+    placeholder: 'cth. Nasi goreng ayam, sayur bayam, buah tembikai',
+    breakfast: 'Sarapan', morningSnack: 'Snek pagi', lunch: 'Makan tengah hari',
+    afternoonSnack: 'Snek petang', dinner: 'Makan malam',
+    couldNotSave: 'Tidak dapat menyimpan.', removeConfirm: 'Buang item menu ini?',
+    noMenu: 'Tiada menu ditetapkan untuk tarikh ini.',
+    todayMenu: 'Menu Hari Ini', noMenuToday: 'Tiada menu ditetapkan untuk hari ini.',
   },
 
   greetings: {

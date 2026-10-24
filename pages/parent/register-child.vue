@@ -1,15 +1,22 @@
 <script setup>
 definePageMeta({ layout: 'family', title: 'Register a child' })
+const { data: centres } = await useFetch('/api/centres-public')
 const f = reactive({
   full_name:'', nickname:'', mykid_no:'', dob:'', gender:'FEMALE',
   relationship:'MOTHER', phone:'', enrolled_on: new Date().toISOString().slice(0,10),
   photo_consent:true, allergies:'', medical_notes:'', dietary_notes:'', blood_type:'',
   emergency_name:'', emergency_phone:'', emergency_relationship:'',
+  centre_id: '',
 })
 const busy = ref(false); const err = ref(''); const done = ref(false)
+const needsCentre = computed(() => (centres.value?.length || 0) > 1)
 async function submit() {
   err.value=''; busy.value=true
-  try { await $fetch('/api/parent/children', { method:'POST', body:{...f} }); done.value = true }
+  try {
+    const body = { ...f, centre_id: f.centre_id ? Number(f.centre_id) : (centres.value?.length === 1 ? centres.value[0].id : undefined) }
+    await $fetch('/api/parent/children', { method:'POST', body })
+    done.value = true
+  }
   catch(e){ err.value = e?.data?.message || 'Could not send the registration.' }
   finally { busy.value=false }
 }
@@ -50,6 +57,13 @@ async function submit() {
           <div><label class="sc-label" for="db">Date of birth</label><input id="db" v-model="f.dob" type="date" class="sc-input" /></div>
         </div>
         <div><label class="sc-label" for="st">Hoped start date</label><input id="st" v-model="f.enrolled_on" type="date" class="sc-input" /></div>
+        <div v-if="needsCentre">
+          <label class="sc-label" for="ct">Which branch?</label>
+          <select id="ct" v-model="f.centre_id" class="sc-input">
+            <option value="" disabled>Choose a branch…</option>
+            <option v-for="c in centres" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </div>
         <p class="sc-hint">The centre chooses the class from your child's age, so there is nothing to pick here.</p>
       </section>
 
@@ -90,7 +104,7 @@ async function submit() {
         <div><label class="sc-label" for="er">Relationship</label><input id="er" v-model="f.emergency_relationship" class="sc-input" placeholder="e.g. Grandmother" /></div>
       </section>
 
-      <button class="sc-btn-primary w-full" :disabled="busy || !f.full_name || !f.mykid_no || !f.dob" @click="submit">
+      <button class="sc-btn-primary w-full" :disabled="busy || !f.full_name || !f.mykid_no || !f.dob || (needsCentre && !f.centre_id)" @click="submit">
         {{ busy ? 'Sending…' : 'Send to the centre' }}
       </button>
     </template>

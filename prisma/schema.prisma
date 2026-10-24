@@ -559,8 +559,20 @@ model Observation {
   deleted_at  DateTime?
   child       Child            @relation(fields: [child_id], references: [id], onDelete: Cascade)
   domain      LearningDomain   @relation(fields: [domain_id], references: [id])
+  photos      ObservationPhoto[]
 
   @@index([child_id, observed_on])
+}
+
+model ObservationPhoto {
+  id             Int         @id @default(autoincrement())
+  observation_id Int
+  file_id        Int
+  created_at     DateTime    @default(now())
+  observation    Observation @relation(fields: [observation_id], references: [id], onDelete: Cascade)
+  file           FileObject  @relation(fields: [file_id], references: [id])
+
+  @@index([observation_id])
 }
 
 model ParentMemo {
@@ -816,6 +828,7 @@ model FileObject {
   created_at  DateTime        @default(now())
   deleted_at  DateTime?
   photos      ActivityPhoto[]
+  obsPhotos   ObservationPhoto[]
 }
 
 model ActivityPhoto {
@@ -927,6 +940,7 @@ model Centre {
   staff          UserCentre[]
   settings       CentreSetting[]
   announcements  AnnouncementCentre[]
+  daily_menus    DailyMenu[]
 }
 
 /// Which branches a staff member works at. A teacher can hold several; an admin can
@@ -945,6 +959,24 @@ model UserCentre {
 
   @@unique([user_id, centre_id])
   @@index([centre_id])
+}
+
+/// What each branch is serving today. One row per slot per day, so the menu for a given
+/// date is at most five rows (breakfast, morning snack, lunch, afternoon snack, dinner).
+model DailyMenu {
+  id          Int       @id @default(autoincrement())
+  centre_id   Int
+  date        DateTime  @db.Date
+  meal_slot   MealSlot
+  description String    @db.Text
+  created_by  Int
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  centre      Centre    @relation(fields: [centre_id], references: [id], onDelete: Cascade)
+
+  @@unique([centre_id, date, meal_slot])
+  @@index([centre_id])
+  @@index([date])
 }
 
 /// Per-branch settings: its own display name, fever threshold, whether photos are on.

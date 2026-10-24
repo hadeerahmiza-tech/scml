@@ -25,6 +25,7 @@ const nav = computed(() => [
     { to: '/staff/care', label: t('nav.careLog'), icon: '☾', show: true },
     { to: '/staff/memos', label: t('nav.parentNotes'), icon: '✉', show: true, badge: b.value.memos },
     { to: '/staff/incidents', label: t('nav.incidents'), icon: '⚠', show: true, badge: b.value.incidents },
+    { to: '/admin/daily-menu', label: t('nav.dailyMenu'), icon: '🍽', show: isAdmin.value },
   ]},
   { group: t('nav.learning'), items: [
     { to: '/staff/activities', label: t('nav.activities'), icon: '✎', show: true },

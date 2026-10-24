@@ -64,7 +64,8 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  await notify(await adminsFor(child.centre_id), {
+  const admins = await adminsFor(child.centre_id)
+  await notify(admins, {
     title: `New child to place — ${child.full_name}`,
     body: `${actor.full_name} registered their child. Assign a classroom to finish enrolment.`,
     link: '/admin/approvals', kind: 'APPROVAL', entity: 'Child', entityId: child.id,

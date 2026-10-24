@@ -9,15 +9,20 @@ const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.rol
 const isSuper = computed(() => user.value?.role === 'SUPER_ADMIN')
 const show = ref(false); const busy = ref(false); const ok = ref(''); const err = ref('')
 const rejecting = ref(null); const reason = ref('')
+const editing = ref(null); const editTitle = ref(''); const editBody = ref('')
+function startEdit(a) { editing.value = a.id; editTitle.value = a.title; editBody.value = a.body }
+function cancelEdit() { editing.value = null }
 const pending = computed(() => (news.value || []).filter(a => a.status === 'PENDING'))
 const rest = computed(() => (news.value || []).filter(a => a.status !== 'PENDING'))
 
 async function review(a, approve) {
   busy.value = true
   try {
-    const r = await $fetch('/api/admin/announcement-review', { method: 'POST', body: { id: a.id, approve, reason: reason.value } })
+    const payload = { id: a.id, approve, reason: reason.value }
+    if (approve && editing.value === a.id) { payload.title = editTitle.value; payload.body = editBody.value }
+    const r = await $fetch('/api/admin/announcement-review', { method: 'POST', body: payload })
     ok.value = approve ? t('newsletter.publishedCount', { n: r.notified }) : t('newsletter.sentBackDone')
-    rejecting.value = null; reason.value = ''
+    rejecting.value = null; reason.value = ''; editing.value = null
     await refresh()
   } catch (e) { err.value = e?.data?.message || t('newsletter.couldNotReview') }
   finally { busy.value = false }
@@ -79,11 +84,15 @@ function targetLabel(a) {
       <article v-for="a in pending" :key="a.id" class="p-4 border-b border-sc-n200 last:border-0">
         <div class="flex items-center gap-2 flex-wrap mb-1">
           <span class="sc-chip-warning">{{ t('newsletter.pending') }}</span>
-          <h3 class="font-semibold text-sc-n900">{{ a.title }}</h3>
+          <template v-if="editing === a.id">
+            <input v-model="editTitle" class="sc-input flex-1 min-w-[200px] h-9 font-semibold" />
+          </template>
+          <h3 v-else class="font-semibold text-sc-n900">{{ a.title }}</h3>
           <span class="sc-chip-honey">{{ targetLabel(a) }}</span>
           <span class="text-[12px] text-sc-n500 ml-auto">{{ t('newsletter.by') }} {{ a.author }} · {{ new Date(a.created_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
         </div>
-        <p class="text-[13px] text-sc-n700 whitespace-pre-line">{{ a.body }}</p>
+        <textarea v-if="editing === a.id" v-model="editBody" rows="4" class="sc-input h-auto py-2 text-[13px] mt-1" />
+        <p v-else class="text-[13px] text-sc-n700 whitespace-pre-line">{{ a.body }}</p>
         <div v-if="rejecting === a.id" class="mt-3 flex gap-2 flex-wrap">
           <input v-model="reason" class="sc-input flex-1 min-w-[220px] h-9" :placeholder="t('newsletter.whatChange')" />
           <button class="sc-btn-secondary h-9" @click="rejecting = null">{{ t('common.cancel') }}</button>
@@ -91,7 +100,9 @@ function targetLabel(a) {
         </div>
         <div v-else class="flex gap-2 mt-3">
           <button class="sc-btn-secondary h-9" @click="rejecting = a.id">{{ t('newsletter.sendBack') }}</button>
-          <button class="sc-btn-primary h-9" :disabled="busy" @click="review(a, true)">{{ t('newsletter.approvePublish') }}</button>
+          <button v-if="editing !== a.id" class="sc-btn-secondary h-9" @click="startEdit(a)">{{ t('newsletter.edit') }}</button>
+          <button v-if="editing === a.id" class="sc-btn-secondary h-9" @click="cancelEdit">{{ t('common.cancel') }}</button>
+          <button class="sc-btn-primary h-9" :disabled="busy" @click="review(a, true)">{{ editing === a.id ? t('newsletter.savePublish') : t('newsletter.approvePublish') }}</button>
         </div>
       </article>
     </section>

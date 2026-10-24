@@ -8,7 +8,7 @@ export default {
     newsletter: 'Newsletter', childrenList: 'Children', classrooms: 'Classrooms', people: 'People',
     registrations: 'Registrations', invoices: 'Invoices', payments: 'Payments', feePlans: 'Fee plans',
     import: 'Import', export: 'Export', auditLog: 'Audit log',
-    devices: 'Devices', greetings: 'Greetings', settings: 'Settings', branches: 'Branches',
+    devices: 'Devices', greetings: 'Greetings', settings: 'Settings', branches: 'Branches', dailyMenu: 'Daily Menu',
     today: 'Today', photos: 'Photos', notes: 'Notes', reports: 'Reports', news: 'News', fees: 'Fees',
   },
 
@@ -117,6 +117,7 @@ export default {
     title: 'Activities', record: 'Record an activity',
     whoFor: 'Who is this for?',
     wholeClass: 'A whole class', wholeClassHint: 'One entry appears on every participating child\u2019s timeline.',
+    multiChild: 'Selected children', multiChildHint: 'Pick a classroom, then choose which children took part.',
     oneChild: 'One specific child', oneChildHint: 'For a one-to-one session or something only that child did.',
     from: 'From', to: 'To', whatDid: 'What did they do?',
     titlePlaceholder: 'e.g. Water play and sponge painting',
@@ -131,6 +132,7 @@ export default {
     none: 'No activities recorded yet.', recordFirst: 'Record the first one',
     addPhotos: 'Add photos', photoLimit: 'photos added — remove one to change it.',
     photoHint: 'Up to {max} photos per activity. Children without photo consent are never tagged. Photos are stripped of location data and only reach the tagged children\u2019s parents.',
+    photoConsentHint: 'Up to 3 photos. Children without photo consent are not tagged. Location data is stripped automatically.',
     uploading: 'Uploading…', upload: 'Upload', photosUploaded: 'photo(s) uploaded',
     notTagged: 'Not tagged (no photo consent)',
     savedCount: 'Saved. {n} child(ren) recorded, {p} parent(s) notified.',
@@ -165,6 +167,8 @@ export default {
     save: 'Save observation', emerging: 'Emerging', developing: 'Developing', achieved: 'Achieved',
     none: 'No observations yet for this child.',
     saved: 'Saved and the parent has been notified.',
+    addPhotos: 'Photos', preparing: 'Preparing…',
+    allClassrooms: 'All classrooms',
   },
 
   care: {
@@ -181,6 +185,7 @@ export default {
     whenHint: 'Leave this as it is to record it as happening now, or set an earlier time — up to {n} days back. A time in the future is not accepted.',
     resetToNow: 'Back to now', backdating: 'Recording for an earlier time',
     loggedLate: 'logged later', loggedLateTitle: 'Entered after it happened',
+    myClasses: 'My classes',
   },
 
   children: {
@@ -321,7 +326,7 @@ export default {
     waitingApproval: 'Waiting for your approval',
     pending: 'pending', everyone: 'everyone', by: 'by',
     whatChange: 'What should the teacher change?',
-    sendBack: 'Send back', approvePublish: 'Approve and publish',
+    sendBack: 'Send back', approvePublish: 'Approve and publish', edit: 'Edit', savePublish: 'Save and publish',
     sentBackChip: 'sent back', sentBackLabel: 'Sent back:',
     titleLabel: 'Title', titlePlaceholder: 'e.g. Hari Keluarga — 10 October', message: 'Message',
     whoSees: 'Who sees it', audienceAll: 'Everyone', audienceClassroom: 'One classroom',
@@ -421,6 +426,18 @@ export default {
     revoked: 'revoked', online: 'online', offline: 'offline', never: 'never',
     newKey: 'New key', revoke: 'Revoke', reEnable: 'Re-enable',
     noDevices: 'No devices registered yet.',
+  },
+
+  dailyMenu: {
+    title: 'Daily Menu', addMenu: 'Add item',
+    hint: 'Set what is being served each day. Parents, teachers and admins all see the menu for their branch on their dashboard.',
+    mealSlot: 'Meal', whatServed: 'What is being served?',
+    placeholder: 'e.g. Nasi goreng ayam, sayur bayam, buah tembikai',
+    breakfast: 'Breakfast', morningSnack: 'Morning snack', lunch: 'Lunch',
+    afternoonSnack: 'Afternoon snack', dinner: 'Dinner',
+    couldNotSave: 'Could not save.', removeConfirm: 'Remove this menu item?',
+    noMenu: 'No menu set for this date.',
+    todayMenu: "Today's Menu", noMenuToday: 'No menu set for today.',
   },
 
   greetings: {

@@ -4,6 +4,9 @@ const { data: d, refresh } = await useFetch('/api/staff/my-dashboard')
 const { user } = useAuth()
 const { t } = useLang()
 const { data: news } = await useFetch('/api/announcements')
+const { data: menu } = await useFetch('/api/daily-menu')
+const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTERNOON_SNACK: '🍪', DINNER: '🌙' }
+const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
 const c = computed(() => d.value?.counts || {})
 const stateChip = { NOT_IN:'sc-chip-neutral', NEED_TEMP:'sc-chip-warning', IN:'sc-chip-success', OUT:'sc-chip-info', ABSENT:'sc-chip-neutral' }
 const stateWord = computed(() => ({ NOT_IN: t('attendance.notIn'), NEED_TEMP: t('attendance.needTemp'), IN: t('attendance.in'), OUT: t('attendance.out'), ABSENT: t('attendance.absent') }))
@@ -42,6 +45,19 @@ const stateWord = computed(() => ({ NOT_IN: t('attendance.notIn'), NEED_TEMP: t(
         <div class="sc-card p-4"><div class="text-[13px] text-sc-n500">Not arrived</div><div class="text-2xl font-semibold mt-1">{{ c.notIn }}</div></div>
         <div class="sc-card p-4"><div class="text-[13px] text-sc-n500">Gone home</div><div class="text-2xl font-semibold mt-1 text-sc-info-700">{{ c.out }}</div></div>
       </div>
+
+      <section v-if="menu?.length" class="sc-card p-4">
+        <h2 class="font-semibold mb-3">{{ t('dailyMenu.todayMenu') }}</h2>
+        <div class="flex gap-4 flex-wrap">
+          <div v-for="m in menu" :key="m.id" class="flex items-start gap-2">
+            <span class="text-lg">{{ menuIcon[m.meal_slot] }}</span>
+            <div>
+              <div class="text-[12px] font-medium text-sc-n500">{{ t('dailyMenu.' + menuSlotKey[m.meal_slot]) }}</div>
+              <div class="text-[13px] text-sc-n900">{{ m.description }}</div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <div class="grid lg:grid-cols-3 gap-6">
         <section class="sc-card lg:col-span-2">

@@ -4,7 +4,7 @@ definePageMeta({ title: 'Incidents' })
 const { user } = useAuth()
 const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const { data: rooms } = await useFetch('/api/admin/classes')
-const { data: children } = await useFetch('/api/admin/children')
+const { data: children } = await useFetch('/api/staff/all-children')
 const { data: incidents, refresh } = await useFetch('/api/staff/incidents')
 const show = ref(false); const busy = ref(false); const err = ref(''); const ok = ref('')
 
@@ -79,7 +79,7 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
             <label class="sc-label">{{ t('common.child') }}</label>
             <select v-model="p.childId" class="sc-input">
               <option value="">{{ t('common.chooseOne') }}</option>
-              <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }}</option>
+              <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom }}</option>
             </select>
           </div>
           <div class="sm:col-span-3">
