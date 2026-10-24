@@ -1,9 +1,13 @@
 <script setup>
 const { t } = useLang()
 definePageMeta({ title: 'Daily Menu' })
+const { centres, multi: multiBranch } = await useCentres()
+const centreId = ref(centres.value?.length === 1 ? centres.value[0].id : '')
 
 const date = ref(new Date().toISOString().slice(0, 10))
-const { data: rows, refresh } = await useFetch('/api/admin/daily-menu', { query: { date } })
+const { data: rows, refresh } = await useFetch('/api/admin/daily-menu', {
+  query: computed(() => ({ date: date.value, centre_id: centreId.value || undefined })),
+})
 const busy = ref(false); const err = ref('')
 const show = ref(false)
 const f = reactive({ meal_slot: 'BREAKFAST', description: '' })
@@ -24,7 +28,7 @@ const availableSlots = computed(() => slots.value.filter(([k]) => !usedSlots.val
 async function save() {
   err.value = ''; busy.value = true
   try {
-    await $fetch('/api/admin/daily-menu', { method: 'POST', body: { date: date.value, ...f } })
+    await $fetch('/api/admin/daily-menu', { method: 'POST', body: { date: date.value, centre_id: centreId.value, ...f } })
     f.description = ''; show.value = false
     await refresh()
   } catch (e) { err.value = e?.data?.message || t('dailyMenu.couldNotSave') }
@@ -48,13 +52,21 @@ function openAdd() {
     <div class="flex items-center gap-3 flex-wrap">
       <h1 class="text-xl font-semibold">{{ t('dailyMenu.title') }}</h1>
       <span class="sc-chip-neutral">{{ rows?.length || 0 }}</span>
-      <button v-if="availableSlots.length" class="sc-btn-primary ml-auto" @click="openAdd">{{ show ? t('common.close') : '+ ' + t('dailyMenu.addMenu') }}</button>
+      <button v-if="availableSlots.length && centreId" class="sc-btn-primary ml-auto" @click="openAdd">{{ show ? t('common.close') : '+ ' + t('dailyMenu.addMenu') }}</button>
     </div>
     <p class="sc-hint">{{ t('dailyMenu.hint') }}</p>
 
-    <div class="flex items-center gap-2">
-      <label class="sc-label mb-0" for="menu-date">{{ t('common.date') }}</label>
-      <input id="menu-date" v-model="date" type="date" class="sc-input w-auto" />
+    <div class="flex items-center gap-3 flex-wrap">
+      <div v-if="multiBranch" class="flex items-center gap-2">
+        <label class="sc-label mb-0" for="menu-branch">{{ t('centres.branch') }}</label>
+        <select id="menu-branch" v-model="centreId" class="sc-input w-auto">
+          <option v-for="c in centres" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2">
+        <label class="sc-label mb-0" for="menu-date">{{ t('common.date') }}</label>
+        <input id="menu-date" v-model="date" type="date" class="sc-input w-auto" />
+      </div>
     </div>
 
     <p v-if="err" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ err }}</p>
