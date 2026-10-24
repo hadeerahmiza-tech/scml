@@ -22,6 +22,13 @@ const f = reactive({
 const classKids = computed(() =>
   (children.value || []).filter(c => (f.scope === 'CLASS' || f.scope === 'MULTI') && String(c.classroom_id) === String(f.classroomId)))
 
+const indivRoom = ref('')
+const indivChildren = computed(() => {
+  if (!children.value) return []
+  if (!indivRoom.value) return children.value
+  return children.value.filter(c => String(c.classroom_id) === String(indivRoom.value))
+})
+
 watch(() => [f.classroomId, f.scope], () => {
   if (f.scope === 'CLASS') f.participantIds = classKids.value.map(c => c.id)
   else if (f.scope === 'MULTI') f.participantIds = []
@@ -145,10 +152,17 @@ async function save() {
           </select>
         </div>
         <div v-else>
+          <label class="sc-label" for="ir">{{ tt('common.classroom') }}</label>
+          <select id="ir" v-model="indivRoom" class="sc-input" @change="f.childId = ''">
+            <option value="">{{ tt('progress.allClassrooms') }}</option>
+            <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+          </select>
+        </div>
+        <div v-if="f.scope==='INDIVIDUAL'">
           <label class="sc-label" for="ch">{{ tt('common.child') }}</label>
           <select id="ch" v-model="f.childId" class="sc-input">
             <option value="">{{ tt('common.chooseOne') }}</option>
-            <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom?.name }}</option>
+            <option v-for="c in indivChildren" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom?.name }}</option>
           </select>
         </div>
         <div><label class="sc-label" for="dt">{{ tt('common.date') }}</label><input id="dt" v-model="f.date" type="date" class="sc-input" /></div>

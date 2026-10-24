@@ -6,6 +6,12 @@ const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.rol
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: children } = await useFetch('/api/staff/all-children')
 const { data: incidents, refresh } = await useFetch('/api/staff/incidents')
+const partyRoom = ref('')
+const filteredChildren = computed(() => {
+  if (!children.value) return []
+  if (!partyRoom.value) return children.value
+  return children.value.filter(c => c.classroom === rooms.value?.find(r => String(r.id) === String(partyRoom.value))?.name)
+})
 const show = ref(false); const busy = ref(false); const err = ref(''); const ok = ref('')
 
 const f = reactive({
@@ -72,6 +78,10 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
       <div>
         <div class="flex items-center gap-2 mb-2">
           <span class="sc-label !mb-0">{{ t('incidents.involved') }}</span>
+          <select v-model="partyRoom" class="sc-input w-auto h-8 text-[13px]">
+            <option value="">{{ t('progress.allClassrooms') }}</option>
+            <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+          </select>
           <button class="sc-btn-ghost h-8" @click="addParty">+ {{ t('incidents.addChild') }}</button>
         </div>
         <div v-for="(p, i) in f.parties" :key="i" class="grid sm:grid-cols-12 gap-2 items-end mb-2 p-2 border border-sc-n200 rounded-md">
@@ -79,7 +89,7 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
             <label class="sc-label">{{ t('common.child') }}</label>
             <select v-model="p.childId" class="sc-input">
               <option value="">{{ t('common.chooseOne') }}</option>
-              <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom }}</option>
+              <option v-for="c in filteredChildren" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom }}</option>
             </select>
           </div>
           <div class="sm:col-span-3">
