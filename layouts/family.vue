@@ -19,7 +19,7 @@ const tabs = computed(() => [
   <div data-skin="family" class="min-h-screen flex flex-col">
     <header class="bg-white border-b border-sc-n200 sticky top-0 z-30">
       <div class="max-w-3xl mx-auto px-4 h-14 flex items-center gap-3">
-        <img src="/img/logo/sicomel-logo-transparent.png" alt="Si Comel" class="h-8 w-auto" />
+        <BrandLogo class="h-8 w-auto max-w-[160px]" />
         <div class="ml-auto flex items-center gap-2">
           <LanguageToggle />
           <NotificationBell />

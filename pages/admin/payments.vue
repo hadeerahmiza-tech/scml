@@ -49,7 +49,11 @@ async function reject() {
             <td class="tnum text-sc-n500">{{ new Date(p.paid_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</td>
             <td>
               <span :class="chip[p.status]">{{ p.status.toLowerCase() }}</span>
-              <div v-if="p.receipt_no" class="text-[11px] text-sc-n500 tnum">{{ p.receipt_no }}</div>
+              <div v-if="p.receipt_no" class="text-[11px] text-sc-n500 tnum">
+                {{ p.receipt_no }}
+                <a :href="`/api/receipts/${p.id}`" :download="`${p.receipt_no}.pdf`"
+                   class="text-sc-orange-700 hover:underline ml-1">PDF ↧</a>
+              </div>
               <div v-if="p.rejection_reason" class="text-[11px] text-sc-danger-700">{{ p.rejection_reason }}</div>
             </td>
             <td class="text-right whitespace-nowrap">

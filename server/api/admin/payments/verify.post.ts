@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
     ])
     await notify(await parentsForChild(payment.invoice.child_id), {
       title: `Payment received — ${payment.invoice.invoice_no}`,
-      body: `RM ${Number(payment.amount).toFixed(2)} confirmed. Receipt ${receipt}.`,
+      body: `RM ${Number(payment.amount).toFixed(2)} confirmed. Receipt ${receipt} can be downloaded from Fees.`,
       link: '/parent/payments', kind: 'PAYMENT', entity: 'Payment', entityId: payment.id,
     })
     await record(event, {

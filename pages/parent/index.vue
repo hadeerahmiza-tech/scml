@@ -147,7 +147,7 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
           <details v-if="k.progress.length" class="mt-3">
             <summary class="text-[13px] text-sc-orange-700 cursor-pointer">Teacher's notes ({{ k.progress.length }})</summary>
             <ul class="mt-2 space-y-2">
-              <li v-for="(o, j) in k.progress" :key="j" class="border-l-2 border-sc-honey pl-3">
+              <li v-for="(o, j) in k.progress" :key="j" class="border-l-2 border-sc-orange pl-3">
                 <div class="text-[13px]"><strong>{{ o.domain }}</strong> — <span class="text-sc-n500">{{ o.level.toLowerCase() }}</span></div>
                 <p v-if="o.note" class="text-[13px] text-sc-n700">{{ o.note }}</p>
                 <div class="text-[11px] text-sc-n500">{{ new Date(o.observed_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>

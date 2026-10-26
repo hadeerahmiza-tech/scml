@@ -10,13 +10,32 @@
   --sc-radius: 8px;
   --sc-text: #3C444D;
   --sc-heading: #1B1F24;
+  /* The primary family as "r g b", overridden per branch on <html> (app.vue).
+     These are the group's own orange: #EF7027, #D65A14, #B84A0F, #FEF2EA. */
+  --sc-orange: 239 112 39;
+  --sc-orange-600: 214 90 20;
+  --sc-orange-700: 184 74 15;
+  --sc-orange-50: 254 242 234;
+  /* the parent screens' warm background — a branch tints it with its own colour */
+  --sc-family-canvas: 255 250 242;
+  /* honey (#F8B934, #FFF4DA, #FFFAF2), its text #8A5A00, and heading ink #2E1A0E —
+     also derived from a branch's colour */
+  --sc-honey: 248 185 52;
+  --sc-honey-100: 255 244 218;
+  --sc-honey-50: 255 250 242;
+  --sc-warning-700: 138 90 0;
+  --sc-ink: 46 26 14;
 }
 [data-skin='family'] {
-  --sc-canvas: #FFFAF2;
+  --sc-canvas: rgb(var(--sc-family-canvas));
   --sc-radius: 12px;
+  /* body reads the :root canvas, so the family skin has to paint its own */
+  background: var(--sc-canvas);
 }
 
 html { color-scheme: light; }
+/* native checkboxes, radios and sliders in the branch colour rather than the browser's */
+input, progress { accent-color: rgb(var(--sc-orange-700)); }
 body {
   background: var(--sc-canvas);
   color: var(--sc-text);
@@ -31,7 +50,7 @@ h1, h2, h3 { color: var(--sc-heading); font-weight: 600; }
 
 /* Focus ring — never removed (Section 5.3) */
 *:focus-visible {
-  outline: 2px solid #B84A0F;
+  outline: 2px solid rgb(var(--sc-orange-700));
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -40,7 +59,8 @@ h1, h2, h3 { color: var(--sc-heading); font-weight: 600; }
   .sc-card {
     @apply bg-white border border-sc-n200 rounded-lg;
   }
-  /* Primary button uses orange-700: 5.22:1 on white. Brand orange fails AA for text. */
+  /* Primary button uses orange-700: 5.22:1 on white. Brand orange fails AA for text.
+     A branch's own colour gets a 700 darkened to pass AA too (utils/brand.ts). */
   .sc-btn {
     @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md font-medium text-sm
            transition-colors disabled:opacity-50 disabled:cursor-not-allowed;

@@ -62,3 +62,34 @@ export async function storeImage(buf: Buffer, originalName: string, userId: numb
     },
   })
 }
+
+/**
+ * A branch logo. Kept as PNG rather than going through storeImage: a logo usually has a
+ * transparent background, which JPEG would fill with black, and storeImage's square
+ * thumbnail would crop a wide logo. One size is enough — it is shown small in the header
+ * and embedded in receipts.
+ */
+export async function storeLogo(buf: Buffer, originalName: string, userId: number) {
+  if (buf.length > MAX) throw createError({ statusCode: 413, message: 'That logo is too large. Use an image under 4 MB.' })
+  if (!sniff(buf)) throw createError({ statusCode: 400, message: 'That file is not an image we can read. Use PNG, JPEG or WebP.' })
+
+  let png: Buffer, meta: sharp.OutputInfo
+  try {
+    const out = await sharp(buf, { failOn: 'none' }).rotate()
+      .resize({ width: 600, height: 600, fit: 'inside', withoutEnlargement: true })
+      .png().toBuffer({ resolveWithObject: true })
+    png = out.data; meta = out.info
+  } catch (e: any) {
+    console.error('[upload] logo processing failed:', e?.message, e)
+    throw createError({ statusCode: 500, message: `Could not process the logo: ${e?.message || 'unknown error'}` })
+  }
+
+  const stored = await putFile(`logos/${randomBytes(16).toString('hex')}.png`, png, 'image/png')
+  return prisma.fileObject.create({
+    data: {
+      path: stored.key, url: stored.url, mime: 'image/png', size: png.length,
+      width: meta.width, height: meta.height,
+      original: originalName?.slice(0, 120) ?? null, uploaded_by: userId,
+    },
+  })
+}

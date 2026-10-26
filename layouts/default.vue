@@ -75,7 +75,7 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
              lg:static lg:translate-x-0 lg:transition-none"
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
       <div class="h-14 flex items-center px-4 border-b border-sc-n200 gap-2">
-        <img src="/img/logo/sicomel-logo-transparent.png" alt="Si Comel" class="h-8 w-auto" />
+        <BrandLogo class="h-8 w-auto max-w-[160px]" />
         <button class="ml-auto w-9 h-9 rounded-md hover:bg-sc-n100 grid place-items-center lg:hidden"
                 aria-label="Close menu" @click="sidebarOpen = false">✕</button>
       </div>

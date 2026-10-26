@@ -93,7 +93,7 @@ const initials = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map((w) 
         <svg v-if="!p.child" :viewBox="`0 0 ${cell} ${H}`" class="w-full h-full">
           <polygon
             :points="`${cell*0.25},1 ${cell*0.75},1 ${cell-1},${H/2} ${cell*0.75},${H-1} ${cell*0.25},${H-1} 1,${H/2}`"
-            fill="none" stroke="#F8B934" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="5 4" />
+            fill="none" class="stroke-sc-honey" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="5 4" />
         </svg>
 
         <button v-else type="button"

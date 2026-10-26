@@ -59,7 +59,7 @@ const groupName = ref(""); watchEffect(() => { groupName.value = s.value?.group_
         </div>
         <button
           class="relative w-12 h-7 rounded-full shrink-0 transition-colors"
-          :class="s?.photos_enabled ? 'bg-sc-success' : 'bg-sc-n300'"
+          :class="s?.photos_enabled ? 'bg-sc-orange-700' : 'bg-sc-n300'"
           :disabled="busy==='photos_enabled'"
           role="switch" :aria-checked="s?.photos_enabled"
           @click="save('photos_enabled', !s.photos_enabled)">

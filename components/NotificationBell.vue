@@ -14,7 +14,12 @@ if (import.meta.client) { const t = setInterval(refresh, 30000); onUnmounted(() 
 <template>
   <div class="relative">
     <button class="relative w-9 h-9 rounded-md hover:bg-sc-n100 grid place-items-center" @click="open = !open" aria-label="Notifications">
-      <span class="text-lg">🔔</span>
+      <!-- drawn rather than an emoji, so it takes the branch colour -->
+      <svg viewBox="0 0 24 24" class="w-5 h-5 text-sc-orange-700" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      </svg>
       <span v-if="data?.unread" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-sc-danger-700 text-white text-[11px] grid place-items-center font-semibold">
         {{ data.unread > 9 ? '9+' : data.unread }}
       </span>

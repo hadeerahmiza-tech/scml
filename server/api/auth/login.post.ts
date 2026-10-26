@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '~~/server/utils/prisma'
 import { signToken } from '~~/server/utils/auth'
 import { record } from '~~/server/utils/audit'
+import { brandFor } from '~~/server/utils/brand'
 
 export default defineEventHandler(async (event) => {
   const { email, password } = await readBody(event)
@@ -36,5 +37,5 @@ export default defineEventHandler(async (event) => {
     entityId: user.id, entityLabel: user.full_name,
     actorOverride: { name: user.full_name, role: user.role },
   })
-  return { user: { ...actor, language: user.language, has_children: guardianships > 0 } }
+  return { user: { ...actor, language: user.language, has_children: guardianships > 0, brand: await brandFor(actor) } }
 })

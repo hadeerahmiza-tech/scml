@@ -240,7 +240,7 @@ async function simulate(action, body = {}) {
 <template>
   <div class="min-h-screen flex flex-col">
     <header class="h-16 bg-white border-b border-sc-n200 flex items-center px-6 gap-4 shrink-0">
-      <img src="/img/logo/sicomel-logo-transparent.png" class="h-9 w-auto" alt="Si Comel" />
+      <BrandLogo class="h-9 w-auto max-w-[180px]" />
       <div>
         <div class="font-brand text-xl text-sc-ink leading-tight">{{ tt('attendance.checkIn') }}</div>
         <div class="text-[11px] text-sc-n500 leading-tight">{{ publicSettings?.group_name }}</div>
@@ -325,7 +325,7 @@ async function simulate(action, body = {}) {
     <Transition name="fade">
       <div v-if="greeting" class="fixed inset-0 z-40 grid place-items-center p-6 pointer-events-none">
         <div class="sc-card p-8 max-w-md text-center shadow-lg"
-             :class="greeting.isFever ? 'border-sc-danger-700 bg-[#FCEAE7]' : 'border-sc-honey bg-sc-honey-100'">
+             :class="greeting.isFever ? 'border-sc-danger-700 bg-[#FCEAE7]' : 'border-sc-orange bg-sc-orange-50'">
           <div class="text-4xl mb-2">{{ greeting.isFever ? '🌡️' : '👋' }}</div>
           <template v-if="greeting.isFever">
             <div class="font-brand text-2xl text-sc-danger-700 mb-1">{{ greeting.name }}, please see a teacher</div>

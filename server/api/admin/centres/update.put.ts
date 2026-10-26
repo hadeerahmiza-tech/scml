@@ -1,9 +1,11 @@
 import { requireSuperAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record, diff } from '~~/server/utils/audit'
+import { isBrandColor } from '~~/utils/brand'
 
 /**
- * Rename a branch, change its contact details, or close it.
+ * Rename a branch, change its contact details or colour, or close it. The logo has its
+ * own endpoint, centres/logo, because it is a file.
  *
  * The name is always editable, including the first branch's. The code is not, once it has
  * prefixed an invoice: past invoice numbers have to stay traceable to where they were
@@ -38,6 +40,15 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 409, message: `The code ${code} is already used by another branch.` })
   }
 
+  // Receipts print the address, so once set it can be changed but not cleared.
+  const address = b.address !== undefined ? (String(b.address).trim() || null) : centre.address
+  if (!address && centre.address)
+    throw createError({ statusCode: 400, message: 'The address cannot be blank. It is printed on receipts.' })
+
+  if (b.brand_color !== undefined && !isBrandColor(b.brand_color))
+    throw createError({ statusCode: 400, message: 'Choose a colour for the branch.' })
+  const brandColor = b.brand_color !== undefined ? String(b.brand_color).toUpperCase() : centre.brand_color
+
   // Closing the last open branch would leave nowhere to enrol anyone.
   const closing = b.is_active === false && centre.is_active
   if (closing) {
@@ -45,17 +56,24 @@ export default defineEventHandler(async (event) => {
     if (!open) throw createError({ statusCode: 409, message: 'That is the only open branch.' })
   }
 
-  const before = { name: centre.name, code: centre.code, address: centre.address, phone: centre.phone, is_active: centre.is_active }
+  const before = {
+    name: centre.name, code: centre.code, address: centre.address, phone: centre.phone,
+    brand_color: centre.brand_color, is_active: centre.is_active,
+  }
   const updated = await prisma.centre.update({
     where: { id },
     data: {
       name, code,
-      address: b.address !== undefined ? (String(b.address).trim() || null) : centre.address,
+      address,
       phone: b.phone !== undefined ? (String(b.phone).trim() || null) : centre.phone,
+      brand_color: brandColor,
       is_active: b.is_active !== undefined ? !!b.is_active : centre.is_active,
     },
   })
-  const after = { name: updated.name, code: updated.code, address: updated.address, phone: updated.phone, is_active: updated.is_active }
+  const after = {
+    name: updated.name, code: updated.code, address: updated.address, phone: updated.phone,
+    brand_color: updated.brand_color, is_active: updated.is_active,
+  }
   const changed = diff(before, after)
 
   await record(event, {

@@ -16,11 +16,14 @@ export default defineEventHandler(async (event) => {
 
   const file = await prisma.fileObject.findUnique({
     where: { id },
-    include: { photos: { include: { tags: true, activity: true } }, child_photo: true },
+    include: { photos: { include: { tags: true, activity: true } }, child_photo: true, centre_logo: true },
   })
   if (!file || file.deleted_at) throw createError({ statusCode: 404, message: 'File not found.' })
 
-  if (actor.role === 'PARENT') {
+  // A branch logo is on every screen of that branch and on its receipts — nothing private.
+  if (file.centre_logo) {
+    // fall through to streaming it
+  } else if (actor.role === 'PARENT') {
     const mine = await prisma.childGuardian.findMany({ where: { user_id: actor.id }, select: { child_id: true } })
     const myIds = new Set(mine.map((m) => m.child_id))
     const tagged = file.photos.some((p) => p.tags.some((t) => myIds.has(t.child_id)))

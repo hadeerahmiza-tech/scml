@@ -815,6 +815,8 @@ model FileObject {
   id          Int                @id @default(autoincrement())
   /// set when this file is a child's profile photo, for the permission check
   child_photo Child?
+  /// set when this file is a branch's logo — readable by anyone signed in
+  centre_logo Centre?            @relation("CentreLogo")
   path        String
   thumb_path  String?
   /// Vercel Blob URLs; null when the local driver is in use
@@ -929,6 +931,10 @@ model Centre {
   code           String               @unique
   address        String?              @db.Text
   phone          String?
+  /// shown in the app header for everyone at this branch, and on its receipts
+  logo_file_id   Int?                 @unique
+  /// hex, e.g. "#EF7027" — the primary colour for this branch's screens and receipts
+  brand_color    String?
   is_active      Boolean              @default(true)
   created_at     DateTime             @default(now())
   updated_at     DateTime             @updatedAt
@@ -946,6 +952,7 @@ model Centre {
   settings       CentreSetting[]
   announcements  AnnouncementCentre[]
   daily_menus    DailyMenu[]
+  logo           FileObject?          @relation("CentreLogo", fields: [logo_file_id], references: [id])
 }
 
 /// Which branches a staff member works at. A teacher can hold several; an admin can

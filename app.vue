@@ -13,7 +13,11 @@ async function chosen() {
   await fetchMe()
 }
 useHead(() => ({
-  htmlAttrs: { lang: locale.value === 'ms' ? 'ms-MY' : 'en' },
+  htmlAttrs: {
+    lang: locale.value === 'ms' ? 'ms-MY' : 'en',
+    // The branch's own colour, when it has one; otherwise main.css's orange stands.
+    style: brandCssVars(user.value?.brand?.color) || undefined,
+  },
   title: publicSettings.value?.centre_name || 'Si Comel',
 }))
 </script>

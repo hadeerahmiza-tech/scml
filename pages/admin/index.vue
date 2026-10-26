@@ -111,7 +111,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
           <div v-for="b in s?.ageBands" :key="b.band" class="flex items-center gap-2">
             <span class="w-10 text-[12px] text-sc-n500 tnum">{{ b.band }}y</span>
             <div class="flex-1 h-4 bg-sc-n100 rounded-sm overflow-hidden">
-              <div class="h-full bg-sc-honey" :style="{ width: (h.children ? (b.count / h.children * 100) : 0) + '%' }" />
+              <div class="h-full bg-sc-orange" :style="{ width: (h.children ? (b.count / h.children * 100) : 0) + '%' }" />
             </div>
             <span class="w-6 text-right tnum text-[13px]">{{ b.count }}</span>
           </div>

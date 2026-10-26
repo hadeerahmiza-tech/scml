@@ -31,6 +31,7 @@ export default defineEventHandler(async (event) => {
 
   return centres.map((c) => ({
     id: c.id, name: c.name, code: c.code, address: c.address, phone: c.phone,
+    logo_file_id: c.logo_file_id, brand_color: c.brand_color,
     is_active: c.is_active,
     children: c._count.children, classrooms: c._count.classrooms, staff: c._count.staff,
     invoices: invoiced.get(c.id) ?? 0,

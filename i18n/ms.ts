@@ -278,6 +278,12 @@ export default {
     none: 'Tiada cawangan lagi.', couldNotSave: 'Cawangan tidak dapat disimpan.',
     branch: 'Cawangan', chooseBranch: 'Pilih cawangan…', closedSuffix: 'ditutup',
     whichBranch: 'Untuk cawangan yang mana?',
+    addressHint: 'Dicetak pada resit cawangan ini.',
+    logo: 'Logo', chooseLogo: 'Pilih logo…', changeLogo: 'Tukar logo',
+    logoHint: 'PNG berlatar belakang lut sinar paling sesuai. Semua pengguna cawangan ini akan melihatnya, dan ia dicetak pada resit.',
+    colour: 'Warna', colourHint: 'Warna utama skrin untuk semua pengguna cawangan ini, dan warna resitnya.',
+    preview: 'Pratonton', previewButton: 'Butang', previewLink: 'Menu aktif',
+    required: 'Nama, kod, alamat, logo dan warna semuanya diperlukan.',
   },
 
   feePlans: {

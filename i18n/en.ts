@@ -265,6 +265,12 @@ export default {
     none: 'No branches yet.', couldNotSave: 'Could not save the branch.',
     branch: 'Branch', chooseBranch: 'Choose a branch…', closedSuffix: 'closed',
     whichBranch: 'Which branch is this for?',
+    addressHint: 'Printed on this branch’s receipts.',
+    logo: 'Logo', chooseLogo: 'Choose logo…', changeLogo: 'Change logo',
+    logoHint: 'PNG with a transparent background works best. Everyone at this branch sees it, and it is printed on receipts.',
+    colour: 'Colour', colourHint: 'The main colour of the screens for everyone at this branch, and of its receipts.',
+    preview: 'Preview', previewButton: 'Button', previewLink: 'Active menu item',
+    required: 'Name, code, address, logo and colour are all needed.',
   },
 
   feePlans: {

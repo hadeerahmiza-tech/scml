@@ -68,7 +68,11 @@ async function submit() {
             <span>{{ money(p.amount) }} · {{ p.method.replace('_',' ').toLowerCase() }} · ref {{ p.reference }}</span>
             <strong>{{ p.status === 'PENDING' ? 'waiting for the office' : p.status.toLowerCase() }}</strong>
           </div>
-          <div v-if="p.receipt_no" class="text-sc-success-700">Receipt {{ p.receipt_no }}</div>
+          <div v-if="p.receipt_no" class="flex items-center justify-between gap-2 mt-1">
+            <span class="text-sc-success-700">Receipt {{ p.receipt_no }}</span>
+            <a :href="`/api/receipts/${p.id}`" :download="`${p.receipt_no}.pdf`"
+               class="sc-btn-secondary h-8 px-3 text-[13px]">↧ Download receipt (PDF)</a>
+          </div>
           <div v-if="p.rejection_reason" class="text-sc-danger-700">{{ p.rejection_reason }}</div>
         </div>
 

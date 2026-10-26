@@ -12,7 +12,7 @@ async function pick(code) {
 <!-- Shown once, at first sign-in, before anything else. -->
 <template>
   <div class="fixed inset-0 z-[60] grid place-items-center p-4"
-       style="background: radial-gradient(1200px 600px at 50% -10%, #FFF4DA, #FFFAF2)">
+       style="background: radial-gradient(1200px 600px at 50% -10%, rgb(var(--sc-honey-100)), rgb(var(--sc-honey-50)))">
     <div class="sc-card p-6 w-full max-w-sm text-center" style="border-radius:12px">
       <img src="/img/logo/sicomel-logo-transparent.png" alt="Si Comel" class="h-16 w-auto mx-auto mb-4" />
       <h1 class="font-brand text-xl text-sc-ink mb-1">Pilih bahasa anda</h1>
