@@ -21,7 +21,9 @@ export default defineEventHandler(async (event) => {
     start_time: a.start_time, end_time: a.end_time,
     classroom: a.classroom?.name ?? null, child: a.child?.full_name ?? null,
     domains: a.domains.map((d) => ({ code: d.domain.code, name: d.domain.name_en, bm: d.domain.name_bm })),
-    participants: a.participants.map((p) => ({ id: p.child_id, name: p.child.full_name, nickname: p.child.nickname, note: p.note })),
-    photos: a.photos.map((ph) => ({ id: ph.id, file_id: ph.file_id })),
+    participants: a.participants.map((p) => ({ id: p.child_id, name: p.child.full_name, nickname: p.child.nickname, note: p.note, photo_consent: p.child.photo_consent })),
+    photos: a.photos.filter((ph) => !ph.child_id).map((ph) => ({ id: ph.id, file_id: ph.file_id })),
+    // Close-ups sit under the child they are of, not in the group strip.
+    closeups: a.photos.filter((ph) => ph.child_id).map((ph) => ({ id: ph.id, file_id: ph.file_id, child_id: ph.child_id })),
   }))
 })

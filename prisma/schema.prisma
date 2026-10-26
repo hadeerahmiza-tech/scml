@@ -200,6 +200,7 @@ model Child {
   pickups         AuthorizedPickup[]
   care_logs       CareLog[]
   photo_tags      PhotoTag[]
+  closeups        ActivityPhoto[]       @relation("ActivityCloseups")
   incidents       IncidentParty[]
   fee_plans       FeePlan[]
   centre          Centre                @relation(fields: [centre_id], references: [id])
@@ -548,17 +549,17 @@ model ActivityParticipant {
 }
 
 model Observation {
-  id          Int              @id @default(autoincrement())
+  id          Int                @id @default(autoincrement())
   child_id    Int
   domain_id   Int
   level       ObservationLevel
-  note        String?          @db.Text
-  observed_on DateTime         @db.Date
+  note        String?            @db.Text
+  observed_on DateTime           @db.Date
   created_by  Int
-  created_at  DateTime         @default(now())
+  created_at  DateTime           @default(now())
   deleted_at  DateTime?
-  child       Child            @relation(fields: [child_id], references: [id], onDelete: Cascade)
-  domain      LearningDomain   @relation(fields: [domain_id], references: [id])
+  child       Child              @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  domain      LearningDomain     @relation(fields: [domain_id], references: [id])
   photos      ObservationPhoto[]
 
   @@index([child_id, observed_on])
@@ -598,28 +599,28 @@ model ParentMemo {
 }
 
 model Announcement {
-  id               Int                @id @default(autoincrement())
+  id               Int                  @id @default(autoincrement())
   title            String
-  body             String             @db.Text
-  audience         Audience           @default(ALL)
+  body             String               @db.Text
+  audience         Audience             @default(ALL)
   program          Program?
   classroom_id     Int?
-  tone             BannerTone         @default(INFO)
-  status           AnnouncementStatus @default(PUBLISHED)
+  tone             BannerTone           @default(INFO)
+  status           AnnouncementStatus   @default(PUBLISHED)
   approved_by      Int?
   approved_at      DateTime?
-  rejection_reason String?            @db.Text
-  is_banner        Boolean            @default(false)
-  pinned           Boolean            @default(false)
+  rejection_reason String?              @db.Text
+  is_banner        Boolean              @default(false)
+  pinned           Boolean              @default(false)
   /// Explicit rather than inferred from an empty `centres`, so that reaching every
   /// branch can never be the accidental result of a failed insert. Super admin only.
-  is_group_wide    Boolean            @default(false)
-  starts_on        DateTime?          @db.Date
-  ends_on          DateTime?          @db.Date
+  is_group_wide    Boolean              @default(false)
+  starts_on        DateTime?            @db.Date
+  ends_on          DateTime?            @db.Date
   created_by       Int
-  created_at       DateTime           @default(now())
+  created_at       DateTime             @default(now())
   deleted_at       DateTime?
-  classroom        Classroom?         @relation(fields: [classroom_id], references: [id])
+  classroom        Classroom?           @relation(fields: [classroom_id], references: [id])
   reads            AnnouncementRead[]
   centres          AnnouncementCentre[]
 
@@ -811,21 +812,21 @@ model AuthorizedPickup {
 }
 
 model FileObject {
-  id          Int             @id @default(autoincrement())
+  id          Int                @id @default(autoincrement())
   /// set when this file is a child's profile photo, for the permission check
   child_photo Child?
   path        String
   thumb_path  String?
   /// Vercel Blob URLs; null when the local driver is in use
-  url         String?         @db.Text
-  thumb_url   String?         @db.Text
+  url         String?            @db.Text
+  thumb_url   String?            @db.Text
   mime        String
   size        Int
   width       Int?
   height      Int?
   original    String?
   uploaded_by Int
-  created_at  DateTime        @default(now())
+  created_at  DateTime           @default(now())
   deleted_at  DateTime?
   photos      ActivityPhoto[]
   obsPhotos   ObservationPhoto[]
@@ -835,13 +836,17 @@ model ActivityPhoto {
   id          Int        @id @default(autoincrement())
   activity_id Int
   file_id     Int
+  /// null for a photo of the whole group; set for a close-up of just this child
+  child_id    Int?
   caption     String?
   created_at  DateTime   @default(now())
   activity    Activity   @relation(fields: [activity_id], references: [id], onDelete: Cascade)
   file        FileObject @relation(fields: [file_id], references: [id])
+  child       Child?     @relation("ActivityCloseups", fields: [child_id], references: [id], onDelete: Cascade)
   tags        PhotoTag[]
 
   @@index([activity_id])
+  @@index([activity_id, child_id])
 }
 
 model PhotoTag {
@@ -918,15 +923,15 @@ model IncidentParty {
 /// login page, kept in Setting, because before anyone signs in we cannot know which
 /// branch they belong to.
 model Centre {
-  id             Int             @id @default(autoincrement())
-  name           String          @unique
+  id             Int                  @id @default(autoincrement())
+  name           String               @unique
   /// prefixes this branch's invoice and receipt numbers, e.g. "SA" -> SA-INV-2026-0001
-  code           String          @unique
-  address        String?         @db.Text
+  code           String               @unique
+  address        String?              @db.Text
   phone          String?
-  is_active      Boolean         @default(true)
-  created_at     DateTime        @default(now())
-  updated_at     DateTime        @updatedAt
+  is_active      Boolean              @default(true)
+  created_at     DateTime             @default(now())
+  updated_at     DateTime             @updatedAt
   classrooms     Classroom[]
   children       Child[]
   attendance     Attendance[]
@@ -964,15 +969,15 @@ model UserCentre {
 /// What each branch is serving today. One row per slot per day, so the menu for a given
 /// date is at most five rows (breakfast, morning snack, lunch, afternoon snack, dinner).
 model DailyMenu {
-  id          Int       @id @default(autoincrement())
+  id          Int      @id @default(autoincrement())
   centre_id   Int
-  date        DateTime  @db.Date
+  date        DateTime @db.Date
   meal_slot   MealSlot
-  description String    @db.Text
+  description String   @db.Text
   created_by  Int
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
-  centre      Centre    @relation(fields: [centre_id], references: [id], onDelete: Cascade)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  centre      Centre   @relation(fields: [centre_id], references: [id], onDelete: Cascade)
 
   @@unique([centre_id, date, meal_slot])
   @@index([centre_id])

@@ -240,3 +240,29 @@ export async function board(classroomId?: number) {
     }
   })
 }
+
+/**
+ * Of these children, the ones who checked in on `date` (checked out since still counts —
+ * they were here that day). Activities, care logs and observations only ever apply to a
+ * child who came in, so every one of those paths asks this rather than the roll.
+ */
+export async function checkedInOn(childIds: number[], date: Date) {
+  if (!childIds.length) return []
+  const rows = await prisma.attendance.findMany({
+    where: { child_id: { in: childIds }, date, check_in_at: { not: null } },
+    select: { child_id: true },
+  })
+  return rows.map((r) => r.child_id)
+}
+
+/** Refuse unless every child checked in on `date`, naming the ones who did not. */
+export async function assertCheckedInOn(childIds: number[], date: Date) {
+  const inIds = new Set(await checkedInOn(childIds, date))
+  const missing = childIds.filter((id) => !inIds.has(id))
+  if (!missing.length) return
+  const kids = await prisma.child.findMany({ where: { id: { in: missing } }, select: { full_name: true, nickname: true } })
+  throw createError({
+    statusCode: 400,
+    message: `${kids.map((k) => k.nickname || k.full_name).join(', ')} did not check in on that day.`,
+  })
+}

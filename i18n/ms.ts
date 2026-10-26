@@ -149,9 +149,14 @@ export default {
     uploading: 'Memuat naik…', upload: 'Muat naik', photosUploaded: 'gambar dimuat naik',
     notTagged: 'Tidak ditandakan (tiada kebenaran gambar)',
     savedCount: 'Disimpan. {n} kanak-kanak direkodkan, {p} ibu bapa dimaklumkan.',
+    closeup: 'Close-up', closeups: 'close-up',
+    closeupHint: 'Pilihan. Sehingga {max} gambar kanak-kanak ini sahaja — hanya ibu bapanya yang dapat melihat.',
+    noConsent: 'Tiada kebenaran gambar',
+    nobodyIn: 'Tiada kanak-kanak yang masuk pada tarikh ini. Hanya kanak-kanak yang sudah masuk boleh menyertai.',
   },
 
   incidents: {
+    notCheckedIn: 'Tidak masuk pada hari itu — pastikan kanak-kanak dan tarikh betul sebelum menyimpan.',
     title: 'Daftar Insiden', record: 'Rekod insiden', reportTitle: 'Laporan insiden',
     kind: 'Jenis', howSerious: 'Tahap keseriusan', when: 'Bila', where: 'Di mana',
     minor: 'Ringan', moderate: 'Sederhana', serious: 'Serius',
@@ -171,6 +176,7 @@ export default {
   },
 
   progress: {
+    notCheckedIn: 'Kanak-kanak ini tidak masuk pada tarikh tersebut, jadi pemerhatian tidak boleh direkodkan.',
     title: 'Perkembangan kanak-kanak',
     sub: 'Rekodkan tahap kanak-kanak bagi setiap domain PERMATA. Ibu bapa akan melihatnya pada skrin mereka sendiri.',
     chooseChild: 'Pilih kanak-kanak…', addObservation: 'Tambah pemerhatian',
@@ -192,7 +198,9 @@ export default {
     meal: 'Makan', whichMeal: 'Waktu makan yang mana', howMuch: 'Berapa banyak setiap kanak-kanak makan?',
     allOfIt: 'Semuanya', most: 'Kebanyakannya', some: 'Sebahagian', nothing: 'Langsung tidak',
     saveMeal: 'Simpan rekod makan untuk', todayEntries: 'Rekod hari ini', nothingYet: 'Tiada rekod hari ini lagi.',
-    nobodyIn: 'Tiada kanak-kanak yang sudah masuk sekarang.', undo: 'Batalkan', ate: 'makan',
+    nobodyIn: 'Tiada kanak-kanak yang masuk pada hari itu.', undo: 'Batalkan', ate: 'makan',
+    anyChildHint: 'Pilih kelas, kemudian pilih seluruh kelas, beberapa kanak-kanak, atau seorang sahaja. Hanya kanak-kanak yang sudah masuk pada hari yang direkodkan dipaparkan.',
+    inNow: 'Masih di sini',
     breakfast: 'Sarapan', morningSnack: 'Minum pagi', lunch: 'Makan tengah hari', afternoonSnack: 'Minum petang',
     whenHappened: 'Bila ia berlaku?', nowLabel: 'Sekarang',
     whenHint: 'Biarkan seperti sedia ada untuk merekodkannya sebagai sekarang, atau tetapkan masa yang lebih awal — sehingga {n} hari ke belakang. Masa pada masa hadapan tidak diterima.',

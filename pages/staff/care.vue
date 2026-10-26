@@ -14,6 +14,9 @@ const boardQuery = computed(() => {
   return {}
 })
 const { data: board } = await useFetch('/api/staff/board', { query: boardQuery })
+// The roll for the chosen class (teachers are scoped to their own classrooms server-side),
+// narrowed below to who checked in on the day being logged.
+const { data: roster } = await useFetch('/api/admin/children', { query: computed(() => ({ classroomId: room.value || undefined })) })
 const { data: logs, refresh } = await useFetch('/api/staff/care', { query: computed(() => ({ classroomId: room.value || undefined })) })
 
 const teacherRooms = computed(() => {
@@ -51,11 +54,21 @@ const backdating = computed(() => {
 })
 function resetAt() { at.value = localInput(); atTouched.value = false }
 
-const present = computed(() => (board.value || []).filter(c => c.state === 'IN' || c.state === 'NEED_TEMP'))
-const allPicked = computed(() => picked.value.length === present.value.length && present.value.length > 0)
+// Care is only logged for a child who checked in on the day it happened — which, when
+// backdating, may be a day they have long since gone home from. Still in now gets a tag.
+const atDay = computed(() => (at.value || localInput()).slice(0, 10))
+const { data: dayIds } = await useFetch('/api/staff/present', { query: computed(() => ({ date: atDay.value })) })
+const inNowIds = computed(() => new Set((board.value || []).filter(c => c.state === 'IN' || c.state === 'NEED_TEMP').map(c => c.id)))
+const pool = computed(() => {
+  const ids = new Set(dayIds.value || [])
+  return (roster.value || []).filter(c => ids.has(c.id)).sort((a, b) => a.full_name.localeCompare(b.full_name))
+})
+// Changing the day can drop a child out of the list; they must not stay ticked unseen.
+watch(pool, (p) => { const ok = new Set(p.map(c => c.id)); picked.value = picked.value.filter(id => ok.has(id)) })
+const allPicked = computed(() => pool.value.length > 0 && picked.value.length === pool.value.length)
 
 function toggle(id) { const i = picked.value.indexOf(id); i === -1 ? picked.value.push(id) : picked.value.splice(i, 1) }
-function pickAll() { picked.value = allPicked.value ? [] : present.value.map(c => c.id) }
+function pickAll() { picked.value = allPicked.value ? [] : pool.value.map(c => c.id) }
 
 const quick = computed(() => [
   { type: 'NAP', label: tt('care.napStart'), icon: '☾' },
@@ -102,13 +115,7 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
 
 <template>
   <div class="space-y-4">
-    <div class="flex items-center gap-3 flex-wrap">
-      <h1 class="text-xl font-semibold">{{ tt('nav.careLog') }}</h1>
-      <select v-model="room" class="sc-input w-52 ml-auto">
-        <option value="">{{ isTeacher ? tt('care.myClasses') : tt('common.allClassrooms') }}</option>
-        <option v-for="r in (teacherRooms || rooms)" :key="r.id" :value="r.id">{{ r.name }}</option>
-      </select>
-    </div>
+    <h1 class="text-xl font-semibold">{{ tt('nav.careLog') }}</h1>
     <p class="sc-hint">{{ tt('care.sub') }}</p>
 
     <div v-if="msg" class="sc-card p-3 flex items-center gap-3"
@@ -118,26 +125,34 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
     </div>
 
     <section class="sc-card p-4">
-      <div class="flex items-center gap-2 mb-3">
+      <div class="flex items-center gap-2 mb-1 flex-wrap">
         <h2 class="font-semibold">{{ tt('care.who') }}</h2>
+        <select v-model="room" class="sc-input h-9 w-48">
+          <option value="">{{ isTeacher ? tt('care.myClasses') : tt('common.allClassrooms') }}</option>
+          <option v-for="r in (teacherRooms || rooms)" :key="r.id" :value="r.id">{{ r.name }}</option>
+        </select>
         <span class="sc-chip-neutral">{{ picked.length }} {{ tt('care.selected') }}</span>
         <button class="sc-btn-ghost h-8 ml-auto" @click="pickAll">{{ allPicked ? tt('care.clear') : tt('care.selectEveryone') }}</button>
       </div>
+      <p class="sc-hint mb-3">{{ tt('care.anyChildHint') }}</p>
       <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(150px,1fr))">
-        <button v-for="c in present" :key="c.id" class="border rounded-md p-2 text-left transition-colors"
+        <button v-for="c in pool" :key="c.id" class="border rounded-md p-2 text-left transition-colors"
           :class="picked.includes(c.id) ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'"
           @click="toggle(c.id)">
           <div class="flex items-center gap-2">
-            <ChildAvatar :name="c.nickname" :file-id="c.photo_file_id" :size="32" />
+            <ChildAvatar :name="c.nickname || c.full_name" :file-id="c.photo_file_id" :size="32" />
             <div class="min-w-0">
-              <div class="text-[13px] font-medium truncate">{{ c.nickname }}</div>
-              <div class="text-[11px] text-sc-n500 truncate">{{ c.classroom }}</div>
+              <div class="text-[13px] font-medium truncate">{{ c.nickname || c.full_name }}</div>
+              <div class="text-[11px] text-sc-n500 truncate">{{ c.classroom?.name }}</div>
             </div>
           </div>
-          <span v-if="c.allergies" class="sc-chip-danger mt-1">⚠ {{ c.allergies }}</span>
+          <div class="flex flex-wrap gap-1 mt-1">
+            <span v-if="inNowIds.has(c.id)" class="sc-chip-neutral text-sc-success-700">{{ tt('care.inNow') }}</span>
+            <span v-if="c.allergies" class="sc-chip-danger">⚠ {{ c.allergies }}</span>
+          </div>
         </button>
       </div>
-      <p v-if="!present.length" class="text-sc-n500 text-[13px] py-4 text-center">{{ tt('care.nobodyIn') }}</p>
+      <p v-if="!pool.length" class="text-sc-n500 text-[13px] py-4 text-center">{{ tt('care.nobodyIn') }}</p>
     </section>
 
     <section class="sc-card p-4 space-y-3">
@@ -175,7 +190,7 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
           <span class="sc-label">{{ tt('care.howMuch') }}</span>
           <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(200px,1fr))">
             <div v-for="id in picked" :key="id" class="flex items-center gap-2">
-              <span class="text-[13px] w-24 truncate">{{ present.find(c=>c.id===id)?.nickname }}</span>
+              <span class="text-[13px] w-24 truncate">{{ pool.find(c=>c.id===id)?.nickname || pool.find(c=>c.id===id)?.full_name }}</span>
               <select v-model="meal.intake[id]" class="sc-input h-8 flex-1">
                 <option value="ALL">{{ tt('care.allOfIt') }}</option><option value="MOST">{{ tt('care.most') }}</option>
                 <option value="SOME">{{ tt('care.some') }}</option><option value="NONE">{{ tt('care.nothing') }}</option>

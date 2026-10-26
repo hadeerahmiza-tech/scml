@@ -1,12 +1,24 @@
 import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import { notify, parentsForChild, parentsForClassroom } from '~~/server/services/notify'
+import { checkedInOn, assertCheckedInOn } from '~~/server/services/attendance'
+import { attachPhotos, notifyActivityParents, splitPhotoParts } from '~~/server/services/activityPhotos'
+import { assertPhotosEnabled } from '~~/server/utils/settings'
 
-/** One entry updates every participating child's parents. */
+/**
+ * One entry updates every participating child's parents — and only children who checked
+ * in on the activity's day can take part. Sent as multipart when photos come with it, so
+ * the activity, its photos and the one notification per parent all happen in one go.
+ */
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
-  const b = await readBody(event)
+  const multipart = (getHeader(event, 'content-type') || '').includes('multipart/form-data')
+  const parts = multipart ? (await readMultipartFormData(event)) || [] : []
+  const b = multipart
+    ? JSON.parse(parts.find((p) => p.name === 'payload')?.data.toString() || '{}')
+    : await readBody(event)
+  const { group, closeups } = splitPhotoParts(parts)
+  if (group.length || closeups.size) await assertPhotosEnabled()
   if (!b.title?.trim()) throw createError({ statusCode: 400, message: 'Give the activity a title.' })
   const scope = b.scope === 'INDIVIDUAL' ? 'INDIVIDUAL' : b.scope === 'MULTI' ? 'MULTI' : 'CLASS'
   if ((scope === 'CLASS' || scope === 'MULTI') && !b.classroomId) throw createError({ statusCode: 400, message: 'Choose a classroom.' })
@@ -19,15 +31,22 @@ export default defineEventHandler(async (event) => {
 
   let participantIds: number[] = []
   if (scope === 'CLASS') {
+    const roll = (await prisma.child.findMany({
+      where: { classroom_id: Number(b.classroomId), deleted_at: null, status: 'ACTIVE' },
+    })).map((c) => c.id)
+    const present = await checkedInOn(roll, day)
+    if (!present.length) throw createError({ statusCode: 400, message: 'No children in this class checked in on that day.' })
+    // A teacher may untick someone; they can never add a child who was not in.
     participantIds = Array.isArray(b.participantIds) && b.participantIds.length
       ? b.participantIds.map(Number)
-      : (await prisma.child.findMany({
-          where: { classroom_id: Number(b.classroomId), deleted_at: null, status: 'ACTIVE' },
-        })).map((c) => c.id)
+      : present
+    await assertCheckedInOn(participantIds, day)
   } else if (scope === 'MULTI') {
     participantIds = b.participantIds.map(Number)
+    await assertCheckedInOn(participantIds, day)
   } else {
     participantIds = [Number(b.childId)]
+    await assertCheckedInOn(participantIds, day)
   }
 
   const activity = await prisma.activity.create({
@@ -40,27 +59,29 @@ export default defineEventHandler(async (event) => {
       domains: b.domainIds?.length ? { create: b.domainIds.map((id: number) => ({ domain_id: Number(id) })) } : undefined,
       participants: { create: participantIds.map((id) => ({ child_id: id, note: b.notes?.[id] || null })) },
     },
-    include: { classroom: true, child: true },
+    include: { classroom: true, child: true, participants: { include: { child: true } } },
   })
 
-  let parents: number[]
-  if (scope === 'INDIVIDUAL') {
-    parents = await parentsForChild(Number(b.childId))
-  } else if (scope === 'MULTI') {
-    const sets = await Promise.all(participantIds.map(id => parentsForChild(id)))
-    parents = [...new Set(sets.flat())]
-  } else {
-    parents = await parentsForClassroom(Number(b.classroomId))
+  // Photos are checked before they are stored; a refused one takes the activity with it,
+  // so the teacher can fix the form and save again without a duplicate entry.
+  let photos = null
+  if (group.length || closeups.size) {
+    try {
+      photos = await attachPhotos(activity, group, closeups, actor.id)
+    } catch (e) {
+      await prisma.activity.delete({ where: { id: activity.id } })
+      throw e
+    }
   }
-  await notify(parents, {
-    title: `New activity: ${activity.title}`,
-    body: scope === 'INDIVIDUAL' ? `For ${activity.child?.full_name}`
-                                : `${activity.classroom?.name} · ${participantIds.length} children took part`,
-    link: '/parent', kind: 'ACTIVITY', entity: 'Activity', entityId: activity.id,
-  })
+  // Only the parents of children who took part — never the whole class.
+  const notified = await notifyActivityParents(activity, photos, true)
   await record(event, {
     action: 'ACTIVITY_CREATED', entity: 'Activity', entityId: activity.id, entityLabel: activity.title,
-    after: { scope, participants: participantIds.length },
+    after: { scope, participants: participantIds.length, photos: photos?.uploaded ?? 0, closeups: photos ? [...photos.closeups.values()].reduce((a, n) => a + n, 0) : 0 },
   })
-  return { ok: true, id: activity.id, participants: participantIds.length, notified: parents.length }
+  return {
+    ok: true, id: activity.id, participants: participantIds.length, notified,
+    uploaded: photos?.uploaded ?? 0, tagged: photos?.tagged ?? 0, withheld: photos?.withheld ?? [],
+    closeups: photos ? [...photos.closeups.values()].reduce((a, n) => a + n, 0) : 0,
+  }
 })

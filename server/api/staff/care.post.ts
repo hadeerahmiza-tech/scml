@@ -4,6 +4,7 @@ import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { myClassroomIds } from '~~/server/utils/scope'
 import { malaysianDate } from '~~/server/utils/time'
+import { assertCheckedInOn } from '~~/server/services/attendance'
 
 /** How far back staff may file an entry they could not log at the time. */
 const BACKDATE_DAYS = 7
@@ -43,6 +44,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: `That time is more than ${BACKDATE_DAYS} days ago. Entries can only be backdated ${BACKDATE_DAYS} days.` })
   // File the entry under the day it actually happened, not the day it was typed in.
   const date = malaysianDate(at)
+  // Care is only ever logged for a child who was here on that day.
+  await assertCheckedInOn(childIds, date)
 
   await prisma.careLog.createMany({
     data: childIds.map((child_id) => ({

@@ -136,9 +136,14 @@ export default {
     uploading: 'Uploading…', upload: 'Upload', photosUploaded: 'photo(s) uploaded',
     notTagged: 'Not tagged (no photo consent)',
     savedCount: 'Saved. {n} child(ren) recorded, {p} parent(s) notified.',
+    closeup: 'Close-up', closeups: 'close-ups',
+    closeupHint: 'Optional. Up to {max} photos of just this child — only their parents see them.',
+    noConsent: 'No photo consent',
+    nobodyIn: 'No children checked in on this date. Only children who checked in can take part.',
   },
 
   incidents: {
+    notCheckedIn: 'Not checked in on that day — check the child and date are right before saving.',
     title: 'Incident register', record: 'Record an incident', reportTitle: 'Incident report',
     kind: 'What kind', howSerious: 'How serious', when: 'When', where: 'Where',
     minor: 'Minor', moderate: 'Moderate', serious: 'Serious',
@@ -158,6 +163,7 @@ export default {
   },
 
   progress: {
+    notCheckedIn: 'This child did not check in on that date, so an observation cannot be recorded for it.',
     title: 'Developmental progress',
     sub: 'Record where a child is in each PERMATA domain. Parents see this on their own screen.',
     chooseChild: 'Choose a child…', addObservation: 'Add an observation',
@@ -179,7 +185,9 @@ export default {
     meal: 'Meal', whichMeal: 'Which meal', howMuch: 'How much did each child eat?',
     allOfIt: 'All of it', most: 'Most', some: 'Some', nothing: 'None',
     saveMeal: 'Save meal for', todayEntries: "Today's entries", nothingYet: 'Nothing logged today yet.',
-    nobodyIn: 'No children are checked in right now.', undo: 'Undo', ate: 'ate',
+    nobodyIn: 'No children checked in on that day.', undo: 'Undo', ate: 'ate',
+    anyChildHint: 'Choose a class, then pick the whole class, a few children, or just one. Only children who checked in on the day being logged are listed.',
+    inNow: 'In now',
     breakfast: 'Breakfast', morningSnack: 'Morning snack', lunch: 'Lunch', afternoonSnack: 'Afternoon snack',
     whenHappened: 'When did it happen?', nowLabel: 'Now',
     whenHint: 'Leave this as it is to record it as happening now, or set an earlier time — up to {n} days back. A time in the future is not accepted.',

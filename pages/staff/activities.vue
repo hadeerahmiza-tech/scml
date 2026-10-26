@@ -14,22 +14,27 @@ const showForm = ref(route.query.new === '1')
 const busy = ref(false); const err = ref(''); const ok = ref('')
 
 const f = reactive({
-  scope: 'CLASS', classroomId: '', childId: '', date: new Date().toISOString().slice(0,10),
+  scope: 'CLASS', classroomId: '', childId: '', date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }),
   title: '', description: '', startTime: '', endTime: '', domainIds: [],
   participantIds: [], notes: {},
 })
 
+// Only children who checked in on the activity's day can take part, whatever the scope.
+const { data: presentIds } = await useFetch('/api/staff/present', { query: computed(() => ({ date: f.date })) })
+const presentKids = computed(() => {
+  const ids = new Set(presentIds.value || [])
+  return (children.value || []).filter(c => ids.has(c.id))
+})
 const classKids = computed(() =>
-  (children.value || []).filter(c => (f.scope === 'CLASS' || f.scope === 'MULTI') && String(c.classroom_id) === String(f.classroomId)))
+  presentKids.value.filter(c => (f.scope === 'CLASS' || f.scope === 'MULTI') && String(c.classroom_id) === String(f.classroomId)))
 
 const indivRoom = ref('')
 const indivChildren = computed(() => {
-  if (!children.value) return []
-  if (!indivRoom.value) return children.value
-  return children.value.filter(c => String(c.classroom_id) === String(indivRoom.value))
+  if (!indivRoom.value) return presentKids.value
+  return presentKids.value.filter(c => String(c.classroom_id) === String(indivRoom.value))
 })
 
-watch(() => [f.classroomId, f.scope], () => {
+watch(() => [f.classroomId, f.scope, presentIds.value], () => {
   if (f.scope === 'CLASS') f.participantIds = classKids.value.map(c => c.id)
   else if (f.scope === 'MULTI') f.participantIds = []
 })
@@ -40,13 +45,55 @@ function toggleDomain(id) {
 }
 function toggleKid(id) {
   const i = f.participantIds.indexOf(id)
-  i === -1 ? f.participantIds.push(id) : f.participantIds.splice(i, 1)
+  if (i === -1) f.participantIds.push(id)
+  else { f.participantIds.splice(i, 1); delete formPhotos.closeups[id] }
 }
 
 const MAX_PHOTOS = 3
+const MAX_CLOSEUPS = 2
 const { prepareAll } = useImagePrep()
 const upload = reactive({ activityId: null, files: [], busy: false, result: null, prep: '' })
-const formPhotos = reactive({ files: [], prep: '' })
+// Close-ups are keyed by child: up to two of each child, on top of the group photos.
+const formPhotos = reactive({ files: [], prep: '', closeups: {} })
+const later = reactive({ activityId: null, childId: null, busy: false, prep: '' })
+const closeupCount = computed(() => Object.values(formPhotos.closeups).reduce((n, fs) => n + fs.length, 0))
+
+async function pickCloseups(childId, e) {
+  const room = MAX_CLOSEUPS - (formPhotos.closeups[childId]?.length || 0)
+  const chosen = Array.from(e.target.files || []).slice(0, room)
+  e.target.value = ''
+  if (!chosen.length) return
+  formPhotos.prep = tt('activities.uploading')
+  const ready = await prepareAll(chosen, (n, total) => { formPhotos.prep = `${n}/${total}` })
+  formPhotos.closeups[childId] = [...(formPhotos.closeups[childId] || []), ...ready]
+  formPhotos.prep = ''
+}
+function dropCloseup(childId, i) {
+  formPhotos.closeups[childId].splice(i, 1)
+  if (!formPhotos.closeups[childId].length) delete formPhotos.closeups[childId]
+}
+const previews = new WeakMap()
+function preview(file) {
+  if (!previews.has(file)) previews.set(file, URL.createObjectURL(file))
+  return previews.get(file)
+}
+// Added after the activity was saved: straight up, one notification for that child's parents.
+async function sendLaterCloseups(activityId, childId, e) {
+  const chosen = Array.from(e.target.files || []).slice(0, MAX_CLOSEUPS)
+  e.target.value = ''
+  if (!chosen.length) return
+  later.activityId = activityId; later.childId = childId; later.busy = true
+  try {
+    later.prep = tt('activities.uploading')
+    const ready = await prepareAll(chosen, (n, total) => { later.prep = `${n}/${total}` })
+    const fd = new FormData()
+    fd.append('activityId', String(activityId))
+    ready.forEach(f => fd.append(`closeup_${childId}`, f))
+    await $fetch('/api/staff/photos', { method: 'POST', body: fd })
+    await refresh()
+  } catch (e) { err.value = e?.data?.message || 'Could not upload.' }
+  finally { later.busy = false; later.prep = ''; later.activityId = null; later.childId = null }
+}
 
 async function pickFiles(e) {
   const chosen = Array.from(e.target.files || []).slice(0, MAX_PHOTOS)
@@ -84,20 +131,20 @@ async function sendPhotos() {
 async function save() {
   err.value = ''; ok.value = ''; busy.value = true
   try {
-    const r = await $fetch('/api/staff/activities', { method: 'POST', body: { ...f } })
+    // One request carries the activity and every photo, so each parent hears about it once.
+    const fd = new FormData()
+    fd.append('payload', JSON.stringify(f))
+    formPhotos.files.forEach(file => fd.append('photos', file))
+    for (const [id, files] of Object.entries(formPhotos.closeups))
+      if (f.participantIds.includes(Number(id)) || String(f.childId) === id) files.forEach(file => fd.append(`closeup_${id}`, file))
+    const r = await $fetch('/api/staff/activities', { method: 'POST', body: fd })
 
-    if (formPhotos.files.length && r.id) {
-      const fd = new FormData()
-      fd.append('activityId', String(r.id))
-      formPhotos.files.forEach(f => fd.append('photos', f))
-      const pr = await $fetch('/api/staff/photos', { method: 'POST', body: fd })
-      ok.value = `Saved. ${r.participants} child(ren) recorded, ${r.notified} parent(s) notified. ${pr.uploaded} photo(s) uploaded.`
-    } else {
-      ok.value = `Saved. ${r.participants} child(ren) recorded, ${r.notified} parent(s) notified.`
-    }
+    ok.value = `Saved. ${r.participants} child(ren) recorded, ${r.notified} parent(s) notified.`
+      + (r.uploaded ? ` ${r.uploaded} photo(s) uploaded.` : '')
+      + (r.closeups ? ` ${r.closeups} close-up(s) uploaded.` : '')
 
     Object.assign(f, { title: '', description: '', startTime: '', endTime: '', domainIds: [], notes: {} })
-    formPhotos.files = []
+    formPhotos.files = []; formPhotos.closeups = {}
     showForm.value = false
     await refresh()
   } catch (e) { err.value = e?.data?.message || 'Could not save the activity.' }
@@ -205,17 +252,28 @@ async function save() {
               <input type="checkbox" :checked="f.participantIds.includes(k.id)" @change="toggleKid(k.id)" />
               <span class="text-[13px] font-medium text-sc-n900">{{ k.nickname || k.full_name }}</span>
             </label>
-            <input v-if="f.participantIds.includes(k.id)" v-model="f.notes[k.id]"
-                   class="sc-input h-8 mt-1.5 text-[12px]" :placeholder="tt('activities.childNote')" />
+            <template v-if="f.participantIds.includes(k.id)">
+              <input v-model="f.notes[k.id]" class="sc-input h-8 mt-1.5 text-[12px]" :placeholder="tt('activities.childNote')" />
+              <CloseupPicker v-if="photosOn" :consent="k.photo_consent" :files="formPhotos.closeups[k.id] || []" :max="MAX_CLOSEUPS"
+                             :preview="preview" @pick="pickCloseups(k.id, $event)" @drop="dropCloseup(k.id, $event)" />
+            </template>
           </div>
         </div>
       </div>
+
+      <div v-if="photosOn && f.scope==='INDIVIDUAL' && f.childId" class="border border-sc-n200 rounded-md p-2">
+        <CloseupPicker :consent="indivChildren.find(c => String(c.id) === String(f.childId))?.photo_consent"
+                       :files="formPhotos.closeups[f.childId] || []" :max="MAX_CLOSEUPS" :preview="preview"
+                       @pick="pickCloseups(f.childId, $event)" @drop="dropCloseup(f.childId, $event)" />
+      </div>
+      <p v-if="!presentKids.length" class="text-[13px] text-sc-warning-700">⚠ {{ tt('activities.nobodyIn') }}</p>
 
       <div v-if="photosOn" class="space-y-2">
         <span class="sc-label">{{ tt('activities.addPhotos') }} ({{ formPhotos.files.length }}/{{ MAX_PHOTOS }})</span>
         <input type="file" accept="image/*" multiple class="sc-input py-2 h-auto" @change="pickFormPhotos" />
         <p class="sc-hint">{{ tt('activities.photoConsentHint') }}</p>
         <span v-if="formPhotos.prep" class="sc-hint">{{ formPhotos.prep }}</span>
+        <span v-if="closeupCount" class="sc-chip-honey">⭐ {{ closeupCount }} {{ tt('activities.closeups') }}</span>
       </div>
 
       <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
@@ -304,6 +362,28 @@ async function save() {
             </div>
           </div>
         </div>
+
+        <details v-if="photosOn" class="mt-2" :open="a.closeups?.length > 0">
+          <summary class="text-[13px] text-sc-orange-700 cursor-pointer">⭐ {{ tt('activities.closeups') }} ({{ a.closeups?.length || 0 }})</summary>
+          <p class="sc-hint mt-1">{{ tt('activities.closeupHint', { max: MAX_CLOSEUPS }) }}</p>
+          <ul class="mt-1 space-y-2">
+            <li v-for="p in a.participants" :key="p.id" class="flex items-center gap-2 flex-wrap">
+              <span class="text-[13px] font-medium w-32 truncate">{{ p.nickname || p.name }}</span>
+              <div v-for="ph in a.closeups.filter(c => c.child_id === p.id)" :key="ph.id" class="relative">
+                <img :src="`/api/files/${ph.file_id}?thumb=1`" :alt="p.name" class="w-12 h-12 object-cover rounded-md border border-sc-n200" loading="lazy" />
+                <button class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-sc-danger-700 text-white text-[11px] grid place-items-center"
+                        title="Remove photo" @click="removePhoto(ph.id)">×</button>
+              </div>
+              <span v-if="!p.photo_consent" class="sc-hint">{{ tt('activities.noConsent') }}</span>
+              <span v-else-if="later.activityId === a.id && later.childId === p.id" class="sc-hint">{{ later.prep || tt('activities.uploading') }}</span>
+              <label v-else-if="a.closeups.filter(c => c.child_id === p.id).length < MAX_CLOSEUPS"
+                     class="sc-btn-ghost h-8 cursor-pointer" :class="later.busy ? 'pointer-events-none opacity-50' : ''">
+                + {{ tt('activities.closeup') }}
+                <input type="file" accept="image/*" multiple class="hidden" @change="sendLaterCloseups(a.id, p.id, $event)" />
+              </label>
+            </li>
+          </ul>
+        </details>
 
         <details v-if="a.participants.some(p=>p.note)" class="mt-2">
           <summary class="text-[13px] text-sc-orange-700 cursor-pointer">{{ tt('activities.individualNotes') }}</summary>

@@ -2,16 +2,21 @@ import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { notify, parentsForChild } from '~~/server/services/notify'
+import { assertCheckedInOn } from '~~/server/services/attendance'
+import { malaysianDate } from '~~/server/utils/time'
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
   const b = await readBody(event)
   if (!b.childId || !b.domainId || !b.level)
     throw createError({ statusCode: 400, message: 'Choose the child, the domain and the level.' })
+  const observedOn = b.observedOn ? new Date(b.observedOn) : malaysianDate()
+  // Observed means seen here, so the child must have checked in that day.
+  await assertCheckedInOn([Number(b.childId)], observedOn)
   const o = await prisma.observation.create({
     data: {
       child_id: Number(b.childId), domain_id: Number(b.domainId), level: b.level,
       note: b.note || null,
-      observed_on: b.observedOn ? new Date(b.observedOn) : new Date(),
+      observed_on: observedOn,
       created_by: actor.id,
     },
     include: { child: true, domain: true },

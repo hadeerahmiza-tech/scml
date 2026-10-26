@@ -9,11 +9,12 @@ export default defineEventHandler(async (event) => {
 
   const photos = await prisma.activityPhoto.findMany({
     where: { tags: { some: { child_id: { in: ids } } } },
-    orderBy: { id: 'desc' }, take: 120,
+    orderBy: [{ activity: { date: 'desc' } }, { activity_id: 'desc' }, { child_id: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }], take: 120,
     include: { activity: { include: { classroom: true } }, tags: { include: { child: true } }, file: true },
   })
   return photos.map((p) => ({
     id: p.id, file_id: p.file_id, caption: p.caption,
+    activity_id: p.activity_id, closeup: p.child_id != null,
     activity: p.activity.title, date: p.activity.date, classroom: p.activity.classroom?.name,
     // Only ever name this parent's own children.
     mine: p.tags.filter((t) => ids.includes(t.child_id)).map((t) => t.child.nickname || t.child.full_name),

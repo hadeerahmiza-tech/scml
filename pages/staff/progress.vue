@@ -31,7 +31,10 @@ async function pickPhotos(e) {
   formPhotos.prep = ''
 }
 
-const f = reactive({ domainId: '', level: 'DEVELOPING', note: '', observedOn: new Date().toISOString().slice(0,10) })
+const f = reactive({ domainId: '', level: 'DEVELOPING', note: '', observedOn: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }) })
+// An observation is of something seen here, so the child must have checked in that day.
+const { data: presentIds } = await useFetch('/api/staff/present', { query: computed(() => ({ date: f.observedOn })) })
+const wasIn = computed(() => (presentIds.value || []).includes(Number(childId.value)))
 const busy = ref(false); const ok = ref(''); const err = ref('')
 const levels = computed(() => [['EMERGING', t('progress.emerging')], ['DEVELOPING', t('progress.developing')], ['ACHIEVED', t('progress.achieved')]])
 const levelChip = { ACHIEVED:'sc-chip-success', DEVELOPING:'sc-chip-warning', EMERGING:'sc-chip-neutral' }
@@ -116,7 +119,8 @@ function photoUrl(file) {
           <input type="file" accept="image/*" multiple class="sc-input py-2 h-auto" @change="pickPhotos" />
           <span v-if="formPhotos.prep" class="sc-hint">{{ formPhotos.prep }}</span>
         </div>
-        <button class="sc-btn-primary" :disabled="busy || !f.domainId" @click="save">{{ t('progress.save') }}</button>
+        <p v-if="!wasIn" class="text-[13px] text-sc-warning-700">⚠ {{ t('progress.notCheckedIn') }}</p>
+        <button class="sc-btn-primary" :disabled="busy || !f.domainId || !wasIn" @click="save">{{ t('progress.save') }}</button>
       </section>
 
       <div class="space-y-3">

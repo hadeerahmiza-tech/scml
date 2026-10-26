@@ -48,6 +48,10 @@ async function save() {
   finally { busy.value=false }
 }
 const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
+// Incidents are not blocked for a child who never checked in — an injury can happen
+// before the scan — but the teacher is warned, in case the child or date is wrong.
+const { data: presentIds } = await useFetch('/api/staff/present', { query: computed(() => ({ date: (f.happenedAt || '').slice(0, 10) || undefined })) })
+const notIn = (childId) => childId && !(presentIds.value || []).includes(Number(childId))
 </script>
 
 <template>
@@ -94,6 +98,7 @@ const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
               <option value="">{{ t('common.chooseOne') }}</option>
               <option v-for="c in childrenForRoom(p.roomId)" :key="c.id" :value="c.id">{{ c.full_name }}</option>
             </select>
+            <p v-if="notIn(p.childId)" class="text-[12px] text-sc-warning-700 mt-1">⚠ {{ t('incidents.notCheckedIn') }}</p>
           </div>
           <div class="sm:col-span-2">
             <label class="sc-label">{{ t('incidents.theirPart') }}</label>
