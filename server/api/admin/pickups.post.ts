@@ -27,27 +27,19 @@ export default defineEventHandler(async (event) => {
   if (!b.name?.trim() || !b.phone?.trim())
     throw createError({ statusCode: 400, message: 'A name and a phone number are required.' })
 
-  if (b.nfc_uid) {
-    const uid = String(b.nfc_uid).toUpperCase()
-    const clashChild = await prisma.child.findUnique({ where: { nfc_uid: uid } })
-    const clashPickup = await prisma.authorizedPickup.findUnique({ where: { nfc_uid: uid } })
-    const clashGuardian = await prisma.childGuardian.findUnique({ where: { nfc_uid: uid } })
-    if (clashChild || clashPickup || clashGuardian)
-      throw createError({ statusCode: 409, message: 'That card is already assigned to someone else.' })
-  }
-
+  // No card: a pickup person never checks a child out themselves. Staff record who
+  // collected the child after the child taps to go home (staff/checkout.post.ts).
   const p = await prisma.authorizedPickup.create({
     data: {
       child_id: childId, name: b.name.trim(), relationship: b.relationship || 'OTHER',
       phone: b.phone.trim(), ic_number: b.ic_number || null,
-      nfc_uid: b.nfc_uid ? String(b.nfc_uid).toUpperCase() : null,
       priority: child.pickups.length + 1, note: b.note || null,
     },
   })
   await record(event, {
     action: 'PICKUP_ADDED', severity: 'WARNING', entity: 'Child', entityId: childId,
     entityLabel: child.full_name,
-    after: { name: p.name, relationship: p.relationship, has_card: !!p.nfc_uid },
+    after: { name: p.name, relationship: p.relationship },
   })
   return { ok: true, id: p.id }
 })

@@ -230,28 +230,30 @@ model ChildGuardian {
 }
 
 model Attendance {
-  id               Int                  @id @default(autoincrement())
-  centre_id        Int
-  child_id         Int
-  date             DateTime             @db.Date
-  check_in_at      DateTime?
-  check_in_method  CaptureMethod?
-  check_in_by      Int?
-  check_in_device  Int?
-  check_out_at     DateTime?
-  check_out_method CaptureMethod?
-  check_out_by     Int?
-  check_out_device Int?
-  picked_up_by     String?
-  absent_reason    String?
-  was_queued       Boolean              @default(false)
-  notes            String?              @db.Text
-  edited           Boolean              @default(false)
-  created_at       DateTime             @default(now())
-  updated_at       DateTime             @updatedAt
-  child            Child                @relation(fields: [child_id], references: [id], onDelete: Cascade)
-  temperatures     TemperatureReading[]
-  centre           Centre               @relation(fields: [centre_id], references: [id])
+  id                  Int                  @id @default(autoincrement())
+  centre_id           Int
+  child_id            Int
+  date                DateTime             @db.Date
+  check_in_at         DateTime?
+  check_in_method     CaptureMethod?
+  check_in_by         Int?
+  check_in_device     Int?
+  check_out_at        DateTime?
+  check_out_method    CaptureMethod?
+  check_out_by        Int?
+  check_out_device    Int?
+  picked_up_by        String?
+  /// set when the child taps to go home; cleared once staff record who collected them
+  pickup_requested_at DateTime?
+  absent_reason       String?
+  was_queued          Boolean              @default(false)
+  notes               String?              @db.Text
+  edited              Boolean              @default(false)
+  created_at          DateTime             @default(now())
+  updated_at          DateTime             @updatedAt
+  child               Child                @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  temperatures        TemperatureReading[]
+  centre              Centre               @relation(fields: [centre_id], references: [id])
 
   @@unique([child_id, date])
   @@index([date])

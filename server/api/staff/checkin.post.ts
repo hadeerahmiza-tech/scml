@@ -17,8 +17,10 @@ export default defineEventHandler(async (event) => {
     })
   }
   const child = await prisma.child.findUnique({ where: { id: Number(childId) } })
+  // A child already in is not checked out from here: that waits for staff to record who
+  // is collecting them (checkout.post), so this only raises the request.
   await record(event, {
-    action: res.result === 'CHECK_OUT' ? 'MANUAL_CHECK_OUT' : 'MANUAL_CHECK_IN',
+    action: res.result === 'PENDING_PICKUP' ? 'PICKUP_REQUESTED' : 'MANUAL_CHECK_IN',
     entity: 'Attendance', entityId: res.attendance_id, entityLabel: child?.full_name,
     after: { method: 'MANUAL', celsius: temp?.celsius ?? null, fever: temp?.is_fever ?? false },
   })

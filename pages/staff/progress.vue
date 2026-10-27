@@ -119,6 +119,7 @@ function photoUrl(file) {
           <input type="file" accept="image/*" multiple class="sc-input py-2 h-auto" @change="pickPhotos" />
           <span v-if="formPhotos.prep" class="sc-hint">{{ formPhotos.prep }}</span>
         </div>
+        <NoTempBanner v-if="wasIn" :date="f.observedOn" :child-id="childId" />
         <p v-if="!wasIn" class="text-[13px] text-sc-warning-700">⚠ {{ t('progress.notCheckedIn') }}</p>
         <button class="sc-btn-primary" :disabled="busy || !f.domainId || !wasIn" @click="save">{{ t('progress.save') }}</button>
       </section>

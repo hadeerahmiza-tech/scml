@@ -1,6 +1,5 @@
 import { prisma } from '../utils/prisma'
 import { today } from '../utils/time'
-import { setPending, isPending } from '../utils/pendingPickup'
 import { notify, parentsForChild } from './notify'
 // Imported explicitly: Nitro auto-imports server/utils only, not the app-side utils/ dir.
 import { childTopName } from '../../utils/name'
@@ -22,8 +21,9 @@ export type ScanResult =
   | 'CHECK_IN_COMPLETE' | 'NEED_TEMP' | 'CHECK_OUT' | 'PENDING_PICKUP' | 'DUPLICATE' | 'ALREADY_OUT' | 'UNKNOWN_CARD' | 'ERROR'
 
 /**
- * A card may belong to a child, a guardian, or an authorised pickup person.
- * Resolving it here means the device does not need to know the difference.
+ * Only children and staff tap in. A card on a guardian or pickup person's record does
+ * nothing here: collecting a child is always recorded by a member of staff, who sees on
+ * screen who is allowed to collect — a card on its own cannot know that.
  */
 export async function resolveCard(uid: string) {
   const u = uid.toUpperCase()
@@ -34,42 +34,7 @@ export async function resolveCard(uid: string) {
   const staff = await prisma.user.findUnique({ where: { nfc_uid: u } })
   if (staff && staff.status === 'ACTIVE') return { kind: 'STAFF' as const, userId: staff.id }
 
-  const guardian = await prisma.childGuardian.findUnique({ where: { nfc_uid: u }, include: { child: true } })
-  if (guardian) return { kind: 'COLLECTOR' as const, name: guardian.name, childIds: [guardian.child_id] }
-
-  const pickup = await prisma.authorizedPickup.findUnique({ where: { nfc_uid: u } })
-  if (pickup && pickup.is_active) return { kind: 'COLLECTOR' as const, name: pickup.name, childIds: [pickup.child_id] }
-
   return { kind: 'UNKNOWN' as const }
-}
-
-/** A collector tapped: check out every child of theirs who is still in. */
-export async function collectorTap(opts: { name: string; childIds: number[]; method: 'NFC' | 'SIMULATED'; deviceId?: number | null }) {
-  const date = today()
-  const open = await prisma.attendance.findMany({
-    where: { child_id: { in: opts.childIds }, date, check_in_at: { not: null }, check_out_at: null },
-    include: { child: true },
-  })
-  if (!open.length) {
-    return { result: 'ALREADY_OUT' as ScanResult, display: `${opts.name}: nobody to collect`.slice(0, 32), led: 'YELLOW', collected: [] }
-  }
-  const collected: string[] = []
-  for (const a of open) {
-    await prisma.attendance.update({
-      where: { id: a.id },
-      data: {
-        check_out_at: new Date(), check_out_method: opts.method,
-        check_out_device: opts.deviceId ?? null, picked_up_by: opts.name,
-      },
-    })
-    collected.push(childTopName(a.child))
-    notifyPickup(a.child_id, childTopName(a.child), opts.name).catch(() => {})
-  }
-  return {
-    result: 'CHECK_OUT' as ScanResult,
-    display: `Bye ${collected.join(', ')}`.slice(0, 32), led: 'GREEN', beep: 2,
-    collected, collector: opts.name,
-  }
 }
 
 export async function handleScan(opts: {
@@ -93,13 +58,6 @@ export async function handleScan(opts: {
         userId: card.userId, method: opts.method === 'SIMULATED' ? 'SIMULATED' : 'NFC', deviceId: opts.deviceId,
       })
       return res as any
-    }
-    // A parent or authorised adult tapping collects their child — no separate button.
-    if (card.kind === 'COLLECTOR') {
-      return collectorTap({
-        name: card.name, childIds: card.childIds,
-        method: opts.method === 'SIMULATED' ? 'SIMULATED' : 'NFC', deviceId: opts.deviceId,
-      })
     }
     if (card.kind === 'CHILD') child = card.child
   }
@@ -134,15 +92,25 @@ export async function handleScan(opts: {
   if (opts.method !== 'MANUAL' && since < DUPLICATE_WINDOW_MS)
     return { result: 'DUPLICATE' as ScanResult, attendance_id: att.id, child: pub(child), display: 'Already checked in', led: 'YELLOW' }
 
+  // --- going home: nobody leaves until staff record who is collecting them ---
+  if (!opts.pickedUpBy) {
+    const req = await prisma.attendance.update({ where: { id: att.id }, data: { pickup_requested_at: new Date() } })
+    return {
+      result: 'PENDING_PICKUP' as ScanResult, attendance_id: req.id, child: pub(child),
+      display: 'Who is collecting?', led: 'YELLOW', beep: 1,
+    }
+  }
+
   // --- check out ---
   const out = await prisma.attendance.update({
     where: { id: att.id },
     data: {
       check_out_at: new Date(), check_out_method: opts.method,
-      check_out_by: opts.userId ?? null, picked_up_by: opts.pickedUpBy ?? null,
+      check_out_by: opts.userId ?? null, picked_up_by: opts.pickedUpBy,
+      pickup_requested_at: null,
     },
   })
-  notifyPickup(child.id, childTopName(child), opts.pickedUpBy ?? null).catch(() => {})
+  notifyPickup(child.id, childTopName(child), opts.pickedUpBy).catch(() => {})
   return { result: 'CHECK_OUT' as ScanResult, attendance_id: out.id, child: pub(child), display: `Bye ${childTopName(child)}!`.slice(0, 32), led: 'GREEN', beep: 2 }
 }
 
@@ -178,21 +146,39 @@ export async function recordTemperature(opts: {
   })
 
   // A friendly greeting for the kiosk screen — never shown instead of a fever
-  // warning, only alongside a normal reading.
+  // warning, only alongside a normal reading. On their birthday it is that, and only that.
   let greeting: string | undefined
+  let birthday = false
   if (!is_fever) {
     const att = await prisma.attendance.findUnique({ where: { id: attId }, include: { child: true } })
     if (att) {
-      const { pickGreeting } = await import('./greeting')
-      greeting = await pickGreeting(childTopName(att.child), opts.celsius)
+      birthday = isBirthday(att.child.dob, att.date)
+      if (birthday) greeting = `Happy Birthday, ${childTopName(att.child)}!`
+      else {
+        const { pickGreeting } = await import('./greeting')
+        greeting = await pickGreeting(childTopName(att.child), opts.celsius)
+      }
     }
   }
 
   return {
     result: 'CHECK_IN_COMPLETE' as ScanResult, attendance_id: attId, is_fever, celsius: opts.celsius,
     display: is_fever ? `FEVER ${opts.celsius}C` : `OK ${opts.celsius}C`,
-    led: is_fever ? 'RED' : 'GREEN', reading_id: reading.id, greeting,
+    led: is_fever ? 'RED' : 'GREEN', reading_id: reading.id, greeting, birthday,
   }
+}
+
+/**
+ * Whether `day` is the anniversary of `dob`. Both are date-only columns, stored as UTC
+ * midnight, so their UTC month and day are the calendar ones. A 29 February birthday is
+ * kept on 28 February in a year that has no 29th.
+ */
+export function isBirthday(dob: Date, day: Date) {
+  const m = dob.getUTCMonth(), d = dob.getUTCDate()
+  if (m === day.getUTCMonth() && d === day.getUTCDate()) return true
+  const y = day.getUTCFullYear()
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
+  return m === 1 && d === 29 && !leap && day.getUTCMonth() === 1 && day.getUTCDate() === 28
 }
 
 async function notifyPickup(childId: number, childName: string, collectorName: string | null) {
@@ -236,6 +222,8 @@ export async function board(classroomId?: number) {
       check_in_method: a?.check_in_method ?? null, check_out_method: a?.check_out_method ?? null,
       edited: a?.edited ?? false, absent_reason: a?.absent_reason ?? null,
       picked_up_by: a?.picked_up_by ?? null,
+      // The child has tapped to go home and is waiting for staff to record who collects them.
+      pickup_requested_at: !a?.check_out_at ? (a?.pickup_requested_at ?? null) : null,
       temperature: temp ? Number(temp.celsius) : null, is_fever: temp?.is_fever ?? false,
     }
   })

@@ -48,6 +48,9 @@ export default {
   kiosk: {
     countIn: '{n} checked in', countNeedTemp: '{n} need temperature',
     countNotIn: '{n} not yet arrived', countOut: '{n} checked out',
+    countWaiting: '{n} waiting to be collected',
+    tappedToGoHome: '{name} tapped to go home. Who is collecting them?',
+    happyBirthday: 'Happy Birthday, {name}!',
     noClassroom: 'Not placed yet',
     allClasses: 'All classes', chooseClass: 'Choose a class',
     backToAll: '← All classes', noChildren: 'No children on the roll yet.',
@@ -464,6 +467,14 @@ export default {
     send: 'Send request', requestSent: 'Request sent. A super admin will review it and you will be notified.',
     requestFailed: 'Could not send the request.',
     registeringAt: 'Your child will be registered at {name}, your home branch.',
+  },
+
+  noTemp: {
+    title: '{n} checked in without a temperature',
+    hint: 'Take each reading here, or have the child tap their card at the reader.',
+    short: 'no temperature', readingFor: 'Temperature for {name}',
+    kiosk: 'No temperature was recorded today. Take it now if you can, then choose who is collecting.',
+    couldNotSave: 'Could not save the temperature.',
   },
 
   settings: {

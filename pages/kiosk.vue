@@ -37,8 +37,9 @@ const greeting = ref(null)   // { name, text, celsius, isFever } — shown big, 
 function showGreeting(res) {
   if (res?.greeting) {
     const name = res.child?.display_name || res.staff?.nickname || ''
-    greeting.value = { name, text: res.greeting, celsius: res.celsius, isFever: false }
-    setTimeout(() => { if (greeting.value?.text === res.greeting) greeting.value = null }, 6000)
+    const text = res.birthday ? tt('kiosk.happyBirthday', { name }) : res.greeting
+    greeting.value = { name, text, celsius: res.celsius, isFever: false, birthday: !!res.birthday }
+    setTimeout(() => { if (greeting.value?.text === text) greeting.value = null }, 6000)
   } else if (res?.is_fever) {
     const name = res.child?.display_name || res.staff?.nickname || ''
     greeting.value = { name, text: null, celsius: res.celsius, isFever: true }
@@ -83,8 +84,31 @@ const counts = computed(() => {
     need: b.filter(c => c.state === 'NEED_TEMP').length,
     out: b.filter(c => c.state === 'OUT').length,
     notIn: b.filter(c => c.state === 'NOT_IN').length,
+    waiting: b.filter(c => isWaiting(c)).length,
   }
 })
+
+/**
+ * A child who tapped to go home waits for staff to record who is collecting them. The
+ * board is polled, so a tap at the reader opens the choice here within a few seconds.
+ * A request older than this is treated as forgotten rather than popping up all day.
+ */
+const PICKUP_FRESH_MS = 15 * 60 * 1000
+// A child in without a temperature yet can still go home; the popup flags it.
+const isWaiting = (c) => (c.state === 'IN' || c.state === 'NEED_TEMP') && c.pickup_requested_at
+  && Date.now() - new Date(c.pickup_requested_at).getTime() < PICKUP_FRESH_MS
+// Closing the choice without checking out must not reopen it on the next poll.
+const dismissed = new Set()
+const tapKey = (c) => `${c.id}:${c.pickup_requested_at}`
+watch(board, (list) => {
+  if (selected.value || queueCurrent.value) return
+  const next = (list || []).find((c) => isWaiting(c) && !dismissed.has(tapKey(c)))
+  if (next) openChild(next)
+})
+function closeChild() {
+  if (selected.value?.pickup_requested_at) dismissed.add(tapKey(selected.value))
+  selected.value = null
+}
 
 const stateChip = {
   NOT_IN: 'sc-chip-neutral', NEED_TEMP: 'sc-chip-warning', IN: 'sc-chip-success',
@@ -100,7 +124,7 @@ async function openChild(c) {
   pickup.value = ''
   pickupOther.value = ''
   pickupPeople.value = []
-  if (c.state === 'IN') {
+  if (c.state === 'IN' || isWaiting(c)) {
     pickupLoading.value = true
     try {
       const r = await $fetch('/api/staff/pickups', { query: { childId: c.id } })
@@ -124,6 +148,7 @@ async function checkIn() {
   busy.value = true
   try {
     const r = await $fetch('/api/staff/checkin', { method: 'POST', body: { childId: selected.value.id, celsius: temp.value || null } })
+    if (r.temperature) showGreeting({ ...r.temperature, child: { display_name: selected.value.nickname } })
     say(r.temperature?.is_fever
       ? `FEVER — ${selected.value.nickname} recorded ${r.temperature.celsius} °C. Contact the parent.`
       : `${selected.value.nickname} checked in.`, r.temperature?.is_fever ? 'fever' : 'ok')
@@ -179,6 +204,7 @@ async function saveQueueTemp() {
       method: 'POST', body: { attendanceId: row.attendanceId, celsius: queueTemp.value },
     })
     if (r.is_fever) say(tt('kiosk.queueFever', { name: row.child.nickname, c: r.celsius }), 'fever')
+    else showGreeting({ ...r, child: { display_name: row.child.nickname } })
     nextInQueue()
   } catch (e) { say(e?.data?.message || tt('kiosk.couldNotSave'), 'err') }
   finally { busy.value = false }
@@ -203,6 +229,17 @@ async function addTemp() {
     say(r.is_fever ? `FEVER — ${r.celsius} °C recorded.` : `Temperature ${r.celsius} °C recorded.`, r.is_fever ? 'fever' : 'ok')
     selected.value = null; await refresh()
   } catch (e) { say(e?.data?.message || 'Could not save.', 'err') }
+  finally { busy.value = false }
+}
+/** The reading a child left without, taken in the going-home popup; it stays open. */
+async function saveTempBeforeLeaving() {
+  busy.value = true
+  try {
+    const r = await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: selected.value.attendance_id, celsius: temp.value } })
+    selected.value = { ...selected.value, state: 'IN', temperature: r.celsius, is_fever: r.is_fever }
+    if (r.is_fever) say(`FEVER — ${r.celsius} °C recorded.`, 'fever')
+    temp.value = ''
+  } catch (e) { say(e?.data?.message || tt('kiosk.couldNotSave'), 'err') }
   finally { busy.value = false }
 }
 async function checkOut() {
@@ -278,6 +315,7 @@ async function simulate(action, body = {}) {
         <span class="sc-chip-warning">{{ tt('kiosk.countNeedTemp', { n: counts.need }) }}</span>
         <span class="sc-chip-neutral">{{ tt('kiosk.countNotIn', { n: counts.notIn }) }}</span>
         <span class="sc-chip-info">{{ tt('kiosk.countOut', { n: counts.out }) }}</span>
+        <span v-if="counts.waiting" class="sc-chip-warning">{{ tt('kiosk.countWaiting', { n: counts.waiting }) }}</span>
       </div>
 
       <!-- One rosette per class side by side, or a single big one when focused -->
@@ -323,10 +361,10 @@ async function simulate(action, body = {}) {
 
     <!-- Big greeting shown after a successful tap — child or staff -->
     <Transition name="fade">
-      <div v-if="greeting" class="fixed inset-0 z-40 grid place-items-center p-6 pointer-events-none">
+      <div v-if="greeting" class="fixed inset-0 z-[60] grid place-items-center p-6 pointer-events-none">
         <div class="sc-card p-8 max-w-md text-center shadow-lg"
              :class="greeting.isFever ? 'border-sc-danger-700 bg-[#FCEAE7]' : 'border-sc-orange bg-sc-orange-50'">
-          <div class="text-4xl mb-2">{{ greeting.isFever ? '🌡️' : '👋' }}</div>
+          <div class="text-4xl mb-2">{{ greeting.isFever ? '🌡️' : greeting.birthday ? '🎂' : '👋' }}</div>
           <template v-if="greeting.isFever">
             <div class="font-brand text-2xl text-sc-danger-700 mb-1">{{ greeting.name }}, please see a teacher</div>
             <p class="text-sc-danger-700">Temperature {{ greeting.celsius }}°C — above the fever threshold.</p>
@@ -340,7 +378,7 @@ async function simulate(action, body = {}) {
     </Transition>
 
     <!-- Path B: manual entry. Always available. -->
-    <div v-if="selected" class="fixed inset-0 bg-black/50 grid place-items-center p-4 z-50" @click.self="selected=null">
+    <div v-if="selected" class="fixed inset-0 bg-black/50 grid place-items-center p-4 z-50" @click.self="closeChild">
       <div class="sc-card p-6 w-full max-w-md space-y-4">
         <div class="flex items-center gap-3">
           <ChildAvatar :name="selected.nickname" :file-id="selected.photo_file_id" :size="56" />
@@ -365,7 +403,7 @@ async function simulate(action, body = {}) {
           </div>
         </template>
 
-        <template v-else-if="selected.state==='NEED_TEMP'">
+        <template v-else-if="selected.state==='NEED_TEMP' && !isWaiting(selected)">
           <div>
             <label class="sc-label" for="tp2">Temperature °C</label>
             <input id="tp2" v-model="temp" inputmode="decimal" class="sc-input text-2xl h-14 tnum" placeholder="36.6" />
@@ -373,7 +411,17 @@ async function simulate(action, body = {}) {
           <button class="sc-btn-primary w-full h-12" :disabled="busy || !temp" @click="addTemp">Save temperature</button>
         </template>
 
-        <template v-else-if="selected.state==='IN'">
+        <template v-else-if="selected.state==='IN' || isWaiting(selected)">
+          <p v-if="isWaiting(selected)" class="sc-chip-warning w-full justify-start text-[13px]">
+            {{ tt('kiosk.tappedToGoHome', { name: selected.nickname }) }}
+          </p>
+          <div v-if="selected.state==='NEED_TEMP'" class="rounded-md border border-sc-warning-700 bg-sc-honey-50 p-2 space-y-2">
+            <p class="text-[13px] text-sc-warning-700">🌡 {{ tt('noTemp.kiosk') }}</p>
+            <div class="flex gap-2">
+              <input v-model="temp" inputmode="decimal" class="sc-input h-9 w-24 tnum" placeholder="36.6" :aria-label="tt('kiosk.temperatureC')" />
+              <button class="sc-btn-secondary h-9" :disabled="busy || !temp" @click="saveTempBeforeLeaving">{{ tt('common.save') }}</button>
+            </div>
+          </div>
           <div>
             <label class="sc-label" for="pu">Collected by</label>
             <div v-if="pickupLoading" class="text-[13px] text-sc-n500 py-2">Loading…</div>
@@ -405,7 +453,7 @@ async function simulate(action, body = {}) {
              {{ selected.picked_up_by ? 'with ' + selected.picked_up_by : '' }}.</p>
         </template>
 
-        <button class="sc-btn-secondary w-full" @click="selected=null">Close</button>
+        <button class="sc-btn-secondary w-full" @click="closeChild">Close</button>
       </div>
     </div>
   

@@ -58,6 +58,8 @@ function resetAt() { at.value = localInput(); atTouched.value = false }
 // backdating, may be a day they have long since gone home from. Still in now gets a tag.
 const atDay = computed(() => (at.value || localInput()).slice(0, 10))
 const { data: dayIds } = await useFetch('/api/staff/present', { query: computed(() => ({ date: atDay.value })) })
+// Children in without a temperature are flagged; the teacher can take it right here.
+const noTempIds = ref(new Set())
 const inNowIds = computed(() => new Set((board.value || []).filter(c => c.state === 'IN' || c.state === 'NEED_TEMP').map(c => c.id)))
 const pool = computed(() => {
   const ids = new Set(dayIds.value || [])
@@ -135,6 +137,7 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
         <button class="sc-btn-ghost h-8 ml-auto" @click="pickAll">{{ allPicked ? tt('care.clear') : tt('care.selectEveryone') }}</button>
       </div>
       <p class="sc-hint mb-3">{{ tt('care.anyChildHint') }}</p>
+      <NoTempBanner :date="atDay" :classroom-id="room" class="mb-3" @update:ids="noTempIds = $event" />
       <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(150px,1fr))">
         <button v-for="c in pool" :key="c.id" class="border rounded-md p-2 text-left transition-colors"
           :class="picked.includes(c.id) ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'"
@@ -148,6 +151,7 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
           </div>
           <div class="flex flex-wrap gap-1 mt-1">
             <span v-if="inNowIds.has(c.id)" class="sc-chip-neutral text-sc-success-700">{{ tt('care.inNow') }}</span>
+            <span v-if="noTempIds.has(c.id)" class="sc-chip-warning">🌡 {{ tt('noTemp.short') }}</span>
             <span v-if="c.allergies" class="sc-chip-danger">⚠ {{ c.allergies }}</span>
           </div>
         </button>

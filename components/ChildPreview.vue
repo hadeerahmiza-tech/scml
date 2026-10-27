@@ -40,14 +40,14 @@ const moveRooms = computed(() => (allRooms.value || [])
 const { data: settings } = await useFetch('/api/admin/settings').catch(() => ({ data: ref(null) }))
 const photosOn = computed(() => settings.value?.photos_enabled !== false)
 const adding = ref(false); const busy = ref(false); const err = ref('')
-const np = reactive({ name:'', relationship:'GRANDPARENT', phone:'', ic_number:'', nfc_uid:'', note:'' })
+const np = reactive({ name:'', relationship:'GRANDPARENT', phone:'', ic_number:'', note:'' })
 const MAX = 3
 
 async function addPickup() {
   err.value=''; busy.value=true
   try {
     await $fetch('/api/admin/pickups', { method:'POST', body:{ childId: props.childId, ...np } })
-    Object.assign(np, { name:'', phone:'', ic_number:'', nfc_uid:'', note:'' })
+    Object.assign(np, { name:'', phone:'', ic_number:'', note:'' })
     adding.value = false
     await refresh()
   } catch(e){ err.value = e?.data?.message || 'Could not add.' }
@@ -325,7 +325,6 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
                 <strong class="text-sc-n900">{{ p.name }}</strong>
                 <span class="sc-chip-neutral">{{ p.relationship.toLowerCase() }}</span>
                 <span class="sc-chip-info">authorised #{{ p.priority }}</span>
-                <span v-if="p.has_card" class="sc-chip-success" title="Has an NFC card and can tap to collect">has card</span>
                 <span v-if="!p.is_active" class="sc-chip-danger">suspended</span>
               </div>
               <div v-if="p.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ p.phone }}</div>
@@ -355,11 +354,6 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
                 </div>
                 <div><label class="sc-label" for="pp">Phone</label><input id="pp" v-model="np.phone" class="sc-input h-9 tnum" /></div>
                 <div><label class="sc-label" for="pi">IC number</label><input id="pi" v-model="np.ic_number" class="sc-input h-9 tnum" /></div>
-              </div>
-              <div>
-                <label class="sc-label" for="pu">NFC card UID</label>
-                <input id="pu" v-model="np.nfc_uid" class="sc-input h-9" placeholder="Optional — they tap this to collect" />
-                <p class="sc-hint mt-1">With a card they tap at the door and the child is checked out automatically.</p>
               </div>
               <div><label class="sc-label" for="po">Note</label><input id="po" v-model="np.note" class="sc-input h-9" placeholder="e.g. Tuesdays and Thursdays only" /></div>
               <div class="flex gap-2 justify-end">

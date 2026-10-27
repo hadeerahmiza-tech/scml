@@ -19,6 +19,9 @@ const f = reactive({
   participantIds: [], notes: {},
 })
 
+// Children in without a temperature are flagged; the teacher can take it right here.
+const noTempIds = ref(new Set())
+
 // Only children who checked in on the activity's day can take part, whatever the scope.
 const { data: presentIds } = await useFetch('/api/staff/present', { query: computed(() => ({ date: f.date })) })
 const presentKids = computed(() => {
@@ -209,7 +212,7 @@ async function save() {
           <label class="sc-label" for="ch">{{ tt('common.child') }}</label>
           <select id="ch" v-model="f.childId" class="sc-input">
             <option value="">{{ tt('common.chooseOne') }}</option>
-            <option v-for="c in indivChildren" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom?.name }}</option>
+            <option v-for="c in indivChildren" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom?.name }}{{ noTempIds.has(c.id) ? ' · 🌡 ' + tt('noTemp.short') : '' }}</option>
           </select>
         </div>
         <div><label class="sc-label" for="dt">{{ tt('common.date') }}</label><input id="dt" v-model="f.date" type="date" class="sc-input" /></div>
@@ -218,6 +221,9 @@ async function save() {
           <div><label class="sc-label" for="et">{{ tt('activities.to') }}</label><input id="et" v-model="f.endTime" type="time" class="sc-input" /></div>
         </div>
       </div>
+
+      <NoTempBanner :date="f.date" :classroom-id="f.scope === 'INDIVIDUAL' ? indivRoom : f.classroomId"
+                    @update:ids="noTempIds = $event" />
 
       <div>
         <label class="sc-label" for="ti">{{ tt('activities.whatDid') }}</label>
@@ -251,6 +257,7 @@ async function save() {
             <label class="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" :checked="f.participantIds.includes(k.id)" @change="toggleKid(k.id)" />
               <span class="text-[13px] font-medium text-sc-n900">{{ k.nickname || k.full_name }}</span>
+              <span v-if="noTempIds.has(k.id)" class="text-[11px] text-sc-warning-700 ml-auto" :title="tt('noTemp.short')">🌡 {{ tt('noTemp.short') }}</span>
             </label>
             <template v-if="f.participantIds.includes(k.id)">
               <input v-model="f.notes[k.id]" class="sc-input h-8 mt-1.5 text-[12px]" :placeholder="tt('activities.childNote')" />

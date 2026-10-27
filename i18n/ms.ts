@@ -59,6 +59,9 @@ export default {
   kiosk: {
     countIn: '{n} sudah masuk', countNeedTemp: '{n} perlu suhu',
     countNotIn: '{n} belum tiba', countOut: '{n} sudah keluar',
+    countWaiting: '{n} menunggu untuk diambil',
+    tappedToGoHome: '{name} telah mengimbas kad untuk pulang. Siapa yang mengambilnya?',
+    happyBirthday: 'Selamat Hari Jadi, {name}!',
     noClassroom: 'Belum ditempatkan',
     allClasses: 'Semua kelas', chooseClass: 'Pilih kelas',
     backToAll: '← Semua kelas', noChildren: 'Belum ada kanak-kanak dalam senarai.',
@@ -477,6 +480,14 @@ export default {
     send: 'Hantar permohonan', requestSent: 'Permohonan dihantar. Super admin akan menyemaknya dan anda akan dimaklumkan.',
     requestFailed: 'Permohonan tidak dapat dihantar.',
     registeringAt: 'Anak anda akan didaftarkan di {name}, cawangan utama anda.',
+  },
+
+  noTemp: {
+    title: '{n} telah daftar masuk tanpa suhu',
+    hint: 'Ambil bacaan di sini, atau minta kanak-kanak mengimbas kad mereka di pembaca.',
+    short: 'tiada suhu', readingFor: 'Suhu untuk {name}',
+    kiosk: 'Suhu belum direkodkan hari ini. Ambil sekarang jika boleh, kemudian pilih siapa yang mengambilnya.',
+    couldNotSave: 'Suhu tidak dapat disimpan.',
   },
 
   settings: {
