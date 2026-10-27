@@ -1,6 +1,6 @@
 <script setup>
-const { t } = useLang()
-definePageMeta({ title: 'People' })
+const { t, dateLocale } = useLang()
+definePageMeta({ title: 'nav.people' })
 const showInactive = ref(false); const q = ref('')
 const { data: users, refresh } = await useFetch('/api/admin/users', {
   query: computed(() => ({ includeInactive: showInactive.value ? '1' : undefined, q: q.value || undefined })),
@@ -60,11 +60,11 @@ async function save() {
     body.centreIds = fBranches.ids
     if (fBranches.primary) body.primaryCentreId = fBranches.primary
     const r = await $fetch('/api/admin/users', { method:'POST', body })
-    ok.value = `${f.full_name} added. Starting password: ${r.starting_password} — they must change it at first sign-in.`
+    ok.value = t('people.addedWithPassword', { name: f.full_name, password: r.starting_password })
     Object.assign(f, { full_name:'', email:'', phone:'', ic_number:'', classroomIds:[], childIds:[] })
     fBranches.ids = []; fBranches.primary = ''
     showAdd.value = false; await refresh()
-  } catch(e){ err.value = e?.data?.message || 'Could not add.' }
+  } catch(e){ err.value = e?.data?.message || t('cp.couldNotAdd') }
   finally { busy.value=false }
 }
 const roleFilter = ref(''); const classroomFilter = ref(''); const branchFilter = ref('')
@@ -101,7 +101,7 @@ async function createLogin(g) {
       : t('people.loginCreated', { name: g.name, password: r.starting_password })
     delete emailDraft[g.id]
     await Promise.all([refreshNoLogin(), refresh()])
-  } catch (e) { err.value = e?.data?.message || 'Could not create the login.' }
+  } catch (e) { err.value = e?.data?.message || t('cp.couldNotCreateLogin') }
   finally { loginBusy.value = null }
 }
 
@@ -187,11 +187,11 @@ async function onRemoved(name) {
 
 const resetBusy = ref(null)
 async function quickReset(u) {
-  if (!confirm(`Reset ${u.full_name}'s password to the ${u.role.toLowerCase()} starting password?`)) return
+  if (!confirm(t('pp.resetConfirm', { name: u.full_name }))) return
   resetBusy.value = u.id
   try {
     const r = await $fetch('/api/admin/users/reset-password', { method: 'POST', body: { id: u.id } })
-    alert(`Password reset to: ${r.starting_password}`)
+    alert(t('pp.resetDone', { password: r.starting_password }))
     await refresh()
   } finally { resetBusy.value = null }
 }
@@ -214,7 +214,7 @@ async function quickReset(u) {
     <div v-if="showAdd" class="fixed inset-0 bg-black/40 overflow-y-auto p-4 z-50" @click.self="showAdd=false">
       <div class="sc-card p-6 w-full max-w-2xl mx-auto my-4 space-y-3">
         <h2 class="text-lg font-semibold">{{ t('people.addPerson') }}</h2>
-        <p class="sc-hint">For one person. For a whole staff list, use <NuxtLink to="/admin/import" class="text-sc-orange-700">Import</NuxtLink>.</p>
+        <p class="sc-hint">{{ t('people.onePersonHint') }} <NuxtLink to="/admin/import" class="text-sc-orange-700">{{ t('nav.import') }}</NuxtLink>.</p>
         <div class="grid sm:grid-cols-2 gap-3">
           <div>
             <label class="sc-label" for="ro">{{ t('people.role') }}</label>
@@ -298,14 +298,14 @@ async function quickReset(u) {
         @click="tab=t[0]">
         {{ t[1] }} (<span :class="t[0]==='nologin' && t[2] ? 'text-sc-danger-700 font-semibold' : ''">{{ t[2] }}</span>)
       </button>
-      <input v-if="tab!=='nologin'" v-model="q" class="sc-input h-8 w-48 ml-2 mb-2" placeholder="Search name, nickname, email…" />
+      <input v-if="tab!=='nologin'" v-model="q" class="sc-input h-8 w-48 ml-2 mb-2" :placeholder="t('people.searchPlaceholder')" />
       <select v-if="tab==='staff'" v-model="roleFilter" class="sc-input h-8 w-32 mb-2">
-        <option value="">All roles</option>
+        <option value="">{{ t('people.allRoles') }}</option>
         <option value="TEACHER">{{ t('people.roleTeacher') }}</option>
         <option value="ADMIN">{{ t('people.roleAdmin') }}</option>
       </select>
       <select v-else-if="tab==='parents'" v-model="classroomFilter" class="sc-input h-8 w-44 mb-2">
-        <option value="">All classrooms</option>
+        <option value="">{{ t('common.allClassrooms') }}</option>
         <option v-for="r in rooms" :key="r.id" :value="r.name">{{ r.name }}</option>
       </select>
       <select v-if="multiBranch && tab!=='nologin'" v-model="branchFilter" class="sc-input h-8 w-44 mb-2"
@@ -331,7 +331,7 @@ async function quickReset(u) {
               <td class="font-medium text-sc-n900">
                 {{ g.name }}
                 <span class="text-[12px] text-sc-n500 font-normal">({{ g.relationship.charAt(0) + g.relationship.slice(1).toLowerCase() }})</span>
-                <span v-if="g.is_primary" class="sc-chip-honey ml-1">main contact</span>
+                <span v-if="g.is_primary" class="sc-chip-honey ml-1">{{ t('cp.mainContact') }}</span>
               </td>
               <td>
                 {{ g.child }}
@@ -376,7 +376,7 @@ async function quickReset(u) {
             </td>
             <td class="text-sc-n500">{{ u.email }}</td>
             <td class="tnum text-sc-n500">{{ u.phone || '—' }}</td>
-            <td><span class="sc-chip-neutral">{{ u.role }}</span></td>
+            <td><span class="sc-chip-neutral">{{ t('roleName.' + u.role) }}</span></td>
             <td><span :class="u.status==='ACTIVE' ? 'sc-chip-success' : u.status==='PENDING' ? 'sc-chip-warning' : 'sc-chip-danger'">{{ u.status.toLowerCase() }}</span></td>
             <td v-if="multiBranch" class="text-[12px] text-sc-n500">{{ (u.centres || []).join(', ') || '—' }}</td>
             <td>{{ u.classrooms.join(', ') || '—' }}</td>
@@ -386,13 +386,13 @@ async function quickReset(u) {
                 <button class="text-[12px] text-sc-danger-700 ml-1" :disabled="resetBusy===u.id" @click="quickReset(u)">{{ t('people.fixNow') }}</button>
               </template>
               <span v-else-if="u.must_change_pw" class="sc-chip-warning">{{ t('people.invitationPending') }}</span>
-              <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">{{ t('people.lastIn') }} {{ new Date(u.last_login_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+              <span v-else-if="u.last_login_at" class="text-[12px] text-sc-n500">{{ t('people.lastIn') }} {{ new Date(u.last_login_at).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
               <span v-else class="text-[12px] text-sc-n500">{{ t('people.neverSignedIn') }}</span>
             </td>
             <td class="text-right whitespace-nowrap">
               <button class="sc-btn-ghost h-8 px-2 text-[12px]" :disabled="toggleBusy === u.id"
                       :class="u.status === 'SUSPENDED' ? 'text-sc-success-700' : 'text-sc-danger-700'"
-                      @click="toggleActive(u)">{{ u.status === 'SUSPENDED' ? 'Activate' : 'Deactivate' }}</button>
+                      @click="toggleActive(u)">{{ u.status === 'SUSPENDED' ? t('feePlans.activate') : t('feePlans.deactivate') }}</button>
               <button class="sc-btn-ghost h-8 px-2 text-[12px]" @click="openEdit(u)">{{ t('people.editDetails') }}</button>
               <button class="sc-btn-ghost h-8 w-8 px-0" :title="`View ${u.full_name}`"
                       :aria-label="`View ${u.full_name}`" @click="preview = u.id"><IconView /></button>

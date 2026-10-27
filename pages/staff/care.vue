@@ -1,6 +1,6 @@
 <script setup>
-definePageMeta({ title: 'Care log' })
-const { t: tt } = useLang()
+definePageMeta({ title: 'nav.careLog' })
+const { t: tt, dateLocale } = useLang()
 const { user } = useAuth()
 const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const isTeacher = computed(() => user.value?.role === 'TEACHER')
@@ -82,37 +82,37 @@ const quick = computed(() => [
 ])
 
 async function log(type, extra = {}) {
-  if (!picked.value.length) { msg.value = 'Choose at least one child first.'; msgErr.value = true; return }
+  if (!picked.value.length) { msg.value = tt('scare.chooseChild'); msgErr.value = true; return }
   busy.value = true; msg.value = ''; msgErr.value = false
   // Untouched time field: say nothing and let the server stamp "now".
   const when = atTouched.value && at.value ? { at: new Date(at.value).toISOString() } : {}
   try {
     const r = await $fetch('/api/staff/care', { method: 'POST', body: { type, childIds: picked.value, detail: detail.value || null, ...when, ...extra } })
     lastBatch.value = { id: r.batch_id, count: r.count, type }
-    msg.value = `${type.toLowerCase()} recorded for ${r.count} child(ren).`
+    msg.value = tt('scare.recorded', { what: tt('careType.' + type), n: r.count })
     picked.value = []; detail.value = ''; showMeal.value = false
     resetAt()
     await refresh()
   } catch (e) {
-    msg.value = e?.data?.message || 'Could not save that entry.'
+    msg.value = e?.data?.message || tt('scare.couldNotSave')
     msgErr.value = true
   } finally { busy.value = false }
 }
 async function undo() {
   const r = await $fetch(`/api/staff/care?batchId=${lastBatch.value.id}`, { method: 'DELETE' })
-  msg.value = `Undone — ${r.removed} entr(ies) removed.`
+  msg.value = tt('scare.undone', { n: r.removed })
   msgErr.value = false
   lastBatch.value = null
   await refresh()
 }
 async function removeEntry(id) {
-  if (!confirm('Delete this care log entry?')) return
+  if (!confirm(tt('scare.deleteConfirm'))) return
   await $fetch(`/api/staff/care?id=${id}`, { method: 'DELETE' })
   await refresh()
 }
 const intakeWord = computed(() => ({ NONE: tt('care.nothing'), SOME: tt('care.some'), MOST: tt('care.most'), ALL: tt('care.allOfIt') }))
 const typeIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉', DRINK:'○', BATH:'≋', MEDICATION:'✚' }
-const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' })
+const t = (x) => new Date(x).toLocaleTimeString(dateLocale.value, { hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' })
 </script>
 
 <template>
@@ -228,7 +228,7 @@ const t = (x) => new Date(x).toLocaleTimeString('en-GB', { hour:'2-digit', minut
               <span v-if="l.detail"> · {{ l.detail }}</span>
             </td>
             <td v-if="isAdmin" class="text-right">
-              <button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeEntry(l.id)">✕</button>
+              <button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" :title="tt('greetings.delete')" @click="removeEntry(l.id)">✕</button>
             </td>
           </tr>
           <tr v-if="!logs?.length"><td :colspan="isAdmin ? 5 : 4" class="text-center py-8 text-sc-n500">{{ tt('care.nothingYet') }}</td></tr>

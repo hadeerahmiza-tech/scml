@@ -1,6 +1,6 @@
 <script setup>
-const { t } = useLang()
-definePageMeta({ title: 'Import' })
+const { t, dateLocale, locale } = useLang()
+definePageMeta({ title: 'nav.import' })
 const entities = computed(() => [
   { key: 'classrooms', label: t('import.entityClassrooms'), order: 1, note: t('import.entityClassroomsNote') },
   { key: 'staff', label: t('import.entityStaff'), order: 2, note: t('import.entityStaffNote') },
@@ -160,7 +160,7 @@ const verdictClass = { CREATE: 'sc-chip-success', UPDATE: 'sc-chip-warning', UNC
               <td class="font-medium text-sc-n900">{{ r.label || '—' }}</td>
               <td>
                 <ul v-if="r.errors.length" class="text-[13px] text-sc-danger-700 space-y-0.5">
-                  <li v-for="(e,i) in r.errors" :key="i"><strong>{{ e.column }}</strong> — {{ e.message }}</li>
+                  <li v-for="(e,i) in r.errors" :key="i"><strong>{{ e.column }}</strong> — {{ serverText(e.message, locale) }}</li>
                 </ul>
                 <div v-else-if="r.changes && Object.keys(r.changes).length" class="text-[13px] text-sc-n500">
                   <span v-for="(v,k) in r.changes" :key="k" class="mr-3">
@@ -220,7 +220,7 @@ const verdictClass = { CREATE: 'sc-chip-success', UPDATE: 'sc-chip-warning', UNC
         <tbody>
           <tr v-for="b in batches" :key="b.id">
             <td class="font-medium text-sc-n900">{{ b.file_name }}</td>
-            <td><span class="sc-chip-neutral">{{ b.entity }}</span></td>
+            <td><span class="sc-chip-neutral">{{ t({ CLASSROOM: 'import.entityClassrooms', STAFF: 'import.entityStaff', CHILD: 'import.entityChildren' }[b.entity] || b.entity) }}</span></td>
             <td>
               <span :class="b.status==='COMPLETED' ? 'sc-chip-success' : b.status==='UNDONE' ? 'sc-chip-neutral' : b.status==='FAILED' ? 'sc-chip-danger' : 'sc-chip-warning'">
                 {{ b.status.toLowerCase() }}
@@ -229,7 +229,7 @@ const verdictClass = { CREATE: 'sc-chip-success', UPDATE: 'sc-chip-warning', UNC
             <td class="text-right tnum">{{ b.created_count }}</td>
             <td class="text-right tnum">{{ b.updated_count }}</td>
             <td class="text-right tnum">{{ b.error_count }}</td>
-            <td class="text-[12px] text-sc-n500">{{ new Date(b.created_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</td>
+            <td class="text-[12px] text-sc-n500">{{ new Date(b.created_at).toLocaleString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</td>
             <td class="text-right">
               <button v-if="b.can_undo" class="sc-btn-ghost h-8" @click="undo(b.id)">{{ t('import.undo') }}</button>
               <span v-else-if="b.status==='COMPLETED'" class="text-[12px] text-sc-n500">{{ t('import.undoWindowPassed') }}</span>

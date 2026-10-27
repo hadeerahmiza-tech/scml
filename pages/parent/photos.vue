@@ -2,13 +2,13 @@
 definePageMeta({ layout: 'family' })
 const { data: photos } = await useFetch('/api/parent/photos')
 const open = ref(null)
-const { t } = useLang()
+const { t, dateLocale } = useLang()
 </script>
 <template>
   <div class="space-y-4">
     <div>
-      <h1 class="font-brand text-2xl text-sc-ink">Photos</h1>
-      <p class="sc-hint">Only photos your child appears in — ⭐ marks a close-up of just your child. {{ photos?.length || 0 }} in total.</p>
+      <h1 class="font-brand text-2xl text-sc-ink">{{ t('nav.photos') }}</h1>
+      <p class="sc-hint">{{ t('pphotos.sub', { n: photos?.length || 0 }) }}</p>
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
       <button v-for="p in photos" :key="p.id" class="relative aspect-square rounded-xl overflow-hidden bg-sc-n100" @click="open = p">
@@ -25,7 +25,7 @@ const { t } = useLang()
         <img :src="`/api/files/${open.file_id}`" :alt="open.activity" class="w-full rounded-xl" />
         <div class="text-white mt-2 text-center">
           <div class="font-semibold">{{ open.activity }}<span v-if="open.closeup" class="ml-2 sc-chip-honey text-[11px]">⭐ {{ t('activities.closeup') }}</span></div>
-          <div class="text-[13px] opacity-80">{{ open.mine.join(', ') }} · {{ new Date(open.date).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
+          <div class="text-[13px] opacity-80">{{ open.mine.join(', ') }} · {{ new Date(open.date).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 <script setup>
-definePageMeta({ title: 'Activities' })
+definePageMeta({ title: 'nav.activities' })
 const route = useRoute()
-const { t: tt } = useLang()
+const { t: tt, dateLocale } = useLang()
 const { data: settings } = await useFetch('/api/admin/settings').catch(() => ({ data: ref(null) }))
 const photosOn = computed(() => settings.value?.photos_enabled !== false)
 const { data: rooms } = await useFetch('/api/admin/classes')
@@ -103,7 +103,7 @@ async function sendLaterCloseups(activityId, childId, e) {
     ready.forEach(f => fd.append(`closeup_${childId}`, f))
     await $fetch('/api/staff/photos', { method: 'POST', body: fd })
     await refresh()
-  } catch (e) { err.value = e?.data?.message || 'Could not upload.' }
+  } catch (e) { err.value = e?.data?.message || tt('act.couldNotUpload') }
   finally { later.busy = false; later.prep = ''; later.activityId = null; later.childId = null }
 }
 
@@ -123,7 +123,7 @@ async function pickFormPhotos(e) {
   formPhotos.prep = ''
 }
 async function removePhoto(photoId) {
-  if (!confirm('Remove this photo?')) return
+  if (!confirm(tt('act.removePhotoConfirm'))) return
   await $fetch('/api/staff/photo-delete', { method: 'POST', body: { photoId } })
   await refresh()
 }
@@ -137,7 +137,7 @@ async function sendPhotos() {
     upload.result = await $fetch('/api/staff/photos', { method: 'POST', body: fd })
     upload.files = []
     await refresh()
-  } catch (e) { err.value = e?.data?.message || 'Could not upload.' }
+  } catch (e) { err.value = e?.data?.message || tt('act.couldNotUpload') }
   finally { upload.busy = false }
 }
 
@@ -152,15 +152,15 @@ async function save() {
       if (f.participantIds.includes(Number(id)) || String(f.childId) === id) files.forEach(file => fd.append(`closeup_${id}`, file))
     const r = await $fetch('/api/staff/activities', { method: 'POST', body: fd })
 
-    ok.value = `Saved. ${r.participants} child(ren) recorded, ${r.notified} parent(s) notified.`
-      + (r.uploaded ? ` ${r.uploaded} photo(s) uploaded.` : '')
-      + (r.closeups ? ` ${r.closeups} close-up(s) uploaded.` : '')
+    ok.value = tt('activities.savedCount', { n: r.participants, p: r.notified })
+      + (r.uploaded ? ' ' + tt('act.photosUploaded', { n: r.uploaded }) : '')
+      + (r.closeups ? ' ' + tt('act.closeupsUploaded', { n: r.closeups }) : '')
 
     Object.assign(f, { title: '', description: '', startTime: '', endTime: '', domainIds: [], notes: {} })
     formPhotos.files = []; formPhotos.closeups = {}; releaseAll()
     showForm.value = false
     await refresh()
-  } catch (e) { err.value = e?.data?.message || 'Could not save the activity.' }
+  } catch (e) { err.value = e?.data?.message || tt('act.couldNotSave') }
   finally { busy.value = false }
 }
 </script>
@@ -335,19 +335,19 @@ async function save() {
             </div>
           </div>
           <div class="text-right text-[12px] text-sc-n500 shrink-0">
-            <div class="tnum">{{ new Date(a.date).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
+            <div class="tnum">{{ new Date(a.date).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
             <div v-if="a.start_time" class="tnum">{{ a.start_time }}–{{ a.end_time }}</div>
-            <div class="mt-1">{{ a.participants.length }} children</div>
+            <div class="mt-1">{{ tt('teacher.nChildren', { n: a.participants.length }) }}</div>
           </div>
         </div>
         <div class="mt-3 pt-2 border-t border-sc-n200">
-          <div v-if="!photosOn" class="sc-hint mb-2">Photo uploads are turned off for this centre.</div>
+          <div v-if="!photosOn" class="sc-hint mb-2">{{ tt('cp.photosOff') }}</div>
           <div v-else-if="a.photos?.length" class="flex gap-2 mb-2 flex-wrap">
             <div v-for="ph in a.photos" :key="ph.id" class="relative">
               <img :src="`/api/files/${ph.file_id}?thumb=1`" :alt="a.title"
                    class="w-20 h-20 object-cover rounded-md border border-sc-n200" loading="lazy" />
               <button class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-sc-danger-700 text-white
-                             text-[11px] grid place-items-center" title="Remove photo"
+                             text-[11px] grid place-items-center" :title="tt('act.removePhoto')"
                       @click="removePhoto(ph.id)">×</button>
             </div>
           </div>
@@ -361,11 +361,10 @@ async function save() {
           <div v-else class="space-y-2">
             <input type="file" accept="image/*" multiple class="sc-input py-2 h-auto" @change="pickFiles" />
             <p class="sc-hint">
-              Up to {{ MAX_PHOTOS }} photos per activity. Children without photo consent are never tagged.
-              Photos are stripped of location data and only reach the tagged children's parents.
+              {{ tt('act.uploadHint', { n: MAX_PHOTOS }) }}
             </p>
             <div v-if="upload.result" class="text-[13px] text-sc-success-700">
-              ✓ {{ upload.result.uploaded }} photo(s) uploaded, {{ upload.result.tagged }} child(ren) tagged.
+              ✓ {{ tt('act.uploadedTagged', { n: upload.result.uploaded, k: upload.result.tagged }) }}
               <span v-if="upload.result.withheld?.length" class="text-sc-warning-700 block">
                 {{ tt('activities.notTagged') }}: {{ upload.result.withheld.join(', ') }}
               </span>
@@ -389,7 +388,7 @@ async function save() {
               <div v-for="ph in a.closeups.filter(c => c.child_id === p.id)" :key="ph.id" class="relative">
                 <img :src="`/api/files/${ph.file_id}?thumb=1`" :alt="p.name" class="w-12 h-12 object-cover rounded-md border border-sc-n200" loading="lazy" />
                 <button class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-sc-danger-700 text-white text-[11px] grid place-items-center"
-                        title="Remove photo" @click="removePhoto(ph.id)">×</button>
+                        :title="tt('act.removePhoto')" @click="removePhoto(ph.id)">×</button>
               </div>
               <span v-if="!p.photo_consent" class="sc-hint">{{ tt('activities.noConsent') }}</span>
               <span v-else-if="later.activityId === a.id && later.childId === p.id" class="sc-hint">{{ later.prep || tt('activities.uploading') }}</span>

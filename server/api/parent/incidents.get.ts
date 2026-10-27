@@ -22,7 +22,8 @@ export default defineEventHandler(async (event) => {
       role: p.role, injury: p.injury, acknowledged: !!p.acknowledged_at,
     })),
     others: i.parties.filter((p) => !mine.has(p.child_id)).map((p) => ({
-      name: p.reveal_to_others ? (p.child.nickname || p.child.full_name) : 'another child',
+      // null when hidden: the screen says "another child" in the parent's language.
+      name: p.reveal_to_others ? (p.child.nickname || p.child.full_name) : null,
       role: p.role,
     })),
   }))

@@ -1,6 +1,6 @@
 <script setup>
 const { t } = useLang()
-definePageMeta({ title: 'Children' })
+definePageMeta({ title: 'nav.childrenList' })
 const q = ref(''); const room = ref(''); const showInactive = ref(false)
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { data: children, refresh } = await useFetch('/api/admin/children', {
@@ -62,7 +62,7 @@ const sortedChildren = computed(() => {
           <button class="sc-btn-primary" @click="showAdd = true">+ {{ t('children.addChild') }}</button>
           <NuxtLink to="/admin/import" class="sc-btn-secondary">↥ {{ t('children.importExcel') }}</NuxtLink>
           <a :href="exportUrl()" class="sc-btn-secondary">↧ {{ t('children.exportBtn') }}</a>
-          <a :href="exportUrl('import')" class="sc-btn-secondary" title="Same columns as the import template, so you can edit and re-import">↧ {{ t('children.exportImportFormat') }}</a>
+          <a :href="exportUrl('import')" class="sc-btn-secondary" :title="t('childrenPage.exportImportTitle')">↧ {{ t('children.exportImportFormat') }}</a>
           <button class="sc-btn-ghost" @click="showUnmask = true">{{ t('children.exportFullIds') }}</button>
         </template>
       </div>
@@ -109,10 +109,10 @@ const sortedChildren = computed(() => {
               </div>
             </td>
             <td v-if="isAdmin" class="tnum text-sc-n500">{{ c.mykid_no }}</td>
-            <td class="tnum">{{ c.age }}</td>
+            <td class="tnum">{{ c.age_months >= 12 ? t('cp.ageYearsMonths', { y: Math.floor(c.age_months / 12), m: c.age_months % 12 }) : t('cp.ageMonthsShort', { n: c.age_months }) }}</td>
             <td>
               <span :class="c.classroom?.name ? 'sc-chip-honey' : 'sc-chip-warning'">{{ c.classroom?.name || '(pending)' }}</span>
-              <span v-if="c.status === 'WITHDRAWN'" class="sc-chip-danger ml-1">deactivated</span>
+              <span v-if="c.status === 'WITHDRAWN'" class="sc-chip-danger ml-1">{{ t('cp.deactivated') }}</span>
             </td>
             <td v-if="multiBranch"><span class="sc-chip-info">{{ c.branch }}</span></td>
             <td class="text-[12px] text-sc-n500">{{ c.program }}</td>
@@ -154,7 +154,7 @@ const sortedChildren = computed(() => {
 
     <div v-if="showAdd" class="fixed inset-0 bg-black/40 overflow-y-auto p-4 z-50" @click.self="showAdd=false">
       <div class="sc-card p-6 w-full max-w-3xl mx-auto my-4">
-        <h2 class="text-lg font-semibold mb-1">Add a child</h2>
+        <h2 class="text-lg font-semibold mb-1">{{ t('children.addChild') }}</h2>
         <p class="sc-hint mb-4">For one child at a time. For a whole intake, use <NuxtLink to="/admin/import" class="text-sc-orange-700">{{ t('children.importExcel') }}</NuxtLink>.</p>
         <AddChildForm :rooms="rooms" @saved="added" @close="showAdd=false" />
       </div>
@@ -165,7 +165,7 @@ const sortedChildren = computed(() => {
         <h2 class="font-semibold mb-1">{{ t('children.unmaskTitle') }}</h2>
         <p class="sc-hint mb-3">{{ t('children.unmaskHint') }}</p>
         <label class="sc-label" for="why">{{ t('children.unmaskReason') }}</label>
-        <input id="why" v-model="reason" class="sc-input" placeholder="e.g. JKM annual inspection submission" />
+        <input id="why" v-model="reason" class="sc-input" :placeholder="t('childrenPage.reasonPlaceholder')" />
         <div class="flex gap-2 justify-end mt-4">
           <button class="sc-btn-secondary" @click="showUnmask=false">{{ t('common.cancel') }}</button>
           <button class="sc-btn-danger" :disabled="reason.trim().length<5" @click="exportUnmasked">{{ t('children.exportFullIds') }}</button>

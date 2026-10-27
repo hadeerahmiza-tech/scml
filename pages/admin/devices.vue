@@ -1,6 +1,6 @@
 <script setup>
-const { t } = useLang()
-definePageMeta({ title: 'Devices' })
+const { t, dateLocale } = useLang()
+definePageMeta({ title: 'nav.devices' })
 const { data: devices, refresh } = await useFetch('/api/admin/devices')
 const show = ref(false); const busy = ref(false); const err = ref('')
 const { centres, multi: multiBranch, soleCentreId } = await useCentres()
@@ -70,7 +70,7 @@ async function toggle(d) {
               <span v-else-if="d.online" class="sc-chip-success">{{ t('devices.online') }}</span>
               <span v-else class="sc-chip-warning">{{ t('devices.offline') }}</span>
             </td>
-            <td class="text-[12px] text-sc-n500">{{ d.last_seen_at ? new Date(d.last_seen_at).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur' }) : t('devices.never') }}</td>
+            <td class="text-[12px] text-sc-n500">{{ d.last_seen_at ? new Date(d.last_seen_at).toLocaleString(dateLocale, { timeZone: 'Asia/Kuala_Lumpur' }) : t('devices.never') }}</td>
             <td class="text-[12px] text-sc-n500">{{ d.firmware || '—' }}</td>
             <td class="text-right whitespace-nowrap">
               <button class="sc-btn-ghost h-8" @click="regenerate(d)">{{ t('devices.newKey') }}</button>

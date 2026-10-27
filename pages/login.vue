@@ -6,9 +6,9 @@ const { data: publicSettings } = await usePublicSettings()
 const email = ref(''); const password = ref(''); const err = ref(''); const busy = ref(false)
 const cfg = useRuntimeConfig().public
 const demos = [
-  { card: 'Admin', name: 'Puan Rosnah', email: 'admin@sicomel.test', password: 'Admin@123', note: 'Full access' },
-  { card: 'Teacher', name: 'Cikgu Aina', email: 'teacher@sicomel.test', password: 'Teacher@123', note: 'Rama-rama, Lebah Kecil' },
-  { card: 'Parent', name: 'Encik Hafiz', email: 'parent@sicomel.test', password: 'Parent@123', note: 'Father of Aisyah' },
+  { role: 'ADMIN', name: 'Puan Rosnah', email: 'admin@sicomel.test', password: 'Admin@123' },
+  { role: 'TEACHER', name: 'Cikgu Aina', email: 'teacher@sicomel.test', password: 'Teacher@123' },
+  { role: 'PARENT', name: 'Encik Hafiz', email: 'parent@sicomel.test', password: 'Parent@123' },
 ]
 function fill(d, go = false) {
   email.value = d.email; password.value = d.password; err.value = ''
@@ -17,7 +17,7 @@ function fill(d, go = false) {
 async function submit() {
   err.value = ''; busy.value = true
   try { await login(email.value, password.value) }
-  catch (e) { err.value = e?.data?.message || 'Could not sign in.' }
+  catch (e) { err.value = e?.data?.message || t('loginPage.couldNotSignIn') }
   finally { busy.value = false }
 }
 </script>
@@ -44,18 +44,18 @@ async function submit() {
 
     <div v-if="cfg.demoLogin" class="mt-6">
       <div class="flex items-center gap-3 mb-3 text-[12px] text-sc-n500">
-        <div class="h-px flex-1 bg-sc-n200" />Demo accounts<div class="h-px flex-1 bg-sc-n200" />
+        <div class="h-px flex-1 bg-sc-n200" />{{ t('loginPage.demoAccounts') }}<div class="h-px flex-1 bg-sc-n200" />
       </div>
       <div class="grid grid-cols-3 gap-2">
-        <button v-for="d in demos" :key="d.card" type="button"
+        <button v-for="d in demos" :key="d.role" type="button"
           class="sc-card p-3 text-left hover:border-sc-orange transition-colors"
           @click="fill(d)" @dblclick="fill(d, true)">
-          <div class="text-[13px] font-semibold text-sc-n900">{{ d.card }}</div>
+          <div class="text-[13px] font-semibold text-sc-n900">{{ t('roleName.' + d.role) }}</div>
           <div class="text-[11px] text-sc-n500 truncate">{{ d.name }}</div>
-          <div class="text-[11px] text-sc-orange-700 mt-1">Tap to fill</div>
+          <div class="text-[11px] text-sc-orange-700 mt-1">{{ t('loginPage.tapToFill') }}</div>
         </button>
       </div>
-      <p class="sc-hint text-center mt-2">Tap to fill · double-tap to fill and sign in</p>
+      <p class="sc-hint text-center mt-2">{{ t('loginPage.tapHint') }}</p>
     </div>
   </div>
 </template>

@@ -1,8 +1,9 @@
 <script setup>
+const { t: tt, dateLocale } = useLang()
 const props = defineProps({ userId: Number })
 const emit = defineEmits(['close'])
 const { data: p, pending, refresh } = await useFetch('/api/admin/parent-detail', { query: { id: props.userId } })
-const d = (x) => x ? new Date(x).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) : '—'
+const d = (x) => x ? new Date(x).toLocaleDateString(dateLocale.value, { timeZone:'Asia/Kuala_Lumpur' }) : '—'
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
 
 const editingContact = ref(false)
@@ -22,19 +23,19 @@ async function saveContact() {
     await $fetch('/api/admin/users/contact', { method: 'PUT', body: { id: props.userId, ...contactForm } })
     editingContact.value = false
     await refresh()
-  } catch (e) { contactErr.value = e?.data?.message || 'Could not save.' }
+  } catch (e) { contactErr.value = e?.data?.message || tt('cp.couldNotSave') }
   finally { contactBusy.value = false }
 }
 
 const resetBusy = ref(false); const resetResult = ref('')
 async function resetPassword() {
-  if (!confirm(`Reset ${p.value?.full_name}'s password to the ${p.value?.role.toLowerCase()} starting password? They will need to change it at next sign-in.`)) return
+  if (!confirm(tt('pp.resetConfirm', { name: p.value?.full_name }))) return
   resetBusy.value = true; resetResult.value = ''
   try {
     const r = await $fetch('/api/admin/users/reset-password', { method: 'POST', body: { id: props.userId } })
-    resetResult.value = `Password reset to: ${r.starting_password}`
+    resetResult.value = tt('pp.resetDone', { password: r.starting_password })
     await refresh()
-  } catch (e) { contactErr.value = e?.data?.message || 'Could not reset password.' }
+  } catch (e) { contactErr.value = e?.data?.message || tt('pp.couldNotReset') }
   finally { resetBusy.value = false }
 }
 
@@ -72,7 +73,7 @@ async function saveHr() {
     await $fetch('/api/admin/staff-hr', { method: 'PUT', body: { id: props.userId, ...hrForm } })
     editingHr.value = false
     await refresh()
-  } catch (e) { hrErr.value = e?.data?.message || 'Could not save.' }
+  } catch (e) { hrErr.value = e?.data?.message || tt('cp.couldNotSave') }
   finally { hrBusy.value = false }
 }
 
@@ -97,7 +98,7 @@ async function saveChildren() {
     })
     editingChildren.value = false
     await refresh()
-  } catch (e) { childErr.value = e?.data?.message || 'Could not save.' }
+  } catch (e) { childErr.value = e?.data?.message || tt('cp.couldNotSave') }
   finally { childBusy.value = false }
 }
 </script>
@@ -111,132 +112,132 @@ async function saveChildren() {
         </span>
         <div class="min-w-0">
           <h2 class="font-semibold text-sc-n900 truncate">{{ p?.full_name }}</h2>
-          <p class="text-[12px] text-sc-n500">{{ p?.role }}</p>
+          <p class="text-[12px] text-sc-n500">{{ p?.role ? tt('roleName.' + p.role) : '' }}</p>
         </div>
-        <button class="sc-btn-secondary h-8 ml-auto" @click="emit('close')">Close</button>
+        <button class="sc-btn-secondary h-8 ml-auto" @click="emit('close')">{{ tt('common.close') }}</button>
       </header>
 
-      <div v-if="pending" class="p-5 text-sc-n500">Loading…</div>
+      <div v-if="pending" class="p-5 text-sc-n500">{{ tt('common.loading') }}</div>
       <div v-else-if="p" class="p-5 space-y-5">
         <section>
           <div class="flex items-center justify-between mb-2">
-            <h3 class="font-semibold text-sc-n900">Contact</h3>
-            <button v-if="!editingContact" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingContact = true">Edit</button>
-            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingContact = false">Cancel</button>
+            <h3 class="font-semibold text-sc-n900">{{ tt('pp.contact') }}</h3>
+            <button v-if="!editingContact" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingContact = true">{{ tt('common.edit') }}</button>
+            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingContact = false">{{ tt('common.cancel') }}</button>
           </div>
 
           <p v-if="contactErr" class="sc-chip-danger mb-2">{{ contactErr }}</p>
 
           <dl v-if="!editingContact" class="text-[13px] space-y-1">
-            <div v-if="p.nickname" class="flex justify-between"><dt class="text-sc-n500">Nickname</dt><dd>{{ p.nickname }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Email</dt><dd>{{ p.email }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Phone</dt><dd class="tnum">{{ p.phone || '—' }}</dd></div>
+            <div v-if="p.nickname" class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.nickname') }}</dt><dd>{{ p.nickname }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.email') }}</dt><dd>{{ p.email }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.phone') }}</dt><dd class="tnum">{{ p.phone || '—' }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">IC</dt><dd class="tnum">{{ p.ic_number || '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Status</dt><dd>{{ p.status.toLowerCase() }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Last signed in</dt><dd>{{ d(p.last_login_at) }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.status') }}</dt><dd>{{ tt('accStatus.' + p.status) }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('pp.lastSignedIn') }}</dt><dd>{{ d(p.last_login_at) }}</dd></div>
           </dl>
           <div v-else class="space-y-2">
-            <div><label class="sc-label text-[12px]">Name</label><input v-model="contactForm.full_name" class="sc-input text-[13px] h-8" /></div>
-            <div v-if="p.role !== 'PARENT'"><label class="sc-label text-[12px]">Nickname</label><input v-model="contactForm.nickname" class="sc-input text-[13px] h-8" placeholder="What they go by day to day" /></div>
-            <div><label class="sc-label text-[12px]">Email (sign-in name)</label><input v-model="contactForm.email" type="email" class="sc-input text-[13px] h-8" /></div>
-            <div><label class="sc-label text-[12px]">Phone</label><input v-model="contactForm.phone" class="sc-input tnum text-[13px] h-8" /></div>
+            <div><label class="sc-label text-[12px]">{{ tt('common.name') }}</label><input v-model="contactForm.full_name" class="sc-input text-[13px] h-8" /></div>
+            <div v-if="p.role !== 'PARENT'"><label class="sc-label text-[12px]">{{ tt('cp.nickname') }}</label><input v-model="contactForm.nickname" class="sc-input text-[13px] h-8" :placeholder="tt('pp.nicknamePlaceholder')" /></div>
+            <div><label class="sc-label text-[12px]">{{ tt('pp.emailSignIn') }}</label><input v-model="contactForm.email" type="email" class="sc-input text-[13px] h-8" /></div>
+            <div><label class="sc-label text-[12px]">{{ tt('common.phone') }}</label><input v-model="contactForm.phone" class="sc-input tnum text-[13px] h-8" /></div>
             <div class="flex gap-2 justify-end pt-2 border-t border-sc-n100">
-              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingContact = false">Cancel</button>
-              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="contactBusy || !contactForm.full_name.trim() || !contactForm.email.trim()" @click="saveContact">{{ contactBusy ? 'Saving…' : 'Save' }}</button>
+              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingContact = false">{{ tt('common.cancel') }}</button>
+              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="contactBusy || !contactForm.full_name.trim() || !contactForm.email.trim()" @click="saveContact">{{ contactBusy ? tt('common.saving') : tt('common.save') }}</button>
             </div>
           </div>
-          <p v-if="p.must_change_pw" class="sc-chip-warning mt-2">Invitation pending — has not set a password</p>
+          <p v-if="p.must_change_pw" class="sc-chip-warning mt-2">{{ tt('pp.invitationPending') }}</p>
           <p v-if="resetResult" class="sc-chip-success mt-2">{{ resetResult }}</p>
           <button v-if="!editingContact" class="sc-btn-ghost text-[13px] px-2 h-8 mt-2 text-sc-danger-700" :disabled="resetBusy" @click="resetPassword">
-            {{ resetBusy ? 'Resetting…' : 'Reset password' }}
+            {{ resetBusy ? tt('pp.resetting') : tt('pp.resetPassword') }}
           </button>
         </section>
 
         <section v-if="p.role !== 'PARENT'">
-          <h3 class="font-semibold text-sc-n900 mb-2">Check-in card</h3>
-          <p class="sc-hint mb-2">A staff member's own card — for a temperature check and greeting at the door, separate from a child's attendance.</p>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('cp.checkInCard') }}</h3>
+          <p class="sc-hint mb-2">{{ tt('pp.staffCardHint') }}</p>
           <NfcAssign target-type="STAFF" :target-id="props.userId" :has-card="p.has_card" @changed="refresh" />
         </section>
 
         <section v-if="p.role !== 'PARENT'" class="border-t border-sc-n200 pt-5">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-sc-n900">Employment details</h3>
-            <button v-if="!editingHr" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingHr = true">Edit</button>
-            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingHr = false">Cancel</button>
+            <h3 class="font-semibold text-sc-n900">{{ tt('pp.employment') }}</h3>
+            <button v-if="!editingHr" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingHr = true">{{ tt('common.edit') }}</button>
+            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingHr = false">{{ tt('common.cancel') }}</button>
           </div>
 
           <p v-if="hrErr" class="sc-chip-danger mb-3">{{ hrErr }}</p>
 
           <div v-if="!editingHr" class="space-y-3 text-[13px]">
-            <div class="flex justify-between"><dt class="text-sc-n500">Start date</dt><dd>{{ d(p.start_date) }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Staff number</dt><dd>{{ p.staff_number || '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">KWSP/EPF</dt><dd class="tnum">{{ p.kwsp_number || '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Tax number</dt><dd class="tnum">{{ p.income_tax_number || '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Bank</dt><dd>{{ p.bank_name || '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">Account</dt><dd class="tnum">{{ p.bank_account_number || '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">KAP cert</dt><dd>{{ p.has_kap_certificate ? '✓' : '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('pp.startDate') }}</dt><dd>{{ d(p.start_date) }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('pp.staffNumber') }}</dt><dd>{{ p.staff_number || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('pp.kwsp') }}</dt><dd class="tnum">{{ p.kwsp_number || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('pp.taxNumber') }}</dt><dd class="tnum">{{ p.income_tax_number || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('fees.bank') }}</dt><dd>{{ p.bank_name || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('pp.account') }}</dt><dd class="tnum">{{ p.bank_account_number || '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('pp.kapCert') }}</dt><dd>{{ p.has_kap_certificate ? '✓' : '—' }}</dd></div>
 
             <div v-if="p.spouse_name" class="mt-4 pt-3 border-t border-sc-n100">
-              <p class="text-sc-n500 mb-2 text-[12px] font-medium">Spouse (emergency contact)</p>
-              <div class="space-y-1"><div class="flex justify-between"><dt class="text-sc-n500">Name</dt><dd>{{ p.spouse_name }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">Phone</dt><dd class="tnum">{{ p.spouse_phone }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">Relationship</dt><dd>{{ p.spouse_relationship }}</dd></div></div>
+              <p class="text-sc-n500 mb-2 text-[12px] font-medium">{{ tt('pp.spouseEmergency') }}</p>
+              <div class="space-y-1"><div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.name') }}</dt><dd>{{ p.spouse_name }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.phone') }}</dt><dd class="tnum">{{ p.spouse_phone }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.relationship') }}</dt><dd>{{ p.spouse_relationship }}</dd></div></div>
             </div>
 
             <div v-if="p.guardian_name" class="mt-4 pt-3 border-t border-sc-n100">
-              <p class="text-sc-n500 mb-2 text-[12px] font-medium">Guardian (emergency contact)</p>
-              <div class="space-y-1"><div class="flex justify-between"><dt class="text-sc-n500">Name</dt><dd>{{ p.guardian_name }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">Phone</dt><dd class="tnum">{{ p.guardian_phone }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">Relationship</dt><dd>{{ p.guardian_relationship }}</dd></div></div>
+              <p class="text-sc-n500 mb-2 text-[12px] font-medium">{{ tt('pp.guardianEmergency') }}</p>
+              <div class="space-y-1"><div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.name') }}</dt><dd>{{ p.guardian_name }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.phone') }}</dt><dd class="tnum">{{ p.guardian_phone }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.relationship') }}</dt><dd>{{ p.guardian_relationship }}</dd></div></div>
             </div>
           </div>
 
           <div v-else class="space-y-3">
             <div class="grid sm:grid-cols-2 gap-2">
-              <div><label class="sc-label text-[12px]">Start date</label><input v-model="hrForm.start_date" type="date" class="sc-input text-[13px] h-8" /></div>
-              <div><label class="sc-label text-[12px]">Staff number</label><input v-model="hrForm.staff_number" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('pp.startDate') }}</label><input v-model="hrForm.start_date" type="date" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('pp.staffNumber') }}</label><input v-model="hrForm.staff_number" class="sc-input text-[13px] h-8" /></div>
             </div>
             <div class="grid sm:grid-cols-2 gap-2">
-              <div><label class="sc-label text-[12px]">KWSP/EPF</label><input v-model="hrForm.kwsp_number" class="sc-input tnum text-[13px] h-8" /></div>
-              <div><label class="sc-label text-[12px]">Tax number</label><input v-model="hrForm.income_tax_number" class="sc-input tnum text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('pp.kwsp') }}</label><input v-model="hrForm.kwsp_number" class="sc-input tnum text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('pp.taxNumber') }}</label><input v-model="hrForm.income_tax_number" class="sc-input tnum text-[13px] h-8" /></div>
             </div>
             <div class="grid sm:grid-cols-2 gap-2">
-              <div><label class="sc-label text-[12px]">Bank</label><input v-model="hrForm.bank_name" class="sc-input text-[13px] h-8" list="hr-bank-list" />
+              <div><label class="sc-label text-[12px]">{{ tt('fees.bank') }}</label><input v-model="hrForm.bank_name" class="sc-input text-[13px] h-8" list="hr-bank-list" />
                 <datalist id="hr-bank-list"><option v-for="b in banks" :key="b" :value="b" /></datalist></div>
-              <div><label class="sc-label text-[12px]">Account number</label><input v-model="hrForm.bank_account_number" class="sc-input tnum text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('fees.accountNumber') }}</label><input v-model="hrForm.bank_account_number" class="sc-input tnum text-[13px] h-8" /></div>
             </div>
-            <div><label class="flex items-center gap-2 text-[13px]"><input v-model="hrForm.has_kap_certificate" type="checkbox" class="w-4 h-4" /> KAP certificate</label></div>
+            <div><label class="flex items-center gap-2 text-[13px]"><input v-model="hrForm.has_kap_certificate" type="checkbox" class="w-4 h-4" /> {{ tt('pp.kapCertificate') }}</label></div>
 
             <div class="pt-3 border-t border-sc-n100">
-              <p class="text-sc-n500 mb-2 text-[12px] font-medium">Spouse (emergency contact)</p>
+              <p class="text-sc-n500 mb-2 text-[12px] font-medium">{{ tt('pp.spouseEmergency') }}</p>
               <div class="grid sm:grid-cols-2 gap-2">
-                <div><label class="sc-label text-[12px]">Name</label><input v-model="hrForm.spouse_name" class="sc-input text-[13px] h-8" /></div>
-                <div><label class="sc-label text-[12px]">Phone</label><input v-model="hrForm.spouse_phone" class="sc-input tnum text-[13px] h-8" /></div>
+                <div><label class="sc-label text-[12px]">{{ tt('common.name') }}</label><input v-model="hrForm.spouse_name" class="sc-input text-[13px] h-8" /></div>
+                <div><label class="sc-label text-[12px]">{{ tt('common.phone') }}</label><input v-model="hrForm.spouse_phone" class="sc-input tnum text-[13px] h-8" /></div>
               </div>
-              <div><label class="sc-label text-[12px]">Relationship</label><input v-model="hrForm.spouse_relationship" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.relationship') }}</label><input v-model="hrForm.spouse_relationship" class="sc-input text-[13px] h-8" /></div>
             </div>
 
             <div class="pt-3 border-t border-sc-n100">
-              <p class="text-sc-n500 mb-2 text-[12px] font-medium">Guardian (emergency contact)</p>
+              <p class="text-sc-n500 mb-2 text-[12px] font-medium">{{ tt('pp.guardianEmergency') }}</p>
               <div class="grid sm:grid-cols-2 gap-2">
-                <div><label class="sc-label text-[12px]">Name</label><input v-model="hrForm.guardian_name" class="sc-input text-[13px] h-8" /></div>
-                <div><label class="sc-label text-[12px]">Phone</label><input v-model="hrForm.guardian_phone" class="sc-input tnum text-[13px] h-8" /></div>
+                <div><label class="sc-label text-[12px]">{{ tt('common.name') }}</label><input v-model="hrForm.guardian_name" class="sc-input text-[13px] h-8" /></div>
+                <div><label class="sc-label text-[12px]">{{ tt('common.phone') }}</label><input v-model="hrForm.guardian_phone" class="sc-input tnum text-[13px] h-8" /></div>
               </div>
-              <div><label class="sc-label text-[12px]">Relationship</label><input v-model="hrForm.guardian_relationship" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.relationship') }}</label><input v-model="hrForm.guardian_relationship" class="sc-input text-[13px] h-8" /></div>
             </div>
 
             <div class="flex gap-2 justify-end pt-3 border-t border-sc-n100">
-              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingHr = false">Cancel</button>
-              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="hrBusy" @click="saveHr">{{ hrBusy ? 'Saving…' : 'Save' }}</button>
+              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingHr = false">{{ tt('common.cancel') }}</button>
+              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="hrBusy" @click="saveHr">{{ hrBusy ? tt('common.saving') : tt('common.save') }}</button>
             </div>
           </div>
         </section>
 
         <section v-if="p.children.length || p.role === 'PARENT'" class="border-t border-sc-n200 pt-5">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-sc-n900">Their children</h3>
-            <button v-if="p.role === 'PARENT' && !editingChildren" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingChildren = true">Edit</button>
-            <button v-else-if="p.role === 'PARENT'" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingChildren = false">Cancel</button>
+            <h3 class="font-semibold text-sc-n900">{{ tt('pp.theirChildren') }}</h3>
+            <button v-if="p.role === 'PARENT' && !editingChildren" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingChildren = true">{{ tt('common.edit') }}</button>
+            <button v-else-if="p.role === 'PARENT'" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingChildren = false">{{ tt('common.cancel') }}</button>
           </div>
 
           <p v-if="childErr" class="sc-chip-danger mb-3">{{ childErr }}</p>
@@ -246,19 +247,19 @@ async function saveChildren() {
               <li v-for="k in p.children" :key="k.id" class="border border-sc-n200 rounded-md p-2.5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <strong class="text-sc-n900">{{ k.name }}</strong>
-                  <span :class="k.classroom ? 'sc-chip-honey' : 'sc-chip-warning'">{{ k.classroom || '(pending)' }}</span>
-                  <span class="sc-chip-neutral">{{ k.relationship.toLowerCase() }}</span>
-                  <span v-if="k.is_billing" class="sc-chip-info">billed</span>
-                  <span v-if="k.status==='PENDING'" class="sc-chip-warning">awaiting placement</span>
+                  <span :class="k.classroom ? 'sc-chip-honey' : 'sc-chip-warning'">{{ k.classroom || tt('cp.pending') }}</span>
+                  <span class="sc-chip-neutral">{{ tt('rel.' + k.relationship) }}</span>
+                  <span v-if="k.is_billing" class="sc-chip-info">{{ tt('pp.billed') }}</span>
+                  <span v-if="k.status==='PENDING'" class="sc-chip-warning">{{ tt('pp.awaitingPlacement') }}</span>
                 </div>
                 <div v-if="k.allergies" class="sc-chip-danger mt-1">⚠ {{ k.allergies }}</div>
               </li>
             </ul>
-            <p v-else class="text-[13px] text-sc-n500">No children linked to this parent yet.</p>
+            <p v-else class="text-[13px] text-sc-n500">{{ tt('pp.noChildren') }}</p>
           </div>
 
           <div v-else class="space-y-2 max-h-64 overflow-y-auto">
-            <div v-if="!allChildren?.length" class="text-[13px] text-sc-n500">Loading children...</div>
+            <div v-if="!allChildren?.length" class="text-[13px] text-sc-n500">{{ tt('common.loading') }}</div>
             <label v-for="c in allChildren" :key="c.id" class="flex items-center gap-2 p-2 rounded border cursor-pointer"
                    :class="selectedChildIds.includes(c.id) ? 'bg-sc-honey-50 border-sc-honey' : 'border-sc-n200'">
               <input type="checkbox" :value="c.id" v-model.number="selectedChildIds" class="w-4 h-4" />
@@ -267,35 +268,35 @@ async function saveChildren() {
             </label>
 
             <div class="flex gap-2 justify-end pt-3 border-t border-sc-n100 mt-3">
-              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingChildren = false">Cancel</button>
-              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="childBusy" @click="saveChildren">{{ childBusy ? 'Saving…' : 'Save' }}</button>
+              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingChildren = false">{{ tt('common.cancel') }}</button>
+              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="childBusy" @click="saveChildren">{{ childBusy ? tt('common.saving') : tt('common.save') }}</button>
             </div>
           </div>
         </section>
 
         <section v-if="p.classrooms.length">
-          <h3 class="font-semibold text-sc-n900 mb-2">Classrooms taught</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('pp.classroomsTaught') }}</h3>
           <div class="flex flex-wrap gap-2"><span v-for="c in p.classrooms" :key="c" class="sc-chip-honey">{{ c }}</span></div>
         </section>
 
         <section v-if="p.invoices.length">
-          <h3 class="font-semibold text-sc-n900 mb-2">Recent invoices</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('pp.recentInvoices') }}</h3>
           <div class="overflow-x-auto"><table class="sc-table">
-            <thead><tr><th>Invoice</th><th>Child</th><th class="text-right">Total</th><th>Status</th></tr></thead>
+            <thead><tr><th>{{ tt('pp.invoice') }}</th><th>{{ tt('common.child') }}</th><th class="text-right">{{ tt('pp.total') }}</th><th>{{ tt('common.status') }}</th></tr></thead>
             <tbody>
               <tr v-for="(i,j) in p.invoices" :key="j">
                 <td class="tnum">{{ i.invoice_no }}</td><td>{{ i.child }}</td>
                 <td class="text-right tnum">{{ money(i.total) }}</td>
-                <td><span :class="i.status==='PAID' ? 'sc-chip-success' : 'sc-chip-warning'">{{ i.status.toLowerCase() }}</span></td>
+                <td><span :class="i.status==='PAID' ? 'sc-chip-success' : 'sc-chip-warning'">{{ tt('invStatus.' + i.status) }}</span></td>
               </tr>
             </tbody>
           </table></div>
         </section>
 
         <section v-if="p.memos.length">
-          <h3 class="font-semibold text-sc-n900 mb-2">Recent notes sent</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('pp.recentNotes') }}</h3>
           <div v-for="(m,i) in p.memos" :key="i" class="border-l-2 border-sc-orange pl-2 mb-2">
-            <span class="sc-chip-honey">{{ m.type.replace('_',' ').toLowerCase() }}</span>
+            <span class="sc-chip-honey">{{ tt('memoType.' + m.type) }}</span>
             <span class="text-[12px] text-sc-n500"> · {{ m.child }}</span>
             <p class="text-[13px] text-sc-n700">{{ m.body }}</p>
           </div>

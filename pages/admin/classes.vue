@@ -1,6 +1,6 @@
 <script setup>
 const { t } = useLang()
-definePageMeta({ title: 'Classrooms' })
+definePageMeta({ title: 'nav.classrooms' })
 const { data: rooms, refresh } = await useFetch('/api/admin/classes')
 const { data: users } = await useFetch('/api/admin/users', { query: { role: 'TEACHER' } })
 const showAdd = ref(false); const busy = ref(false); const err = ref('')
@@ -24,7 +24,7 @@ async function save() {
     if (editingId.value) await $fetch('/api/admin/classes/update', { method:'PUT', body:{ id: editingId.value, ...f } })
     else await $fetch('/api/admin/classes', { method:'POST', body:{...f} })
     showAdd.value=false; await refresh()
-  } catch(e){ err.value = e?.data?.message || 'Could not save.' }
+  } catch(e){ err.value = e?.data?.message || t('cp.couldNotSave') }
   finally { busy.value=false }
 }
 async function removeRoom(r) {
@@ -89,8 +89,8 @@ async function removeRoom(r) {
             <td>{{ r.teachers.join(', ') || '—' }}</td>
             <td class="text-sc-n500">{{ r.notes || '—' }}</td>
             <td class="text-right whitespace-nowrap">
-              <button class="sc-btn-ghost h-7 w-7 px-0" title="Edit" @click="openEdit(r)">✎</button>
-              <button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeRoom(r)">✕</button>
+              <button class="sc-btn-ghost h-7 w-7 px-0" :title="t('common.edit')" @click="openEdit(r)">✎</button>
+              <button class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" :title="t('greetings.delete')" @click="removeRoom(r)">✕</button>
             </td>
           </tr>
         </tbody>

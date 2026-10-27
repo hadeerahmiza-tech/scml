@@ -1,6 +1,6 @@
 <script setup>
 const { t } = useLang()
-definePageMeta({ title: 'Export' })
+definePageMeta({ title: 'nav.export' })
 const { user } = useAuth()
 if (!['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role)) await navigateTo(user.value?.role === 'TEACHER' ? '/teacher' : '/login')
 const reports = computed(() => [

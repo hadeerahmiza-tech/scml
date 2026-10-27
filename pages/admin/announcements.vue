@@ -1,6 +1,6 @@
 <script setup>
-const { t } = useLang()
-definePageMeta({ title: 'Newsletter' })
+const { t, dateLocale } = useLang()
+definePageMeta({ title: 'nav.newsletter' })
 const { data: news, refresh } = await useFetch('/api/announcements')
 const { data: rooms } = await useFetch('/api/admin/classes')
 const { centres, multi: multiBranch } = await useCentres()
@@ -91,7 +91,7 @@ function targetLabel(a) {
           </template>
           <h3 v-else class="font-semibold text-sc-n900">{{ a.title }}</h3>
           <span class="sc-chip-honey">{{ targetLabel(a) }}</span>
-          <span class="text-[12px] text-sc-n500 ml-auto">{{ t('newsletter.by') }} {{ a.author }} · {{ new Date(a.created_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+          <span class="text-[12px] text-sc-n500 ml-auto">{{ t('newsletter.by') }} {{ a.author }} · {{ new Date(a.created_at).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
         </div>
         <textarea v-if="editing === a.id" v-model="editBody" rows="4" class="sc-input h-auto py-2 text-[13px] mt-1" />
         <p v-else class="text-[13px] text-sc-n700 whitespace-pre-line">{{ a.body }}</p>
@@ -162,7 +162,7 @@ function targetLabel(a) {
         <span v-if="a.pinned" class="sc-chip-neutral">{{ t('newsletter.pinnedChip') }}</span>
         <span v-if="a.is_banner" class="sc-chip-warning">{{ t('newsletter.bannerChip') }}</span>
         <span class="sc-chip-honey">{{ targetLabel(a) }}</span>
-        <span class="text-[12px] text-sc-n500 ml-auto">{{ new Date(a.created_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+        <span class="text-[12px] text-sc-n500 ml-auto">{{ new Date(a.created_at).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
         <button v-if="isAdmin" class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" :title="t('common.delete')" @click="removeAnnouncement(a)">✕</button>
       </div>
       <p class="text-[13px] text-sc-n700 mt-1 whitespace-pre-line">{{ a.body }}</p>

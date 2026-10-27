@@ -1,5 +1,5 @@
 <script setup>
-definePageMeta({ layout: 'auth', title: 'Change password' })
+definePageMeta({ layout: 'auth', title: 'account.changePassword' })
 const { user, fetchMe } = useAuth()
 const { t } = useLang()
 
@@ -19,7 +19,7 @@ const home = computed(() =>
 
 async function submit() {
   err.value = ''
-  if (next.value !== confirm.value) { err.value = 'The two new passwords do not match.'; return }
+  if (next.value !== confirm.value) { err.value = t('pw.mismatch'); return }
   busy.value = true
   try {
     await $fetch('/api/auth/change-password', { method: 'POST', body: { current: current.value, next: next.value } })
@@ -27,7 +27,7 @@ async function submit() {
     await fetchMe()
     await navigateTo(home.value)
   } catch (e) {
-    err.value = e?.data?.message || 'Could not change the password.'
+    err.value = e?.data?.message || t('pw.couldNotChange')
     done.value = false
   } finally { busy.value = false }
 }
@@ -48,29 +48,29 @@ async function submit() {
     <!-- success state, shown while navigating away -->
     <div v-if="done" class="sc-card p-6 text-center space-y-2">
       <div class="text-3xl">✓</div>
-      <p class="font-medium text-sc-n900">Password saved</p>
-      <p class="sc-hint">Taking you to your dashboard…</p>
+      <p class="font-medium text-sc-n900">{{ t('pw.saved') }}</p>
+      <p class="sc-hint">{{ t('pw.redirecting') }}</p>
     </div>
 
     <form v-else class="sc-card p-6 space-y-4" @submit.prevent="submit">
       <div v-if="!forced">
-        <label class="sc-label" for="cu">Current password</label>
+        <label class="sc-label" for="cu">{{ t('pw.current') }}</label>
         <input id="cu" v-model="current" type="password" class="sc-input" autocomplete="current-password" />
       </div>
       <div>
-        <label class="sc-label" for="nx">New password</label>
+        <label class="sc-label" for="nx">{{ t('pw.new') }}</label>
         <input id="nx" v-model="next" type="password" class="sc-input" autocomplete="new-password" />
-        <p class="sc-hint mt-1">At least 8 characters.</p>
+        <p class="sc-hint mt-1">{{ t('pw.min') }}</p>
       </div>
       <div>
-        <label class="sc-label" for="cf">Repeat the new password</label>
+        <label class="sc-label" for="cf">{{ t('pw.repeat') }}</label>
         <input id="cf" v-model="confirm" type="password" class="sc-input" autocomplete="new-password" />
       </div>
       <p v-if="err" class="sc-chip-danger w-full justify-start">⚠ {{ err }}</p>
       <button class="sc-btn-primary w-full" :disabled="busy || !next || !confirm">
         {{ busy ? t('common.saving') : t('common.save') }}
       </button>
-      <NuxtLink v-if="!forced" :to="home" class="block text-center text-[13px] text-sc-n500">Cancel</NuxtLink>
+      <NuxtLink v-if="!forced" :to="home" class="block text-center text-[13px] text-sc-n500">{{ t('common.cancel') }}</NuxtLink>
     </form>
   </div>
 </template>

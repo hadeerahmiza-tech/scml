@@ -1,6 +1,6 @@
 <script setup>
-const { t } = useLang()
-definePageMeta({ title: 'Progress' })
+const { t, dateLocale } = useLang()
+definePageMeta({ title: 'nav.progress' })
 const { user } = useAuth()
 const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const { data: children } = await useFetch('/api/admin/children')
@@ -53,11 +53,11 @@ async function save() {
     f.note = ''
     formPhotos.files = []
     await refresh()
-  } catch (e) { err.value = e?.data?.message || 'Could not save.' }
+  } catch (e) { err.value = e?.data?.message || t('cp.couldNotSave') }
   finally { busy.value = false }
 }
 async function removeObs(id) {
-  if (!confirm('Delete this observation?')) return
+  if (!confirm(t('sprog.deleteConfirm'))) return
   await $fetch('/api/admin/progress/delete', { method: 'POST', body: { id } })
   await refresh()
 }
@@ -127,10 +127,10 @@ const openPhoto = (fileId) => window.open(photoUrl(fileId, false), '_blank')
       <div class="space-y-3">
         <article v-for="o in obs" :key="o.id" class="sc-card p-4">
           <div class="flex items-center gap-2 flex-wrap mb-1">
-            <span class="tnum text-sc-n500 text-[13px]">{{ new Date(o.observed_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+            <span class="tnum text-sc-n500 text-[13px]">{{ new Date(o.observed_on).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
             <span class="font-medium text-sc-n900">{{ o.domain.name_en }}</span>
             <span :class="levelChip[o.level]">{{ o.level.toLowerCase() }}</span>
-            <button v-if="isAdmin" class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700 ml-auto" title="Delete" @click="removeObs(o.id)">✕</button>
+            <button v-if="isAdmin" class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700 ml-auto" :title="t('greetings.delete')" @click="removeObs(o.id)">✕</button>
           </div>
           <p v-if="o.note" class="text-sc-n700 text-[14px]">{{ o.note }}</p>
           <div v-if="o.photos?.length" class="flex gap-2 mt-2 flex-wrap">

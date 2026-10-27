@@ -1,7 +1,7 @@
 <script setup>
 definePageMeta({ layout: 'family' })
 const route = useRoute()
-const { t } = useLang()
+const { t, dateLocale } = useLang()
 const { data: d } = await useFetch('/api/parent/dashboard')
 const { data: memos, refresh } = await useFetch('/api/parent/memos')
 const kids = computed(() => d.value?.children || [])
@@ -32,10 +32,10 @@ async function send() {
   ok.value = ''; err.value = ''; busy.value = true
   try {
     const r = await $fetch('/api/parent/memos', { method: 'POST', body: { ...f } })
-    ok.value = `Sent. ${r.notified} member(s) of staff were notified straight away.`
+    ok.value = t('pnotes.sent', { n: r.notified })
     f.body = ''; f.pickupTime = ''; f.pickupBy = ''
     await refresh()
-  } catch (e) { err.value = e?.data?.message || 'Could not send the note.' }
+  } catch (e) { err.value = e?.data?.message || t('pnotes.couldNotSend') }
   finally { busy.value = false }
 }
 const statusChip = { NEW: 'sc-chip-warning', ACKNOWLEDGED: 'sc-chip-success', DONE: 'sc-chip-neutral' }
@@ -80,13 +80,13 @@ const statusWord = computed(() => ({ NEW: t('notes.sent'), ACKNOWLEDGED: t('note
       </div>
       <div v-if="f.type==='EARLY_PICKUP'">
         <label class="sc-label" for="pb">{{ t('notes.whoCollecting') }}</label>
-        <input id="pb" v-model="f.pickupBy" class="sc-input" placeholder="Leave blank if it is you" />
+        <input id="pb" v-model="f.pickupBy" class="sc-input" :placeholder="t('pnotes.blankIfYou')" />
       </div>
 
       <div>
         <label class="sc-label" for="bd">{{ t('notes.yourNote') }}</label>
         <textarea id="bd" v-model="f.body" rows="3" class="sc-input h-auto py-2"
-                  placeholder="e.g. I will pick Aisyah up at 3pm today for a clinic appointment. Please put her in the red jacket, it is cold." />
+                  :placeholder="t('pnotes.notePlaceholder')" />
       </div>
 
       <button class="sc-btn-primary w-full" :disabled="busy || !f.body.trim() || !f.childId" @click="send">
@@ -99,15 +99,15 @@ const statusWord = computed(() => ({ NEW: t('notes.sent'), ACKNOWLEDGED: t('note
       <ul class="space-y-2">
         <li v-for="m in memos" :key="m.id" class="sc-card p-3" style="border-radius:12px">
           <div class="flex items-center gap-2 flex-wrap mb-1">
-            <span class="sc-chip-honey">{{ m.type.replace('_',' ').toLowerCase() }}</span>
+            <span class="sc-chip-honey">{{ t('memoType.' + m.type) }}</span>
             <span class="text-[13px] font-medium text-sc-n900">{{ m.child.nickname || m.child.full_name }}</span>
-            <span class="text-[12px] text-sc-n500">{{ new Date(m.for_date).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+            <span class="text-[12px] text-sc-n500">{{ new Date(m.for_date).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
             <span :class="statusChip[m.status]" class="ml-auto">{{ statusWord[m.status] }}</span>
           </div>
           <p class="text-[13px] text-sc-n700">{{ m.body }}</p>
-          <p v-if="m.pickup_time" class="text-[13px] text-sc-warning-700 mt-1">Pick-up at {{ m.pickup_time }}{{ m.pickup_by ? ' by ' + m.pickup_by : '' }}</p>
+          <p v-if="m.pickup_time" class="text-[13px] text-sc-warning-700 mt-1">{{ t(m.pickup_by ? 'pnotes.pickupAtBy' : 'pnotes.pickupAt', { time: m.pickup_time, who: m.pickup_by }) }}</p>
           <p v-if="m.staff_reply" class="text-[13px] bg-sc-n50 rounded-md p-2 mt-2">
-            <strong>Centre:</strong> {{ m.staff_reply }}
+            <strong>{{ t('pnotes.centre') }}</strong> {{ m.staff_reply }}
           </p>
         </li>
         <li v-if="!memos?.length" class="sc-card p-6 text-center text-sc-n500 text-[13px]" style="border-radius:12px">

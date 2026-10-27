@@ -1,6 +1,6 @@
 <script setup>
 const { t } = useLang()
-definePageMeta({ title: 'Greetings' })
+definePageMeta({ title: 'nav.greetings' })
 const { user } = useAuth()
 // Every branch's kiosk shows these, so only a super admin changes them.
 const iAmSuper = computed(() => user.value?.role === 'SUPER_ADMIN')

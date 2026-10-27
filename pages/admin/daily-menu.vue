@@ -1,6 +1,6 @@
 <script setup>
 const { t } = useLang()
-definePageMeta({ title: 'Daily Menu' })
+definePageMeta({ title: 'nav.dailyMenu' })
 const { centres, multi: multiBranch } = await useCentres()
 const centreId = ref(centres.value?.length === 1 ? centres.value[0].id : '')
 

@@ -34,7 +34,8 @@ export default defineEventHandler(async (event) => {
   return {
     id: child.id, full_name: child.full_name, nickname: child.nickname,
     mykid_no: full ? maskId(child.mykid_no) : null,
-    dob: child.dob, age: months < 24 ? `${months} months` : `${Math.floor(months / 12)}y ${months % 12}m`,
+    // In months, so the screen can say it in the viewer's language.
+    dob: child.dob, age_months: months,
     gender: child.gender, program: child.program, classroom: child.classroom?.name ?? null,
     // The branch they are enrolled at now. Shown beside the classroom, because a transfer
     // changes both and the classroom name alone does not say where they went.

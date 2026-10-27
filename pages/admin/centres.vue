@@ -1,6 +1,6 @@
 <script setup>
 const { t } = useLang()
-definePageMeta({ title: 'Branches' })
+definePageMeta({ title: 'nav.branches' })
 const { user } = useAuth()
 const isSuperAdmin = computed(() => user.value?.role === 'SUPER_ADMIN')
 
@@ -120,7 +120,7 @@ async function toggleOpen(c) {
         <div class="grid sm:grid-cols-2 gap-3">
           <div>
             <label class="sc-label" for="bn">{{ t('centres.branchName') }}</label>
-            <input id="bn" v-model="f.name" class="sc-input" placeholder="e.g. Wisma Tani (KPKM)" />
+            <input id="bn" v-model="f.name" class="sc-input" :placeholder="t('centres.namePlaceholder')" />
           </div>
           <div>
             <label class="sc-label" for="bc">{{ t('centres.code') }}</label>

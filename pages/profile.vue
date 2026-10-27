@@ -1,8 +1,8 @@
 <script setup>
 const { user, fetchMe } = useAuth()
-definePageMeta({ title: 'My profile', layout: computed(() => useAuth().user.value?.role === 'PARENT' ? 'family' : 'default') })
+definePageMeta({ title: 'account.myProfile', layout: computed(() => useAuth().user.value?.role === 'PARENT' ? 'family' : 'default') })
 const { data: me, refresh } = await useFetch('/api/auth/profile')
-const { t } = useLang()
+const { t, dateLocale } = useLang()
 
 // A parent's home branch is changed by a super admin; the parent asks from here.
 const isParent = computed(() => user.value?.role === 'PARENT')
@@ -51,145 +51,145 @@ async function save() {
   ok.value = ''; err.value = ''; busy.value = true
   try {
     await $fetch('/api/auth/profile', { method: 'PUT', body: { ...f } })
-    ok.value = 'Saved.'
+    ok.value = t('people.saved')
     await Promise.all([refresh(), fetchMe()])
-  } catch (e) { err.value = e?.data?.message || 'Could not save.' }
+  } catch (e) { err.value = e?.data?.message || t('cp.couldNotSave') }
   finally { busy.value = false }
 }
 </script>
 
 <template>
   <div class="space-y-4 max-w-2xl">
-    <h1 class="text-xl font-semibold">My profile</h1>
+    <h1 class="text-xl font-semibold">{{ t('account.myProfile') }}</h1>
     <p v-if="ok" class="sc-card border-sc-success-700 bg-[#E8F5EF] text-sc-success-700 p-3">✓ {{ ok }}</p>
     <p v-if="err" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ err }}</p>
 
     <section class="sc-card p-5 space-y-3">
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="fn">Full name</label>
+          <label class="sc-label" for="fn">{{ t('cp.fullName') }}</label>
           <input id="fn" v-model="f.full_name" class="sc-input" />
         </div>
         <div>
-          <label class="sc-label" for="ph">Phone</label>
+          <label class="sc-label" for="ph">{{ t('common.phone') }}</label>
           <input id="ph" v-model="f.phone" class="sc-input tnum" placeholder="012-345 6789" />
         </div>
       </div>
       <div v-if="me?.role !== 'PARENT'" class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="nn">Nickname</label>
-          <input id="nn" v-model="f.nickname" class="sc-input" placeholder="What you go by day to day" />
-          <p class="sc-hint mt-1">Lets people find you by the name they know, even if it's not your legal name.</p>
+          <label class="sc-label" for="nn">{{ t('cp.nickname') }}</label>
+          <input id="nn" v-model="f.nickname" class="sc-input" :placeholder="t('prof.nicknamePlaceholder')" />
+          <p class="sc-hint mt-1">{{ t('prof.nicknameHint') }}</p>
         </div>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="em">Email</label>
+          <label class="sc-label" for="em">{{ t('common.email') }}</label>
           <input id="em" :value="me?.email" class="sc-input bg-sc-n100" disabled />
-          <p class="sc-hint mt-1">This is your sign-in name. Ask an admin to change it.</p>
+          <p class="sc-hint mt-1">{{ t('prof.emailHint') }}</p>
         </div>
         <div>
-          <label class="sc-label" for="ro">Role</label>
-          <input id="ro" :value="me?.role" class="sc-input bg-sc-n100" disabled />
+          <label class="sc-label" for="ro">{{ t('people.role') }}</label>
+          <input id="ro" :value="me?.role ? t('roleName.' + me.role) : ''" class="sc-input bg-sc-n100" disabled />
         </div>
       </div>
       <button class="sc-btn-primary" :disabled="busy || !f.full_name.trim()" @click="save">
-        {{ busy ? 'Saving…' : 'Save changes' }}
+        {{ busy ? t('common.saving') : t('prof.saveChanges') }}
       </button>
     </section>
 
     <section v-if="me?.role !== 'PARENT'" class="sc-card p-5 space-y-3">
-      <h2 class="font-semibold text-sc-n900 mb-4">Employment details</h2>
+      <h2 class="font-semibold text-sc-n900 mb-4">{{ t('pp.employment') }}</h2>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="sd">Start date</label>
+          <label class="sc-label" for="sd">{{ t('pp.startDate') }}</label>
           <input id="sd" v-model="f.start_date" type="date" class="sc-input" />
         </div>
         <div>
-          <label class="sc-label" for="sn">Staff number</label>
+          <label class="sc-label" for="sn">{{ t('pp.staffNumber') }}</label>
           <input id="sn" v-model="f.staff_number" class="sc-input" />
         </div>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="kn">KWSP / EPF number</label>
+          <label class="sc-label" for="kn">{{ t('prof.kwspNumber') }}</label>
           <input id="kn" v-model="f.kwsp_number" class="sc-input tnum" />
         </div>
         <div>
-          <label class="sc-label" for="tn">Income tax number <span class="text-sc-n400">(optional)</span></label>
+          <label class="sc-label" for="tn">{{ t('prof.taxNumber') }} <span class="text-sc-n400">{{ t('prof.optional') }}</span></label>
           <input id="tn" v-model="f.income_tax_number" class="sc-input tnum" />
         </div>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="bn">Bank</label>
+          <label class="sc-label" for="bn">{{ t('fees.bank') }}</label>
           <input id="bn" v-model="f.bank_name" class="sc-input" list="bank-list" />
           <datalist id="bank-list">
             <option v-for="b in banks" :key="b" :value="b" />
           </datalist>
         </div>
         <div>
-          <label class="sc-label" for="ba">Bank account number</label>
+          <label class="sc-label" for="ba">{{ t('prof.bankAccount') }}</label>
           <input id="ba" v-model="f.bank_account_number" class="sc-input tnum" />
         </div>
       </div>
       <div>
         <label class="flex items-center gap-2 cursor-pointer">
           <input v-model="f.has_kap_certificate" type="checkbox" class="w-4 h-4" />
-          <span class="sc-label mb-0">I have a KAP certificate</span>
+          <span class="sc-label mb-0">{{ t('prof.kapCertificate') }}</span>
         </label>
       </div>
     </section>
 
     <section v-if="me?.role !== 'PARENT'" class="sc-card p-5 space-y-4">
-      <h2 class="font-semibold text-sc-n900 mb-3">Emergency contact – Spouse</h2>
+      <h2 class="font-semibold text-sc-n900 mb-3">{{ t('pp.spouseEmergency') }}</h2>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="spn">Name</label>
+          <label class="sc-label" for="spn">{{ t('common.name') }}</label>
           <input id="spn" v-model="f.spouse_name" class="sc-input" />
         </div>
         <div>
-          <label class="sc-label" for="spp">Phone</label>
+          <label class="sc-label" for="spp">{{ t('common.phone') }}</label>
           <input id="spp" v-model="f.spouse_phone" class="sc-input tnum" />
         </div>
       </div>
       <div>
-        <label class="sc-label" for="spr">Relationship</label>
-        <input id="spr" v-model="f.spouse_relationship" class="sc-input" placeholder="e.g. Spouse" />
+        <label class="sc-label" for="spr">{{ t('cp.relationship') }}</label>
+        <input id="spr" v-model="f.spouse_relationship" class="sc-input" :placeholder="t('prof.spousePlaceholder')" />
       </div>
     </section>
 
     <section v-if="me?.role !== 'PARENT'" class="sc-card p-5 space-y-4">
-      <h2 class="font-semibold text-sc-n900 mb-3">Emergency contact – Guardian</h2>
+      <h2 class="font-semibold text-sc-n900 mb-3">{{ t('pp.guardianEmergency') }}</h2>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="gn">Name</label>
+          <label class="sc-label" for="gn">{{ t('common.name') }}</label>
           <input id="gn" v-model="f.guardian_name" class="sc-input" />
         </div>
         <div>
-          <label class="sc-label" for="gp">Phone</label>
+          <label class="sc-label" for="gp">{{ t('common.phone') }}</label>
           <input id="gp" v-model="f.guardian_phone" class="sc-input tnum" />
         </div>
       </div>
       <div>
-        <label class="sc-label" for="gr">Relationship</label>
-        <input id="gr" v-model="f.guardian_relationship" class="sc-input" placeholder="e.g. Parent, Sibling" />
+        <label class="sc-label" for="gr">{{ t('cp.relationship') }}</label>
+        <input id="gr" v-model="f.guardian_relationship" class="sc-input" :placeholder="t('prof.guardianPlaceholder')" />
       </div>
     </section>
 
     <section v-if="me?.classrooms?.length" class="sc-card p-5">
-      <h2 class="font-semibold mb-2">My classrooms</h2>
+      <h2 class="font-semibold mb-2">{{ t('prof.myClassrooms') }}</h2>
       <div class="flex flex-wrap gap-2">
         <span v-for="c in me.classrooms" :key="c" class="sc-chip-honey">{{ c }}</span>
       </div>
     </section>
 
     <section v-if="me?.children?.length" class="sc-card p-5">
-      <h2 class="font-semibold mb-2">My children</h2>
+      <h2 class="font-semibold mb-2">{{ t('prof.myChildren') }}</h2>
       <ul class="space-y-1">
         <li v-for="c in me.children" :key="c.id" class="text-[13px]">
           <strong class="text-sc-n900">{{ c.name }}</strong>
-          <span class="text-sc-n500"> — you are their {{ c.relationship.toLowerCase() }}</span>
+          <span class="text-sc-n500">{{ t('prof.youAreTheir', { rel: t('rel.' + c.relationship) }) }}</span>
         </li>
       </ul>
     </section>
@@ -221,9 +221,9 @@ async function save() {
     </section>
 
     <section class="sc-card p-5">
-      <h2 class="font-semibold mb-1">Security</h2>
-      <p class="sc-hint mb-3">Last signed in {{ me?.last_login_at ? new Date(me.last_login_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) : '—' }}</p>
-      <NuxtLink to="/change-password" class="sc-btn-secondary">Change my password</NuxtLink>
+      <h2 class="font-semibold mb-1">{{ t('prof.security') }}</h2>
+      <p class="sc-hint mb-3">{{ t('pp.lastSignedIn') }} {{ me?.last_login_at ? new Date(me.last_login_at).toLocaleString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) : '—' }}</p>
+      <NuxtLink to="/change-password" class="sc-btn-secondary">{{ t('prof.changePassword') }}</NuxtLink>
     </section>
   </div>
 </template>

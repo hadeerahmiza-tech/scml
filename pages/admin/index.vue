@@ -1,13 +1,13 @@
 <script setup>
-definePageMeta({ title: 'Dashboard' })
+definePageMeta({ title: 'nav.dashboard' })
 const { user } = useAuth()
-const { t } = useLang()
+const { t, dateLocale } = useLang()
 const { data: s } = await useFetch('/api/admin/stats')
 const { data: news } = await useFetch('/api/announcements')
 const { data: menu } = await useFetch('/api/daily-menu')
 const { data: audit } = await useFetch('/api/admin/audit', { query: { limit: 8 } })
 const { data: memos } = await useFetch('/api/staff/memos', { query: { status: 'NEW' } })
-const money = (n) => 'RM ' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const money = (n) => 'RM ' + Number(n || 0).toLocaleString(dateLocale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTERNOON_SNACK: '🍪', DINNER: '🌙' }
 const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
 const h = computed(() => s.value?.headline || {})
@@ -19,7 +19,7 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
     <div>
       <h1 class="text-xl font-semibold">{{ t('dashboard.centreOverview') }}</h1>
       <p class="text-[13px] text-sc-n700">{{ t('common.signedInAs') }} {{ user?.full_name }}</p>
-      <p class="sc-hint">{{ new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Kuala_Lumpur' }) }}</p>
+      <p class="sc-hint">{{ new Date().toLocaleDateString(dateLocale, { weekday:'long', day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Kuala_Lumpur' }) }}</p>
     </div>
 
     <div v-if="banner" class="sc-card p-4 flex items-start gap-3"
@@ -29,26 +29,26 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
         <div class="font-semibold text-sc-n900">{{ banner.title }}</div>
         <p class="text-[13px] text-sc-n700 mt-0.5">{{ banner.body }}</p>
       </div>
-      <NuxtLink to="/admin/announcements" class="sc-btn-secondary h-8 ml-auto shrink-0">Newsletter</NuxtLink>
+      <NuxtLink to="/admin/announcements" class="sc-btn-secondary h-8 ml-auto shrink-0">{{ t('nav.newsletter') }}</NuxtLink>
     </div>
 
     <!-- things that need a person -->
     <div v-if="h.fever || h.needTemp || h.newMemos || h.pendingPayments" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
       <NuxtLink v-if="h.fever" to="/staff/attendance" class="sc-card p-3 border-sc-danger-700 bg-[#FCEAE7]">
-        <div class="sc-chip-danger mb-1">⚠ Fever today</div>
-        <div class="text-[13px] text-sc-danger-700">{{ h.fever }} child(ren) at or above the threshold</div>
+        <div class="sc-chip-danger mb-1">⚠ {{ t('dash.feverToday') }}</div>
+        <div class="text-[13px] text-sc-danger-700">{{ t('dash.feverCount', { n: h.fever }) }}</div>
       </NuxtLink>
       <NuxtLink v-if="h.needTemp" to="/kiosk" class="sc-card p-3 border-sc-warning-700 bg-sc-honey-100">
-        <div class="sc-chip-warning mb-1">Temperature missing</div>
-        <div class="text-[13px] text-sc-warning-700">{{ h.needTemp }} check-in(s) incomplete</div>
+        <div class="sc-chip-warning mb-1">{{ t('dash.tempMissing') }}</div>
+        <div class="text-[13px] text-sc-warning-700">{{ t('dash.checkinsIncomplete', { n: h.needTemp }) }}</div>
       </NuxtLink>
       <NuxtLink v-if="h.newMemos" to="/staff/memos" class="sc-card p-3 border-sc-info">
-        <div class="sc-chip-info mb-1">Parent notes</div>
-        <div class="text-[13px] text-sc-info-700">{{ h.newMemos }} note(s) not yet acknowledged</div>
+        <div class="sc-chip-info mb-1">{{ t('nav.parentNotes') }}</div>
+        <div class="text-[13px] text-sc-info-700">{{ t('dash.notesUnacked', { n: h.newMemos }) }}</div>
       </NuxtLink>
       <NuxtLink v-if="h.pendingPayments" to="/admin/payments" class="sc-card p-3 border-sc-warning-700">
-        <div class="sc-chip-warning mb-1">Payments</div>
-        <div class="text-[13px] text-sc-warning-700">{{ h.pendingPayments }} waiting to be verified</div>
+        <div class="sc-chip-warning mb-1">{{ t('nav.payments') }}</div>
+        <div class="text-[13px] text-sc-warning-700">{{ t('dash.paymentsWaiting', { n: h.pendingPayments }) }}</div>
       </NuxtLink>
     </div>
 
@@ -57,22 +57,22 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
       <div class="sc-card p-4">
         <div class="text-[13px] text-sc-n500">{{ t('dashboard.childrenEnrolled') }}</div>
         <div class="text-3xl font-semibold mt-1">{{ h.children }}</div>
-        <div class="text-[12px] text-sc-n500 mt-1">{{ h.classrooms }} classrooms</div>
+        <div class="text-[12px] text-sc-n500 mt-1">{{ t('dash.nClassrooms', { n: h.classrooms }) }}</div>
       </div>
       <div class="sc-card p-4">
         <div class="text-[13px] text-sc-n500">{{ t('dashboard.inToday') }}</div>
         <div class="text-3xl font-semibold mt-1 text-sc-success-700">{{ h.present }}</div>
-        <div class="text-[12px] text-sc-n500 mt-1">{{ h.out }} gone home · {{ h.absent }} absent · {{ h.notArrived }} not arrived</div>
+        <div class="text-[12px] text-sc-n500 mt-1">{{ t('dash.todayBreakdown', { out: h.out, absent: h.absent, notIn: h.notArrived }) }}</div>
       </div>
       <div class="sc-card p-4">
         <div class="text-[13px] text-sc-n500">{{ t('dashboard.people') }}</div>
         <div class="text-3xl font-semibold mt-1">{{ h.staff }}</div>
-        <div class="text-[12px] text-sc-n500 mt-1">staff · {{ h.parents }} parent accounts</div>
+        <div class="text-[12px] text-sc-n500 mt-1">{{ t('dash.staffParents', { n: h.parents }) }}</div>
       </div>
       <div v-if="s?.finance" class="sc-card p-4">
         <div class="text-[13px] text-sc-n500">{{ t('dashboard.outstandingFees') }}</div>
         <div class="text-3xl font-semibold mt-1 tnum" :class="s.finance.outstanding > 0 ? 'text-sc-warning-700' : ''">{{ money(s.finance.outstanding) }}</div>
-        <div class="text-[12px] text-sc-n500 mt-1">{{ money(s.finance.collected) }} collected of {{ money(s.finance.billed) }}</div>
+        <div class="text-[12px] text-sc-n500 mt-1">{{ t('dash.collectedOf', { collected: money(s.finance.collected), billed: money(s.finance.billed) }) }}</div>
       </div>
     </div>
 
@@ -100,8 +100,8 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
         </div>
         <Sparkbars :data="s?.trend || []" :height="80" />
         <div class="flex justify-between text-[11px] text-sc-n500 mt-1">
-          <span>{{ s?.trend?.[0] ? new Date(s.trend[0].date).toLocaleDateString('en-GB',{day:'2-digit',month:'short', timeZone:'Asia/Kuala_Lumpur' }) : '' }}</span>
-          <span>today</span>
+          <span>{{ s?.trend?.[0] ? new Date(s.trend[0].date).toLocaleDateString(dateLocale,{day:'2-digit',month:'short', timeZone:'Asia/Kuala_Lumpur' }) : '' }}</span>
+          <span>{{ t('common.today').toLowerCase() }}</span>
         </div>
       </section>
 
@@ -172,9 +172,9 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
         <li v-for="a in audit?.rows" :key="a.id" class="px-4 py-2.5 flex items-center gap-3">
           <span :class="{ 'sc-chip-danger': a.severity==='CRITICAL', 'sc-chip-warning': a.severity==='WARNING',
                           'sc-chip-neutral': a.severity==='NOTICE', 'sc-chip-info': a.severity==='INFO' }">{{ a.severity.toLowerCase() }}</span>
-          <span class="text-[13px] text-sc-n900">{{ a.action.replaceAll('_',' ').toLowerCase() }}</span>
+          <span class="text-[13px] text-sc-n900">{{ t('auditAction.' + a.action) === a.action ? a.action.replaceAll('_', ' ').toLowerCase() : t('auditAction.' + a.action) }}</span>
           <span class="text-[12px] text-sc-n500 truncate">{{ a.entity_label || a.entity }}</span>
-          <span class="text-[12px] text-sc-n500 ml-auto shrink-0">{{ a.actor_name }} · {{ new Date(a.created_at).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+          <span class="text-[12px] text-sc-n500 ml-auto shrink-0">{{ a.actor_name }} · {{ new Date(a.created_at).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
         </li>
       </ul>
     </section>

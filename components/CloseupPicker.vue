@@ -17,7 +17,7 @@ const { t: tt } = useLang()
       <div v-for="(file, i) in files" :key="i" class="relative">
         <img :src="preview(file)" alt="" class="w-10 h-10 object-cover rounded border border-sc-n200" />
         <button type="button" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-sc-danger-700 text-white
-                       text-[10px] grid place-items-center" title="Remove photo" @click="$emit('drop', i)">×</button>
+                       text-[10px] grid place-items-center" :title="tt('act.removePhoto')" @click="$emit('drop', i)">×</button>
       </div>
       <label v-if="files.length < max" class="sc-btn-ghost h-7 text-[12px] cursor-pointer">
         📷 {{ tt('activities.closeup') }} ({{ files.length }}/{{ max }})

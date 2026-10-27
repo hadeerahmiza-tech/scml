@@ -1,6 +1,6 @@
 <script setup>
-const { t } = useLang()
-definePageMeta({ title: 'Registrations' })
+const { t, dateLocale } = useLang()
+definePageMeta({ title: 'nav.registrations' })
 const { data: rows, refresh } = await useFetch('/api/admin/approvals')
 const { data: rooms } = await useFetch('/api/admin/classes')
 const pick = reactive({}); const busy = ref(null); const rejecting = ref(null); const reason = ref(''); const msg = ref('')
@@ -18,22 +18,22 @@ const suggestion = (c) => (rooms.value || []).find(r => r.program === bandFor(c.
               || (rooms.value || []).find(r => r.program === bandFor(c.ageMonths))
 watchEffect(() => { (rows.value || []).forEach(c => { if (!pick[c.id]) pick[c.id] = suggestion(c)?.id || '' }) })
 
-const ageWord = (m) => m < 24 ? `${m}m` : `${Math.floor(m/12)}y ${m%12}m`
+const ageWord = (m) => m < 24 ? t('cp.ageMonthsShort', { n: m }) : t('cp.ageYearsMonths', { y: Math.floor(m / 12), m: m % 12 })
 
 async function approve(c) {
   busy.value = c.id
   try {
     const r = await $fetch('/api/admin/approvals', { method:'POST', body:{ id:c.id, approve:true, classroomId: pick[c.id] } })
-    msg.value = `${c.full_name} enrolled into ${r.classroom}. The parent has been told.`
+    msg.value = t('appr.enrolled', { name: c.full_name, room: r.classroom })
     await refresh()
-  } catch(e){ msg.value = e?.data?.message || 'Could not enrol.' }
+  } catch(e){ msg.value = e?.data?.message || t('appr.couldNotEnrol') }
   finally { busy.value = null }
 }
 async function reject(c) {
   busy.value = c.id
   try {
     await $fetch('/api/admin/approvals', { method:'POST', body:{ id:c.id, approve:false, reason: reason.value } })
-    msg.value = 'Registration declined and the parent has been told why.'
+    msg.value = t('appr.declined')
     rejecting.value = null; reason.value = ''
     await refresh()
   } finally { busy.value = null }
@@ -61,8 +61,8 @@ async function reject(c) {
             <span v-if="c.allergies" class="sc-chip-danger">⚠ {{ c.allergies }}</span>
           </div>
           <div class="text-[13px] text-sc-n500">
-            {{ ageWord(c.ageMonths) }} old · born {{ new Date(c.dob).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }} ·
-            {{ c.gender.toLowerCase() }} · MyKid {{ c.mykid_no }}
+            {{ t('appr.ageBorn', { age: ageWord(c.ageMonths), date: new Date(c.dob).toLocaleDateString(dateLocale, { timeZone: 'Asia/Kuala_Lumpur' }) }) }} ·
+            {{ t(c.gender === 'MALE' ? 'cp.male' : 'cp.female') }} · MyKid {{ c.mykid_no }}
           </div>
           <div class="text-[13px] text-sc-n700 mt-1">
             {{ t('approvals.submittedBy') }} <strong>{{ c.submitted_by?.full_name }}</strong> ({{ c.submitted_by?.email }})

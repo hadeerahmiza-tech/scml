@@ -1,6 +1,6 @@
 <script setup>
-const { t } = useLang()
-definePageMeta({ title: 'Incidents' })
+const { t, dateLocale } = useLang()
+definePageMeta({ title: 'nav.incidents' })
 const { user } = useAuth()
 const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
 const { data: rooms } = await useFetch('/api/admin/classes')
@@ -27,7 +27,7 @@ const typeLabel = computed(() => ({
 }))
 const sev = { MINOR:'sc-chip-neutral', MODERATE:'sc-chip-warning', SERIOUS:'sc-chip-danger' }
 async function removeIncident(id) {
-  if (!confirm('Delete this incident record?')) return
+  if (!confirm(t('sinc.deleteConfirm'))) return
   await $fetch('/api/admin/incidents/delete', { method: 'POST', body: { id } })
   await refresh()
 }
@@ -40,11 +40,11 @@ async function save() {
   err.value=''; ok.value=''; busy.value=true
   try {
     await $fetch('/api/staff/incidents', { method:'POST', body:{ ...f, parties: f.parties.filter(p=>p.childId) } })
-    ok.value = 'Incident recorded and the families have been notified.'
+    ok.value = t('sinc.recorded')
     Object.assign(f, { description:'', action_taken:'', location:'', firstAid:false, parties:[] })
     addParty(); addParty(); show.value = false
     await refresh()
-  } catch(e){ err.value = e?.data?.message || 'Could not save.' }
+  } catch(e){ err.value = e?.data?.message || t('cp.couldNotSave') }
   finally { busy.value=false }
 }
 const multi = computed(() => f.parties.filter(p => p.childId).length > 1)
@@ -110,7 +110,7 @@ const notIn = (childId) => childId && !(presentIds.value || []).includes(Number(
           </div>
           <div class="sm:col-span-3">
             <label class="sc-label">{{ t('incidents.injury') }}</label>
-            <input v-model="p.injury" class="sc-input" placeholder="e.g. red mark on left arm" />
+            <input v-model="p.injury" class="sc-input" :placeholder="t('sinc.injuryPlaceholder')" />
           </div>
           <div class="sm:col-span-2 flex items-center gap-2 pb-2">
             <label class="flex items-center gap-1.5 text-[12px]">
@@ -120,14 +120,14 @@ const notIn = (childId) => childId && !(presentIds.value || []).includes(Number(
           </div>
         </div>
         <p v-if="multi" class="sc-hint">
-          Each family sees their own child named. A child whose <strong>Reveal name</strong> is off appears to the other family as "another child" — so do not write that child's name in the description below.
+          {{ t('incidents.anonymityNote') }}
         </p>
       </div>
 
       <div>
         <label class="sc-label" for="de">{{ t('incidents.whatHappened') }}</label>
         <textarea id="de" v-model="f.description" rows="3" class="sc-input h-auto py-2"
-                  placeholder="Both families read this. Say &quot;the other child&quot; rather than a name unless that name is revealed." />
+                  :placeholder="t('incidents.whatHappenedHint')" />
       </div>
       <div>
         <label class="sc-label" for="ac">{{ t('incidents.actionTaken') }}</label>
@@ -146,19 +146,19 @@ const notIn = (childId) => childId && !(presentIds.value || []).includes(Number(
     <div class="space-y-3">
       <article v-for="i in incidents" :key="i.id" class="sc-card p-4">
         <div class="flex items-center gap-2 flex-wrap mb-2">
-          <span :class="sev[i.severity]">{{ i.severity.toLowerCase() }}</span>
+          <span :class="sev[i.severity]">{{ t('incSeverity.' + i.severity) }}</span>
           <strong class="text-sc-n900">{{ typeLabel[i.type] }}</strong>
           <span v-if="i.first_aid" class="sc-chip-warning">{{ t('incidents.firstAid') }}</span>
           <span v-if="i.classroom" class="sc-chip-honey">{{ i.classroom }}</span>
-          <span class="text-[12px] text-sc-n500 ml-auto tnum">{{ new Date(i.happened_at).toLocaleString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
-          <button v-if="isAdmin" class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" title="Delete" @click="removeIncident(i.id)">✕</button>
+          <span class="text-[12px] text-sc-n500 ml-auto tnum">{{ new Date(i.happened_at).toLocaleString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</span>
+          <button v-if="isAdmin" class="sc-btn-ghost h-7 w-7 px-0 text-sc-danger-700" :title="t('greetings.delete')" @click="removeIncident(i.id)">✕</button>
         </div>
         <p class="text-sc-n700 text-[14px]">{{ i.description }}</p>
         <p v-if="i.action_taken" class="text-[13px] text-sc-n500 mt-1"><strong>{{ t('incidents.action') }}:</strong> {{ i.action_taken }}</p>
         <ul class="flex flex-wrap gap-2 mt-2">
           <li v-for="(p, j) in i.parties" :key="j" class="sc-chip-neutral">
-            {{ p.nickname || p.child }} · {{ p.role.toLowerCase() }}
-            <span v-if="!p.reveal" title="Other families see this child as &quot;another child&quot;">🔒</span>
+            {{ p.nickname || p.child }} · {{ t('partyRole.' + p.role) }}
+            <span v-if="!p.reveal" :title="t('sinc.hiddenTitle')">🔒</span>
             <span v-if="p.acknowledged" class="text-sc-success-700">✓ {{ t('incidents.seen') }}</span>
           </li>
         </ul>

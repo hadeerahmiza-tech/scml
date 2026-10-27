@@ -1,7 +1,7 @@
 <script setup>
 definePageMeta({ layout: 'kiosk' })
 const cfg = useRuntimeConfig().public
-const { t: tt } = useLang()
+const { t: tt, dateLocale } = useLang()
 const { data: publicSettings } = await usePublicSettings()
 const { data: rooms } = await useFetch('/api/staff/classrooms')
 const { data: devices, refresh: refreshDevices } = await useFetch('/api/kiosk/devices')
@@ -150,10 +150,10 @@ async function checkIn() {
     const r = await $fetch('/api/staff/checkin', { method: 'POST', body: { childId: selected.value.id, celsius: temp.value || null } })
     if (r.temperature) showGreeting({ ...r.temperature, child: { display_name: selected.value.nickname } })
     say(r.temperature?.is_fever
-      ? `FEVER — ${selected.value.nickname} recorded ${r.temperature.celsius} °C. Contact the parent.`
-      : `${selected.value.nickname} checked in.`, r.temperature?.is_fever ? 'fever' : 'ok')
+      ? tt('kiosk.feverChild', { name: selected.value.nickname, c: r.temperature.celsius })
+      : tt('kiosk.checkedIn', { name: selected.value.nickname }), r.temperature?.is_fever ? 'fever' : 'ok')
     selected.value = null; await refresh()
-  } catch (e) { say(e?.data?.message || 'Could not check in.', 'err') }
+  } catch (e) { say(e?.data?.message || tt('kiosk.couldNotCheckIn'), 'err') }
   finally { busy.value = false }
 }
 /**
@@ -226,9 +226,9 @@ async function addTemp() {
   try {
     const r = await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: selected.value.attendance_id, celsius: temp.value } })
     showGreeting({ ...r, child: selected.value })
-    say(r.is_fever ? `FEVER — ${r.celsius} °C recorded.` : `Temperature ${r.celsius} °C recorded.`, r.is_fever ? 'fever' : 'ok')
+    say(r.is_fever ? tt('kiosk.feverRecorded', { c: r.celsius }) : tt('kiosk.tempRecorded', { c: r.celsius }), r.is_fever ? 'fever' : 'ok')
     selected.value = null; await refresh()
-  } catch (e) { say(e?.data?.message || 'Could not save.', 'err') }
+  } catch (e) { say(e?.data?.message || tt('kiosk.couldNotSave'), 'err') }
   finally { busy.value = false }
 }
 /** The reading a child left without, taken in the going-home popup; it stays open. */
@@ -237,27 +237,27 @@ async function saveTempBeforeLeaving() {
   try {
     const r = await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: selected.value.attendance_id, celsius: temp.value } })
     selected.value = { ...selected.value, state: 'IN', temperature: r.celsius, is_fever: r.is_fever }
-    if (r.is_fever) say(`FEVER — ${r.celsius} °C recorded.`, 'fever')
+    if (r.is_fever) say(tt('kiosk.feverRecorded', { c: r.celsius }), 'fever')
     temp.value = ''
   } catch (e) { say(e?.data?.message || tt('kiosk.couldNotSave'), 'err') }
   finally { busy.value = false }
 }
 async function checkOut() {
   const who = pickupResolved.value
-  if (!who) return say('Record who is collecting the child.', 'err')
+  if (!who) return say(tt('kiosk.recordCollector'), 'err')
   busy.value = true
   try {
     await $fetch('/api/staff/checkout', { method: 'POST', body: { childId: selected.value.id, pickedUpBy: who } })
-    say(`${selected.value.nickname} checked out with ${who}.`)
+    say(tt('kiosk.checkedOutWith', { name: selected.value.nickname, who }))
     selected.value = null; await refresh()
-  } catch (e) { say(e?.data?.message || 'Could not check out.', 'err') }
+  } catch (e) { say(e?.data?.message || tt('kiosk.couldNotCheckOut'), 'err') }
   finally { busy.value = false }
 }
 async function markAbsent(reason) {
   busy.value = true
   try {
     await $fetch('/api/staff/absent', { method: 'POST', body: { childId: selected.value.id, reason } })
-    say(`${selected.value.nickname} marked absent (${reason}).`)
+    say(tt('kiosk.markedAbsent', { name: selected.value.nickname, reason: tt(reason === 'sick' ? 'kiosk.absentSick' : 'kiosk.leave') }))
     selected.value = null; await refresh()
   } finally { busy.value = false }
 }
@@ -267,10 +267,10 @@ async function simulate(action, body = {}) {
     const r = await $fetch('/api/kiosk/simulate', { method: 'POST', body: { action, ...body } })
     if (r.result === 'STAFF_NEED_TEMP') lastCheckId.value = r.checkId
     if (r.result === 'STAFF_CHECKED') lastCheckId.value = null
-    say(`Simulated ${action}: ${r.result || 'ok'}`)
+    say(tt('kiosk.simulated', { action, result: r.result || 'ok' }))
     showGreeting(r)
     await refresh(); await refreshDevices()
-  } catch (e) { say(e?.data?.message || 'Simulator failed.', 'err') }
+  } catch (e) { say(e?.data?.message || tt('kiosk.simulatorFailed'), 'err') }
 }
 </script>
 
@@ -288,17 +288,17 @@ async function simulate(action, body = {}) {
         <option v-if="hasUnplaced" value="none">{{ tt('kiosk.noClassroom') }}</option>
       </select>
       <div class="ml-auto flex items-center gap-3 text-[13px]">
-        <span v-if="noDevice" class="sc-chip-neutral">○ Manual check-in</span>
+        <span v-if="noDevice" class="sc-chip-neutral">○ {{ tt('kiosk.manualCheckIn') }}</span>
         <span v-else :class="online ? 'sc-chip-success' : 'sc-chip-warning'">
           {{ online ? '● ' + tt('attendance.readerOnline') : '○ ' + tt('attendance.readerOffline') }}
         </span>
-        <NuxtLink to="/admin" class="sc-btn-secondary h-9">Exit kiosk</NuxtLink>
+        <NuxtLink to="/admin" class="sc-btn-secondary h-9">{{ tt('kiosk.exit') }}</NuxtLink>
         <AccountMenu />
       </div>
     </header>
 
     <div v-if="!online && !noDevice" class="bg-sc-honey-100 text-sc-warning-700 px-6 py-2 text-[13px] border-b border-sc-n200">
-      The card reader is not responding. Tap a child below to check them in by hand — records are saved exactly the same way.
+      {{ tt('kiosk.readerDown') }}
     </div>
 
     <div v-if="toast" class="px-6 pt-4">
@@ -335,26 +335,26 @@ async function simulate(action, body = {}) {
 
       <!-- Path C: development simulator, clearly marked as not the real thing -->
       <section v-if="cfg.deviceSimulator" class="rounded-lg border-2 border-dashed border-sc-n300 p-4 bg-white">
-        <h2 class="font-semibold text-sc-n700 mb-1">Test panel — stands in for the Arduino</h2>
-        <p class="sc-hint mb-3">Development only. These buttons call the same endpoints the reader will. Rows they create are tagged <code>SIMULATED</code>.</p>
+        <h2 class="font-semibold text-sc-n700 mb-1">{{ tt('kiosk.testPanel') }}</h2>
+        <p class="sc-hint mb-3">{{ tt('kiosk.testPanelHint') }} <code>SIMULATED</code>.</p>
         <div class="flex flex-wrap gap-2 items-end">
           <div>
-            <label class="sc-label" for="u">Card UID</label>
+            <label class="sc-label" for="u">{{ tt('kiosk.cardUid') }}</label>
             <select id="u" v-model="simUid" class="sc-input w-56">
-              <option value="">Unknown card</option>
+              <option value="">{{ tt('kiosk.unknownCard') }}</option>
               <option v-for="c in board.filter(c=>c.nfc_uid)" :key="'c'+c.id" :value="c.nfc_uid">{{ c.nickname }} — {{ c.nfc_uid }}</option>
               <option v-for="u in staffWithCards" :key="'u'+u.id" :value="u.nfc_uid">👤 {{ u.full_name }} — {{ u.nfc_uid }}</option>
             </select>
           </div>
-          <button class="sc-btn-secondary" @click="simulate('scan', { uid: simUid })">Simulate NFC tap</button>
+          <button class="sc-btn-secondary" @click="simulate('scan', { uid: simUid })">{{ tt('kiosk.simulateTap') }}</button>
           <div>
-            <label class="sc-label" for="t">Sensor °C</label>
+            <label class="sc-label" for="t">{{ tt('kiosk.sensorC') }}</label>
             <input id="t" v-model="simTemp" class="sc-input w-24" />
           </div>
-          <button class="sc-btn-secondary" @click="simulate('temperature', { uid: simUid, celsius: simTemp })">Send temperature</button>
-          <button class="sc-btn-secondary" @click="simulate('temperature', { uid: simUid, celsius: 38.1 })">Send fever (38.1)</button>
-          <button class="sc-btn-secondary" @click="simulate('heartbeat', { celsius: 'offline' })">Take reader offline</button>
-          <button class="sc-btn-secondary" @click="simulate('heartbeat')">Bring reader online</button>
+          <button class="sc-btn-secondary" @click="simulate('temperature', { uid: simUid, celsius: simTemp })">{{ tt('kiosk.sendTemp') }}</button>
+          <button class="sc-btn-secondary" @click="simulate('temperature', { uid: simUid, celsius: 38.1 })">{{ tt('kiosk.sendFever') }}</button>
+          <button class="sc-btn-secondary" @click="simulate('heartbeat', { celsius: 'offline' })">{{ tt('kiosk.readerOffline') }}</button>
+          <button class="sc-btn-secondary" @click="simulate('heartbeat')">{{ tt('kiosk.readerOnline') }}</button>
         </div>
       </section>
     </main>
@@ -366,12 +366,12 @@ async function simulate(action, body = {}) {
              :class="greeting.isFever ? 'border-sc-danger-700 bg-[#FCEAE7]' : 'border-sc-orange bg-sc-orange-50'">
           <div class="text-4xl mb-2">{{ greeting.isFever ? '🌡️' : greeting.birthday ? '🎂' : '👋' }}</div>
           <template v-if="greeting.isFever">
-            <div class="font-brand text-2xl text-sc-danger-700 mb-1">{{ greeting.name }}, please see a teacher</div>
-            <p class="text-sc-danger-700">Temperature {{ greeting.celsius }}°C — above the fever threshold.</p>
+            <div class="font-brand text-2xl text-sc-danger-700 mb-1">{{ tt('kiosk.seeTeacher', { name: greeting.name }) }}</div>
+            <p class="text-sc-danger-700">{{ tt('kiosk.aboveThreshold', { c: greeting.celsius }) }}</p>
           </template>
           <template v-else>
             <div class="font-brand text-2xl text-sc-ink">{{ greeting.text }}</div>
-            <p v-if="greeting.celsius" class="text-sc-warning-700 mt-2 tnum">Temperature: {{ greeting.celsius }}°C</p>
+            <p v-if="greeting.celsius" class="text-sc-warning-700 mt-2 tnum">{{ tt('kiosk.temperatureIs', { c: greeting.celsius }) }}</p>
           </template>
         </div>
       </div>
@@ -388,27 +388,27 @@ async function simulate(action, body = {}) {
             <p class="sc-hint">{{ selected.classroom }} · {{ stateWord[selected.state] }}</p>
           </div>
         </div>
-        <p v-if="selected.allergies" class="sc-chip-danger w-full justify-start">⚠ Allergy: {{ selected.allergies }}</p>
+        <p v-if="selected.allergies" class="sc-chip-danger w-full justify-start">⚠ {{ tt('children.allergyWarning') }} {{ selected.allergies }}</p>
 
         <template v-if="selected.state==='NOT_IN' || selected.state==='ABSENT'">
           <div>
-            <label class="sc-label" for="tp">Temperature °C</label>
+            <label class="sc-label" for="tp">{{ tt('kiosk.temperatureC') }}</label>
             <input id="tp" v-model="temp" inputmode="decimal" class="sc-input text-2xl h-14 tnum" placeholder="36.6" />
-            <p class="sc-hint mt-1">Required to complete a check-in.</p>
+            <p class="sc-hint mt-1">{{ tt('kiosk.tempRequired') }}</p>
           </div>
           <div class="flex gap-2">
-            <button class="sc-btn-primary flex-1 h-12" :disabled="busy || !temp" @click="checkIn">Check in</button>
-            <button class="sc-btn-secondary" :disabled="busy" @click="markAbsent('sick')">Absent — sick</button>
-            <button class="sc-btn-secondary" :disabled="busy" @click="markAbsent('leave')">Leave</button>
+            <button class="sc-btn-primary flex-1 h-12" :disabled="busy || !temp" @click="checkIn">{{ tt('attendance.checkIn') }}</button>
+            <button class="sc-btn-secondary" :disabled="busy" @click="markAbsent('sick')">{{ tt('kiosk.absentSick') }}</button>
+            <button class="sc-btn-secondary" :disabled="busy" @click="markAbsent('leave')">{{ tt('kiosk.leave') }}</button>
           </div>
         </template>
 
         <template v-else-if="selected.state==='NEED_TEMP' && !isWaiting(selected)">
           <div>
-            <label class="sc-label" for="tp2">Temperature °C</label>
+            <label class="sc-label" for="tp2">{{ tt('kiosk.temperatureC') }}</label>
             <input id="tp2" v-model="temp" inputmode="decimal" class="sc-input text-2xl h-14 tnum" placeholder="36.6" />
           </div>
-          <button class="sc-btn-primary w-full h-12" :disabled="busy || !temp" @click="addTemp">Save temperature</button>
+          <button class="sc-btn-primary w-full h-12" :disabled="busy || !temp" @click="addTemp">{{ tt('kiosk.saveTemp') }}</button>
         </template>
 
         <template v-else-if="selected.state==='IN' || isWaiting(selected)">
@@ -423,37 +423,38 @@ async function simulate(action, body = {}) {
             </div>
           </div>
           <div>
-            <label class="sc-label" for="pu">Collected by</label>
-            <div v-if="pickupLoading" class="text-[13px] text-sc-n500 py-2">Loading…</div>
+            <label class="sc-label" for="pu">{{ tt('cp.collectedBy') }}</label>
+            <div v-if="pickupLoading" class="text-[13px] text-sc-n500 py-2">{{ tt('common.loading') }}</div>
             <template v-else>
               <div v-if="pickupPeople.length" class="flex flex-wrap gap-2 mb-2">
                 <button v-for="p in pickupPeople" :key="p.name" type="button"
                         class="px-4 py-2 rounded-lg border text-sm font-medium transition-colors"
                         :class="pickup === p.name ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'bg-white border-sc-n300 text-sc-n700 hover:border-sc-n400'"
                         @click="pickup = pickup === p.name ? '' : p.name; pickupOther = ''">
-                  {{ p.name }}<span class="font-normal text-[12px] ml-1 opacity-60">{{ p.relationship }}</span>
+                  {{ p.name }}<span class="font-normal text-[12px] ml-1 opacity-60">{{ tt('rel.' + p.relationship) }}</span>
                 </button>
                 <button type="button"
                         class="px-4 py-2 rounded-lg border text-sm font-medium transition-colors"
                         :class="pickup === '__other__' ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700' : 'bg-white border-sc-n300 text-sc-n700 hover:border-sc-n400'"
                         @click="pickup = pickup === '__other__' ? '' : '__other__'">
-                  Other…
+                  {{ tt('kiosk.other') }}
                 </button>
               </div>
               <input v-if="!pickupPeople.length || pickup === '__other__'" id="pu-other"
                      v-model="pickupOther" class="sc-input"
-                     placeholder="Name of the person collecting" />
+                     :placeholder="tt('kiosk.collectorName')" />
             </template>
           </div>
-          <button class="sc-btn-primary w-full h-12" :disabled="busy || !pickupResolved" @click="checkOut">Check out</button>
+          <button class="sc-btn-primary w-full h-12" :disabled="busy || !pickupResolved" @click="checkOut">{{ tt('kiosk.checkOut') }}</button>
         </template>
 
         <template v-else>
-          <p class="text-sc-n500">Checked out at {{ new Date(selected.check_out_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' }) }}
-             {{ selected.picked_up_by ? 'with ' + selected.picked_up_by : '' }}.</p>
+          <p class="text-sc-n500">{{ tt(selected.picked_up_by ? 'kiosk.checkedOutAtWith' : 'kiosk.checkedOutAt', {
+            time: new Date(selected.check_out_at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }),
+            who: selected.picked_up_by }) }}</p>
         </template>
 
-        <button class="sc-btn-secondary w-full" @click="closeChild">Close</button>
+        <button class="sc-btn-secondary w-full" @click="closeChild">{{ tt('common.close') }}</button>
       </div>
     </div>
   

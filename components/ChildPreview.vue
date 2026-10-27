@@ -1,7 +1,7 @@
 <script setup>
 const props = defineProps({ childId: Number })
 const emit = defineEmits(['close'])
-const { t: tt } = useLang()
+const { t: tt, dateLocale } = useLang()
 const { data: c, pending, refresh } = await useFetch('/api/staff/child-detail', { query: { id: props.childId } })
 
 /**
@@ -24,7 +24,7 @@ async function transferChild() {
     await $fetch('/api/admin/children/transfer', { method: 'POST', body: { id: props.childId, classroomId: transferTo.value } })
     transferring.value = false; transferTo.value = ''
     await refresh()
-  } catch (e) { transferErr.value = e?.data?.message || 'Could not move this child.' }
+  } catch (e) { transferErr.value = e?.data?.message || tt('cp.couldNotMove') }
   finally { transferBusy.value = false }
 }
 const { user } = useAuth()
@@ -35,6 +35,7 @@ const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.rol
 // Moving a child to another branch is a super admin's call; a branch admin moves them
 // between classrooms at their own branch.
 const isSuperAdmin = computed(() => user.value?.role === 'SUPER_ADMIN')
+const ageLabel = (m) => m < 24 ? tt('cp.ageMonths', { n: m }) : tt('cp.ageYearsMonths', { y: Math.floor(m / 12), m: m % 12 })
 const moveRooms = computed(() => (allRooms.value || [])
   .filter((r) => isSuperAdmin.value || r.centre_id === c.value?.centre_id))
 const { data: settings } = await useFetch('/api/admin/settings').catch(() => ({ data: ref(null) }))
@@ -50,7 +51,7 @@ async function addPickup() {
     Object.assign(np, { name:'', phone:'', ic_number:'', note:'' })
     adding.value = false
     await refresh()
-  } catch(e){ err.value = e?.data?.message || 'Could not add.' }
+  } catch(e){ err.value = e?.data?.message || tt('cp.couldNotAdd') }
   finally { busy.value=false }
 }
 
@@ -68,22 +69,22 @@ async function saveGuardian(makePrimary = false) {
     await $fetch('/api/admin/child-guardian/update', { method:'PUT', body:{ id: editingGuardianId.value, ...gf, is_primary: makePrimary } })
     editingGuardianId.value = null
     await refresh()
-  } catch(e){ guardianEditErr.value = e?.data?.message || 'Could not save.' }
+  } catch(e){ guardianEditErr.value = e?.data?.message || tt('cp.couldNotSave') }
   finally { guardianEditBusy.value = false }
 }
 
 const loginBusy = ref(null)
 async function createGuardianLogin(g) {
-  const email = g.email || prompt(`Email for ${g.name}? This becomes their sign-in name.`)
+  const email = g.email || prompt(tt('cp.emailPrompt', { name: g.name }))
   if (!email?.trim()) return
   loginBusy.value = g.id
   try {
     const r = await $fetch('/api/admin/child-guardian/create-login', { method: 'POST', body: { id: g.id, email } })
     alert(r.linked
-      ? `${g.name} was linked to the existing account for ${r.email}.`
-      : `Login created for ${g.name} (${r.email}). Starting password: ${r.starting_password}`)
+      ? tt('cp.loginLinked', { name: g.name, email: r.email })
+      : tt('cp.loginCreated', { name: g.name, email: r.email, password: r.starting_password }))
     await refresh()
-  } catch (e) { alert(e?.data?.message || 'Could not create the login.') }
+  } catch (e) { alert(e?.data?.message || tt('cp.couldNotCreateLogin')) }
   finally { loginBusy.value = null }
 }
 
@@ -106,7 +107,7 @@ async function addGuardian() {
     Object.assign(ngf, { name:'', phone:'', email:'', ic_number:'', is_primary:false })
     addingGuardian.value = false
     await refresh()
-  } catch(e){ addGuardianErr.value = e?.data?.message || 'Could not add.' }
+  } catch(e){ addGuardianErr.value = e?.data?.message || tt('cp.couldNotAdd') }
   finally { addGuardianBusy.value = false }
 }
 
@@ -132,7 +133,7 @@ async function saveInfo() {
     await $fetch('/api/admin/children/info', { method:'PUT', body:{ id: props.childId, ...infoForm } })
     editingInfo.value = false
     await refresh()
-  } catch(e){ infoErr.value = e?.data?.message || 'Could not save.' }
+  } catch(e){ infoErr.value = e?.data?.message || tt('cp.couldNotSave') }
   finally { infoBusy.value = false }
 }
 
@@ -160,13 +161,13 @@ async function linkParent() {
     })
     linkingParent.value = false; newParentId.value = ''; parentSearch.value = ''
     await refresh()
-  } catch (e) { guardianErr.value = e?.data?.message || 'Could not link.' }
+  } catch (e) { guardianErr.value = e?.data?.message || tt('cp.couldNotLink') }
   finally { guardianBusy.value = false }
 }
 
 async function unlinkGuardian(g) {
   if (!g.user_id) return
-  if (!confirm(`Unlink ${g.name} from ${c.value?.nickname || c.value?.full_name}?`)) return
+  if (!confirm(tt('cp.unlinkConfirm', { name: g.name, child: c.value?.nickname || c.value?.full_name }))) return
   await $fetch(`/api/admin/child-guardian?childId=${props.childId}&parentId=${g.user_id}`, { method: 'DELETE' })
   await refresh()
 }
@@ -179,7 +180,7 @@ async function deactivateChild() {
     await $fetch('/api/admin/children/status', { method: 'PUT', body: { id: props.childId, active: false, reason: deactivateReason.value } })
     showDeactivate.value = false; deactivateReason.value = ''
     await refresh()
-  } catch (e) { statusErr.value = e?.data?.message || 'Could not deactivate.' }
+  } catch (e) { statusErr.value = e?.data?.message || tt('cp.couldNotDeactivate') }
   finally { statusBusy.value = false }
 }
 async function reactivateChild() {
@@ -187,7 +188,7 @@ async function reactivateChild() {
   try {
     await $fetch('/api/admin/children/status', { method: 'PUT', body: { id: props.childId, active: true } })
     await refresh()
-  } catch (e) { statusErr.value = e?.data?.message || 'Could not reactivate.' }
+  } catch (e) { statusErr.value = e?.data?.message || tt('cp.couldNotReactivate') }
   finally { statusBusy.value = false }
 }
 const removing = ref(false)
@@ -209,17 +210,17 @@ async function uploadPhoto(e) {
     fd.append('photo', file)
     await $fetch('/api/staff/child-photo', { method: 'POST', body: fd })
     await refresh()
-  } catch (err) { photoErr.value = err?.data?.message || 'Could not upload the photo.' }
+  } catch (err) { photoErr.value = err?.data?.message || tt('cp.couldNotUploadPhoto') }
   finally { photoBusy.value = false; e.target.value = '' }
 }
 
 async function removePickup(id) {
-  if (!confirm('Remove this person from the authorised list?')) return
+  if (!confirm(tt('cp.removePickupConfirm'))) return
   await $fetch('/api/admin/pickups', { method:'POST', body:{ childId: props.childId, remove: id } })
   await refresh()
 }
-const t = (x) => x ? new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone:'Asia/Kuala_Lumpur' }) : '—'
-const d = (x) => new Date(x).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' })
+const t = (x) => x ? new Date(x).toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit', timeZone:'Asia/Kuala_Lumpur' }) : '—'
+const d = (x) => new Date(x).toLocaleDateString(dateLocale.value, { timeZone:'Asia/Kuala_Lumpur' })
 const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉', DRINK:'○', BATH:'≋', MEDICATION:'✚' }
 </script>
 
@@ -232,188 +233,188 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
           <h2 class="font-semibold text-sc-n900 truncate">{{ c ? childTopName(c) : '' }}</h2>
           <p v-if="c && c.full_name !== childTopName(c)" class="text-[12px] text-sc-n500 truncate">{{ c.full_name }}</p>
           <p class="text-[12px] text-sc-n500">
-            {{ c?.classroom || '(pending)' }}<template v-if="multiBranch && c?.branch"> · {{ c.branch }}</template> · {{ c?.age }}
+            {{ c?.classroom || tt('cp.pending') }}<template v-if="multiBranch && c?.branch"> · {{ c.branch }}</template> · {{ c ? ageLabel(c.age_months) : '' }}
             <button v-if="isAdmin && c?.status !== 'WITHDRAWN'" class="text-sc-orange-700 ml-1"
-                    @click="transferring = !transferring">{{ transferring ? 'Cancel' : 'Move' }}</button>
+                    @click="transferring = !transferring">{{ transferring ? tt('common.cancel') : tt('cp.move') }}</button>
           </p>
         </div>
-        <span v-if="c?.status === 'WITHDRAWN'" class="sc-chip-danger">deactivated</span>
-        <button class="sc-btn-secondary h-8 ml-auto" @click="emit('close')">Close</button>
+        <span v-if="c?.status === 'WITHDRAWN'" class="sc-chip-danger">{{ tt('cp.deactivated') }}</span>
+        <button class="sc-btn-secondary h-8 ml-auto" @click="emit('close')">{{ tt('common.close') }}</button>
       </header>
 
       <div v-if="transferring" class="px-5 py-3 border-b border-sc-n200 bg-sc-n50 flex gap-2 items-end flex-wrap">
         <div class="flex-1 min-w-[200px]">
-          <label class="sc-label" for="xfer-room">Move to classroom</label>
+          <label class="sc-label" for="xfer-room">{{ tt('cp.moveToClassroom') }}</label>
           <select id="xfer-room" v-model="transferTo" class="sc-input">
-            <option value="">Choose…</option>
+            <option value="">{{ tt('common.chooseOne') }}</option>
             <option v-for="r in moveRooms" :key="r.id" :value="r.id">{{ roomLabel(r) }}</option>
           </select>
-          <p v-if="multiBranch && isSuperAdmin" class="sc-hint mt-1">Moving to a classroom at another branch moves the child there. Past attendance, invoices and incidents stay with the branch they happened at.</p>
+          <p v-if="multiBranch && isSuperAdmin" class="sc-hint mt-1">{{ tt('cp.moveBranchHint') }}</p>
         </div>
         <button class="sc-btn-primary h-9" :disabled="transferBusy || !transferTo" @click="transferChild">
-          {{ transferBusy ? 'Moving…' : 'Confirm move' }}
+          {{ transferBusy ? tt('cp.moving') : tt('cp.confirmMove') }}
         </button>
       </div>
       <p v-if="transferErr" class="px-5 py-2 text-[13px] text-sc-danger-700 bg-[#FCEAE7]">⚠ {{ transferErr }}</p>
 
-      <div v-if="pending" class="p-5 text-sc-n500">Loading…</div>
+      <div v-if="pending" class="p-5 text-sc-n500">{{ tt('common.loading') }}</div>
       <div v-else-if="c" class="p-5 space-y-5">
         <p v-if="c.allergies" class="sc-chip-danger w-full justify-start">⚠ {{ tt('children.allergyWarning') }} {{ c.allergies }}</p>
 
         <section class="flex items-center gap-4">
           <ChildAvatar :name="childTopName(c)" :file-id="c.photo_file_id" :size="72" />
           <div class="min-w-0">
-            <h3 class="font-semibold text-sc-n900 mb-1">Profile photo</h3>
-            <p v-if="!photosOn" class="sc-hint">Photo uploads are turned off for this centre.</p>
+            <h3 class="font-semibold text-sc-n900 mb-1">{{ tt('cp.profilePhoto') }}</h3>
+            <p v-if="!photosOn" class="sc-hint">{{ tt('cp.photosOff') }}</p>
             <p v-else-if="!c.photo_consent" class="sc-hint">
               No photo consent on file — turn it on before adding a photo.
             </p>
             <template v-else>
               <label class="sc-btn-secondary h-8 cursor-pointer inline-flex">
-                {{ photoBusy ? 'Uploading…' : c.photo_file_id ? 'Replace photo' : 'Add photo' }}
+                {{ photoBusy ? tt('cp.uploading') : c.photo_file_id ? tt('cp.replacePhoto') : tt('cp.addPhoto') }}
                 <input type="file" accept="image/*" class="hidden" :disabled="photoBusy" @change="uploadPhoto" />
               </label>
-              <p class="sc-hint mt-1">Location data is stripped automatically.</p>
+              <p class="sc-hint mt-1">{{ tt('cp.locationStripped') }}</p>
             </template>
             <p v-if="photoErr" class="text-[13px] text-sc-danger-700 mt-1">⚠ {{ photoErr }}</p>
           </div>
         </section>
 
         <section>
-          <h3 class="font-semibold text-sc-n900 mb-2">Who may collect {{ childTopName(c) }}</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('cp.whoMayCollect', { name: childTopName(c) }) }}</h3>
           <ul class="space-y-2">
             <li v-for="(g,i) in c.guardians" :key="'g'+i" class="border border-sc-n200 rounded-md p-2.5">
               <template v-if="editingGuardianId === g.id">
                 <p v-if="guardianEditErr" class="text-[13px] text-sc-danger-700 mb-1">⚠ {{ guardianEditErr }}</p>
                 <div class="grid grid-cols-2 gap-2 mb-2">
-                  <div><label class="sc-label text-[12px]">Name</label><input v-model="gf.name" class="sc-input h-8 text-[13px]" /></div>
+                  <div><label class="sc-label text-[12px]">{{ tt('common.name') }}</label><input v-model="gf.name" class="sc-input h-8 text-[13px]" /></div>
                   <div>
-                    <label class="sc-label text-[12px]">Relationship</label>
+                    <label class="sc-label text-[12px]">{{ tt('cp.relationship') }}</label>
                     <select v-model="gf.relationship" class="sc-input h-8 text-[13px]">
-                      <option>MOTHER</option><option>FATHER</option><option>GRANDPARENT</option><option>GUARDIAN</option><option>OTHER</option>
+                      <option value="MOTHER">{{ tt('rel.MOTHER') }}</option><option value="FATHER">{{ tt('rel.FATHER') }}</option><option value="GRANDPARENT">{{ tt('rel.GRANDPARENT') }}</option><option value="GUARDIAN">{{ tt('rel.GUARDIAN') }}</option><option value="OTHER">{{ tt('rel.OTHER') }}</option>
                     </select>
                   </div>
-                  <div><label class="sc-label text-[12px]">Phone</label><input v-model="gf.phone" class="sc-input h-8 tnum text-[13px]" /></div>
-                  <div><label class="sc-label text-[12px]">Email</label><input v-model="gf.email" class="sc-input h-8 text-[13px]" /></div>
-                  <div class="col-span-2"><label class="sc-label text-[12px]">IC number <span class="text-sc-n400">(leave blank to keep as is)</span></label><input v-model="gf.ic_number" class="sc-input h-8 tnum text-[13px]" /></div>
+                  <div><label class="sc-label text-[12px]">{{ tt('common.phone') }}</label><input v-model="gf.phone" class="sc-input h-8 tnum text-[13px]" /></div>
+                  <div><label class="sc-label text-[12px]">{{ tt('common.email') }}</label><input v-model="gf.email" class="sc-input h-8 text-[13px]" /></div>
+                  <div class="col-span-2"><label class="sc-label text-[12px]">{{ tt('cp.icNumber') }} <span class="text-sc-n400">{{ tt('cp.icKeep') }}</span></label><input v-model="gf.ic_number" class="sc-input h-8 tnum text-[13px]" /></div>
                 </div>
                 <div class="flex gap-2 flex-wrap">
-                  <button class="sc-btn-secondary h-8 text-[12px] px-2" @click="editingGuardianId=null">Cancel</button>
-                  <button v-if="!g.is_primary" class="sc-btn-ghost h-8 text-[12px] px-2" :disabled="guardianEditBusy" @click="saveGuardian(true)">Save &amp; set as primary</button>
-                  <button class="sc-btn-primary h-8 text-[12px] px-2" :disabled="guardianEditBusy" @click="saveGuardian(false)">Save</button>
+                  <button class="sc-btn-secondary h-8 text-[12px] px-2" @click="editingGuardianId=null">{{ tt('common.cancel') }}</button>
+                  <button v-if="!g.is_primary" class="sc-btn-ghost h-8 text-[12px] px-2" :disabled="guardianEditBusy" @click="saveGuardian(true)">{{ tt('cp.saveSetPrimary') }}</button>
+                  <button class="sc-btn-primary h-8 text-[12px] px-2" :disabled="guardianEditBusy" @click="saveGuardian(false)">{{ tt('common.save') }}</button>
                 </div>
               </template>
               <template v-else>
                 <div class="flex items-center gap-2 flex-wrap">
                   <strong class="text-sc-n900">{{ g.name }}</strong>
-                  <span class="sc-chip-neutral">{{ g.relationship.toLowerCase() }}</span>
-                  <span v-if="g.is_primary" class="sc-chip-honey">main contact</span>
-                  <span v-if="!g.can_pickup" class="sc-chip-danger">not allowed to collect</span>
-                  <span v-if="isAdmin && !g.user_id" class="sc-chip-warning">no login</span>
+                  <span class="sc-chip-neutral">{{ tt('rel.' + g.relationship) }}</span>
+                  <span v-if="g.is_primary" class="sc-chip-honey">{{ tt('cp.mainContact') }}</span>
+                  <span v-if="!g.can_pickup" class="sc-chip-danger">{{ tt('cp.notAllowedToCollect') }}</span>
+                  <span v-if="isAdmin && !g.user_id" class="sc-chip-warning">{{ tt('cp.noLogin') }}</span>
                 </div>
                 <div v-if="g.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ g.phone }}</div>
                 <div class="flex gap-2 mt-1">
-                  <button v-if="isAdmin" class="text-[12px] text-sc-n500" @click="openGuardianEdit(g)">Edit</button>
-                  <button v-if="isAdmin && !g.user_id" class="text-[12px] text-sc-orange-700" :disabled="loginBusy===g.id" @click="createGuardianLogin(g)">Create login</button>
-                  <button v-if="isAdmin && !g.is_primary" class="text-[12px] text-sc-orange-700" :disabled="primaryBusy===g.id" @click="setPrimary(g)">Set as primary</button>
-                  <button v-if="isAdmin && g.user_id" class="text-[12px] text-sc-danger-700" @click="unlinkGuardian(g)">Unlink</button>
+                  <button v-if="isAdmin" class="text-[12px] text-sc-n500" @click="openGuardianEdit(g)">{{ tt('common.edit') }}</button>
+                  <button v-if="isAdmin && !g.user_id" class="text-[12px] text-sc-orange-700" :disabled="loginBusy===g.id" @click="createGuardianLogin(g)">{{ tt('cp.createLogin') }}</button>
+                  <button v-if="isAdmin && !g.is_primary" class="text-[12px] text-sc-orange-700" :disabled="primaryBusy===g.id" @click="setPrimary(g)">{{ tt('cp.setPrimary') }}</button>
+                  <button v-if="isAdmin && g.user_id" class="text-[12px] text-sc-danger-700" @click="unlinkGuardian(g)">{{ tt('cp.unlink') }}</button>
                 </div>
               </template>
             </li>
             <li v-for="p in c.pickups" :key="'p'+p.id" class="border border-sc-n200 rounded-md p-2.5">
               <div class="flex items-center gap-2 flex-wrap">
                 <strong class="text-sc-n900">{{ p.name }}</strong>
-                <span class="sc-chip-neutral">{{ p.relationship.toLowerCase() }}</span>
-                <span class="sc-chip-info">authorised #{{ p.priority }}</span>
-                <span v-if="!p.is_active" class="sc-chip-danger">suspended</span>
+                <span class="sc-chip-neutral">{{ tt('rel.' + p.relationship) }}</span>
+                <span class="sc-chip-info">{{ tt('cp.authorisedN', { n: p.priority }) }}</span>
+                <span v-if="!p.is_active" class="sc-chip-danger">{{ tt('cp.suspended') }}</span>
               </div>
               <div v-if="p.phone" class="text-[13px] text-sc-n500 tnum mt-0.5">{{ p.phone }}</div>
               <div v-if="p.note" class="text-[13px] text-sc-n700">{{ p.note }}</div>
-              <button v-if="isAdmin" class="text-[12px] text-sc-danger-700 mt-1" @click="removePickup(p.id)">Remove</button>
+              <button v-if="isAdmin" class="text-[12px] text-sc-danger-700 mt-1" @click="removePickup(p.id)">{{ tt('common.remove') }}</button>
             </li>
           </ul>
-          <p v-if="!c.pickups.length" class="sc-hint mt-1">No extra authorised people. Only the guardians above may collect.</p>
-          <p v-if="!c.can_see_contact" class="sc-hint mt-2">Phone numbers and ID numbers are only shown to admins.</p>
+          <p v-if="!c.pickups.length" class="sc-hint mt-1">{{ tt('cp.noPickups') }}</p>
+          <p v-if="!c.can_see_contact" class="sc-hint mt-2">{{ tt('cp.contactAdminsOnly') }}</p>
 
           <div v-if="isAdmin" class="mt-3">
             <p v-if="err" class="text-[13px] text-sc-danger-700 mb-2">⚠ {{ err }}</p>
             <button v-if="!adding && c.pickups.length < MAX" class="sc-btn-secondary h-9" @click="adding = true">
               + Add an authorised person ({{ c.pickups.length }}/{{ MAX }})
             </button>
-            <p v-else-if="!adding" class="sc-hint">Maximum of {{ MAX }} authorised people. Remove one to add another.</p>
+            <p v-else-if="!adding" class="sc-hint">{{ tt('cp.maxPickups', { n: MAX }) }}</p>
 
             <div v-if="adding" class="border border-sc-n200 rounded-md p-3 space-y-2">
               <div class="grid grid-cols-2 gap-2">
-                <div><label class="sc-label" for="pn">Name</label><input id="pn" v-model="np.name" class="sc-input h-9" /></div>
+                <div><label class="sc-label" for="pn">{{ tt('common.name') }}</label><input id="pn" v-model="np.name" class="sc-input h-9" /></div>
                 <div>
-                  <label class="sc-label" for="pr">Relationship</label>
+                  <label class="sc-label" for="pr">{{ tt('cp.relationship') }}</label>
                   <select id="pr" v-model="np.relationship" class="sc-input h-9">
-                    <option>GRANDPARENT</option><option>AUNT</option><option>UNCLE</option>
-                    <option>SIBLING</option><option>DRIVER</option><option>NANNY</option><option>OTHER</option>
+                    <option value="GRANDPARENT">{{ tt('rel.GRANDPARENT') }}</option><option value="AUNT">{{ tt('rel.AUNT') }}</option><option value="UNCLE">{{ tt('rel.UNCLE') }}</option>
+                    <option value="SIBLING">{{ tt('rel.SIBLING') }}</option><option value="DRIVER">{{ tt('rel.DRIVER') }}</option><option value="NANNY">{{ tt('rel.NANNY') }}</option><option value="OTHER">{{ tt('rel.OTHER') }}</option>
                   </select>
                 </div>
-                <div><label class="sc-label" for="pp">Phone</label><input id="pp" v-model="np.phone" class="sc-input h-9 tnum" /></div>
-                <div><label class="sc-label" for="pi">IC number</label><input id="pi" v-model="np.ic_number" class="sc-input h-9 tnum" /></div>
+                <div><label class="sc-label" for="pp">{{ tt('common.phone') }}</label><input id="pp" v-model="np.phone" class="sc-input h-9 tnum" /></div>
+                <div><label class="sc-label" for="pi">{{ tt('cp.icNumber') }}</label><input id="pi" v-model="np.ic_number" class="sc-input h-9 tnum" /></div>
               </div>
-              <div><label class="sc-label" for="po">Note</label><input id="po" v-model="np.note" class="sc-input h-9" placeholder="e.g. Tuesdays and Thursdays only" /></div>
+              <div><label class="sc-label" for="po">{{ tt('cp.note') }}</label><input id="po" v-model="np.note" class="sc-input h-9" :placeholder="tt('cp.notePlaceholder')" /></div>
               <div class="flex gap-2 justify-end">
-                <button class="sc-btn-secondary h-9" @click="adding = false">Cancel</button>
-                <button class="sc-btn-primary h-9" :disabled="busy || !np.name || !np.phone" @click="addPickup">Add</button>
+                <button class="sc-btn-secondary h-9" @click="adding = false">{{ tt('common.cancel') }}</button>
+                <button class="sc-btn-primary h-9" :disabled="busy || !np.name || !np.phone" @click="addPickup">{{ tt('common.add') }}</button>
               </div>
             </div>
           </div>
 
           <div v-if="c.emergency.length" class="mt-3">
-            <h4 class="text-[13px] font-semibold text-sc-n700 mb-1">Emergency contact</h4>
+            <h4 class="text-[13px] font-semibold text-sc-n700 mb-1">{{ tt('cp.emergencyContact') }}</h4>
             <div v-for="(e,i) in c.emergency" :key="i" class="text-[13px]">
-              {{ e.name }} ({{ e.relationship.toLowerCase() }}) <span v-if="e.phone" class="tnum text-sc-n500">· {{ e.phone }}</span>
+              {{ e.name }} ({{ tt('rel.' + e.relationship) }}) <span v-if="e.phone" class="tnum text-sc-n500">· {{ e.phone }}</span>
             </div>
           </div>
         </section>
 
         <section v-if="isAdmin" class="border-t border-sc-n200 pt-4">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="font-semibold text-sc-n900">Add a parent or guardian</h3>
-            <button v-if="!addingGuardian" class="sc-btn-ghost text-[13px] px-2 h-8" @click="addingGuardian = true">+ Add</button>
-            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="addingGuardian = false">Cancel</button>
+            <h3 class="font-semibold text-sc-n900">{{ tt('cp.addGuardian') }}</h3>
+            <button v-if="!addingGuardian" class="sc-btn-ghost text-[13px] px-2 h-8" @click="addingGuardian = true">+ {{ tt('common.add') }}</button>
+            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="addingGuardian = false">{{ tt('common.cancel') }}</button>
           </div>
-          <p class="sc-hint mb-2">For a new person without a parent account yet — e.g. a Mother or Father that wasn't entered when this child was registered.</p>
+          <p class="sc-hint mb-2">{{ tt('cp.addGuardianHint') }}</p>
 
           <div v-if="addingGuardian" class="border border-sc-n200 rounded-md p-3 space-y-2">
             <p v-if="addGuardianErr" class="text-[13px] text-sc-danger-700">⚠ {{ addGuardianErr }}</p>
             <div class="grid sm:grid-cols-2 gap-2">
-              <div><label class="sc-label text-[12px]">Name</label><input v-model="ngf.name" class="sc-input h-9 text-[13px]" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('common.name') }}</label><input v-model="ngf.name" class="sc-input h-9 text-[13px]" /></div>
               <div>
-                <label class="sc-label text-[12px]">Relationship</label>
+                <label class="sc-label text-[12px]">{{ tt('cp.relationship') }}</label>
                 <select v-model="ngf.relationship" class="sc-input h-9 text-[13px]">
-                  <option>MOTHER</option><option>FATHER</option><option>GRANDPARENT</option><option>GUARDIAN</option><option>OTHER</option>
+                  <option value="MOTHER">{{ tt('rel.MOTHER') }}</option><option value="FATHER">{{ tt('rel.FATHER') }}</option><option value="GRANDPARENT">{{ tt('rel.GRANDPARENT') }}</option><option value="GUARDIAN">{{ tt('rel.GUARDIAN') }}</option><option value="OTHER">{{ tt('rel.OTHER') }}</option>
                 </select>
               </div>
-              <div><label class="sc-label text-[12px]">Phone</label><input v-model="ngf.phone" class="sc-input h-9 tnum text-[13px]" /></div>
-              <div><label class="sc-label text-[12px]">Email <span class="text-sc-n400">(optional — creates their login)</span></label><input v-model="ngf.email" type="email" class="sc-input h-9 text-[13px]" /></div>
-              <div><label class="sc-label text-[12px]">IC number</label><input v-model="ngf.ic_number" class="sc-input h-9 tnum text-[13px]" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('common.phone') }}</label><input v-model="ngf.phone" class="sc-input h-9 tnum text-[13px]" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('common.email') }} <span class="text-sc-n400">{{ tt('cp.emailCreatesLogin') }}</span></label><input v-model="ngf.email" type="email" class="sc-input h-9 text-[13px]" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.icNumber') }}</label><input v-model="ngf.ic_number" class="sc-input h-9 tnum text-[13px]" /></div>
             </div>
-            <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="ngf.is_primary" class="w-4 h-4" /> Make this the primary contact</label>
+            <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="ngf.is_primary" class="w-4 h-4" /> {{ tt('cp.makePrimary') }}</label>
             <div class="flex gap-2 justify-end">
-              <button class="sc-btn-secondary h-9" @click="addingGuardian = false">Cancel</button>
-              <button class="sc-btn-primary h-9" :disabled="addGuardianBusy || !ngf.name.trim() || !ngf.phone.trim()" @click="addGuardian">Add</button>
+              <button class="sc-btn-secondary h-9" @click="addingGuardian = false">{{ tt('common.cancel') }}</button>
+              <button class="sc-btn-primary h-9" :disabled="addGuardianBusy || !ngf.name.trim() || !ngf.phone.trim()" @click="addGuardian">{{ tt('common.add') }}</button>
             </div>
           </div>
         </section>
 
         <section v-if="isAdmin" class="border-t border-sc-n200 pt-4">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="font-semibold text-sc-n900">Link an existing parent account</h3>
-            <button v-if="!linkingParent" class="sc-btn-ghost text-[13px] px-2 h-8" @click="linkingParent = true">+ Link parent</button>
-            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="linkingParent = false">Cancel</button>
+            <h3 class="font-semibold text-sc-n900">{{ tt('cp.linkParent') }}</h3>
+            <button v-if="!linkingParent" class="sc-btn-ghost text-[13px] px-2 h-8" @click="linkingParent = true">+ {{ tt('cp.linkParentBtn') }}</button>
+            <button v-else class="sc-btn-ghost text-[13px] px-2 h-8" @click="linkingParent = false">{{ tt('common.cancel') }}</button>
           </div>
-          <p class="sc-hint mb-2">For a parent who already has an account (e.g. a second guardian). Separate from the "who may collect" list above.</p>
+          <p class="sc-hint mb-2">{{ tt('cp.linkParentHint') }}</p>
 
           <div v-if="linkingParent" class="border border-sc-n200 rounded-md p-3 space-y-2">
             <p v-if="guardianErr" class="text-[13px] text-sc-danger-700">⚠ {{ guardianErr }}</p>
             <div>
-              <label class="sc-label" for="psearch">Search parent by name or email</label>
-              <input id="psearch" v-model="parentSearch" class="sc-input h-9" placeholder="Start typing…" />
+              <label class="sc-label" for="psearch">{{ tt('cp.searchParent') }}</label>
+              <input id="psearch" v-model="parentSearch" class="sc-input h-9" :placeholder="tt('cp.startTyping')" />
             </div>
             <div class="max-h-40 overflow-y-auto space-y-1">
               <label v-for="p in filteredParents" :key="p.id" class="flex items-center gap-2 p-1.5 rounded border cursor-pointer text-[13px]"
@@ -422,139 +423,139 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
                 <span>{{ p.full_name }}</span>
                 <span class="text-[12px] text-sc-n500 ml-auto">{{ p.email }}</span>
               </label>
-              <p v-if="!filteredParents.length" class="text-[13px] text-sc-n500">No matching parent accounts.</p>
+              <p v-if="!filteredParents.length" class="text-[13px] text-sc-n500">{{ tt('cp.noMatchingParents') }}</p>
             </div>
             <div>
-              <label class="sc-label" for="prel">Relationship</label>
+              <label class="sc-label" for="prel">{{ tt('cp.relationship') }}</label>
               <select id="prel" v-model="newRelationship" class="sc-input h-9">
-                <option value="MOTHER">Mother</option><option value="FATHER">Father</option>
-                <option value="GUARDIAN">Guardian</option><option value="OTHER">Other</option>
+                <option value="MOTHER">{{ tt('rel.MOTHER') }}</option><option value="FATHER">{{ tt('rel.FATHER') }}</option>
+                <option value="GUARDIAN">{{ tt('rel.GUARDIAN') }}</option><option value="OTHER">{{ tt('rel.OTHER') }}</option>
               </select>
             </div>
             <div class="flex gap-2 justify-end">
-              <button class="sc-btn-secondary h-9" @click="linkingParent = false">Cancel</button>
-              <button class="sc-btn-primary h-9" :disabled="guardianBusy || !newParentId" @click="linkParent">Link</button>
+              <button class="sc-btn-secondary h-9" @click="linkingParent = false">{{ tt('common.cancel') }}</button>
+              <button class="sc-btn-primary h-9" :disabled="guardianBusy || !newParentId" @click="linkParent">{{ tt('cp.link') }}</button>
             </div>
           </div>
         </section>
 
         <section>
-          <h3 class="font-semibold text-sc-n900 mb-2">Recent days</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('cp.recentDays') }}</h3>
           <div class="overflow-x-auto"><table class="sc-table">
-            <thead><tr><th>Date</th><th>In</th><th>Out</th><th>Temp</th><th>Collected by</th></tr></thead>
+            <thead><tr><th>{{ tt('common.date') }}</th><th>{{ tt('cp.in') }}</th><th>{{ tt('cp.out') }}</th><th>{{ tt('cp.temp') }}</th><th>{{ tt('cp.collectedBy') }}</th></tr></thead>
             <tbody>
               <tr v-for="(a,i) in c.attendance" :key="i">
                 <td class="tnum text-sc-n500">{{ d(a.date) }}</td>
                 <td class="tnum">
                   {{ t(a.check_in_at) }}
-                  <span v-if="a.check_in_method" class="sc-chip-neutral">{{ a.check_in_method }}</span>
+                  <span v-if="a.check_in_method" class="sc-chip-neutral">{{ tt('method.' + a.check_in_method) }}</span>
                 </td>
                 <td class="tnum">{{ t(a.check_out_at) }}</td>
                 <td class="tnum"><span :class="a.is_fever && 'sc-chip-danger'">{{ a.temperature ? a.temperature + '°' : '—' }}</span></td>
-                <td class="text-[13px] text-sc-n700">{{ a.picked_up_by || (a.absent_reason ? 'absent — ' + a.absent_reason : '—') }}</td>
+                <td class="text-[13px] text-sc-n700">{{ a.picked_up_by || (a.absent_reason ? tt('cp.absentReason', { reason: a.absent_reason }) : '—') }}</td>
               </tr>
-              <tr v-if="!c.attendance.length"><td colspan="5" class="text-center py-4 text-sc-n500">No attendance yet.</td></tr>
+              <tr v-if="!c.attendance.length"><td colspan="5" class="text-center py-4 text-sc-n500">{{ tt('cp.noAttendance') }}</td></tr>
             </tbody>
           </table></div>
         </section>
 
         <section v-if="c.care.length">
-          <h3 class="font-semibold text-sc-n900 mb-2">Care log</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('cp.careLog') }}</h3>
           <ul class="space-y-1">
             <li v-for="(l,i) in c.care" :key="i" class="text-[13px] flex gap-2">
               <span>{{ careIcon[l.type] }}</span>
-              <span>{{ l.meal_slot ? l.meal_slot.replace('_',' ').toLowerCase() : l.type.toLowerCase() }}</span>
-              <span v-if="l.intake" class="text-sc-n500">ate {{ l.intake.toLowerCase() }}</span>
+              <span>{{ l.meal_slot ? tt('mealSlot.' + l.meal_slot) : tt('careType.' + l.type) }}</span>
+              <span v-if="l.intake" class="text-sc-n500">{{ tt('intake.' + l.intake) }}</span>
               <span class="ml-auto text-sc-n500 tnum">{{ t(l.at) }}</span>
             </li>
           </ul>
         </section>
 
         <section v-if="c.openMemos.length">
-          <h3 class="font-semibold text-sc-n900 mb-2">Notes from the family</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('cp.familyNotes') }}</h3>
           <div v-for="(m,i) in c.openMemos" :key="i" class="border-l-2 border-sc-orange pl-2 mb-2">
-            <span class="sc-chip-honey">{{ m.type.replace('_',' ').toLowerCase() }}</span>
+            <span class="sc-chip-honey">{{ tt('memoType.' + m.type) }}</span>
             <p class="text-[13px] text-sc-n700">{{ m.body }}</p>
           </div>
         </section>
 
         <section>
           <div class="flex items-center justify-between mb-2">
-            <h3 class="font-semibold text-sc-n900">Details</h3>
-            <button v-if="isAdmin && !editingInfo" class="sc-btn-ghost text-[13px] px-2 h-8" @click="openInfoEdit">Edit</button>
-            <button v-else-if="isAdmin" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingInfo = false">Cancel</button>
+            <h3 class="font-semibold text-sc-n900">{{ tt('cp.details') }}</h3>
+            <button v-if="isAdmin && !editingInfo" class="sc-btn-ghost text-[13px] px-2 h-8" @click="openInfoEdit">{{ tt('common.edit') }}</button>
+            <button v-else-if="isAdmin" class="sc-btn-ghost text-[13px] px-2 h-8" @click="editingInfo = false">{{ tt('common.cancel') }}</button>
           </div>
 
           <p v-if="infoErr" class="sc-chip-danger mb-2">{{ infoErr }}</p>
 
           <template v-if="!editingInfo">
             <dl class="text-[13px] space-y-1">
-              <div v-if="c.mykid_no" class="flex justify-between"><dt class="text-sc-n500">MyKid</dt><dd class="tnum">{{ c.mykid_no }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">Born</dt><dd class="tnum">{{ d(c.dob) }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">Programme</dt><dd>{{ c.program || '—' }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">Enrolled</dt><dd class="tnum">{{ d(c.enrolled_on) }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">Photo consent</dt><dd>{{ c.photo_consent ? 'yes' : 'no' }}</dd></div>
-              <div class="flex justify-between"><dt class="text-sc-n500">NFC card</dt><dd>{{ c.has_card ? 'assigned' : 'none' }}</dd></div>
-              <div v-if="c.blood_type" class="flex justify-between"><dt class="text-sc-n500">Blood type</dt><dd>{{ c.blood_type }}</dd></div>
-              <div v-if="c.school_name" class="flex justify-between"><dt class="text-sc-n500">School</dt><dd>{{ c.school_name }}</dd></div>
-              <div v-if="c.transport_mode" class="flex justify-between"><dt class="text-sc-n500">Transport</dt><dd>{{ c.transport_mode }}</dd></div>
+              <div v-if="c.mykid_no" class="flex justify-between"><dt class="text-sc-n500">{{ tt('children.mykid') }}</dt><dd class="tnum">{{ c.mykid_no }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.born') }}</dt><dd class="tnum">{{ d(c.dob) }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.programme') }}</dt><dd>{{ c.program ? tt('program.' + c.program) : '—' }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.enrolled') }}</dt><dd class="tnum">{{ d(c.enrolled_on) }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.photoConsent') }}</dt><dd>{{ c.photo_consent ? tt('common.yes') : tt('common.no') }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.nfcCard') }}</dt><dd>{{ c.has_card ? tt('cp.assigned') : tt('common.none') }}</dd></div>
+              <div v-if="c.blood_type" class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.bloodType') }}</dt><dd>{{ c.blood_type }}</dd></div>
+              <div v-if="c.school_name" class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.school') }}</dt><dd>{{ c.school_name }}</dd></div>
+              <div v-if="c.transport_mode" class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.transport') }}</dt><dd>{{ c.transport_mode }}</dd></div>
             </dl>
-            <p v-if="c.address" class="text-[13px] mt-2"><strong>Address:</strong> {{ c.address }}</p>
-            <p v-if="c.medical_notes" class="text-[13px] mt-2"><strong>Medical:</strong> {{ c.medical_notes }}</p>
-            <p v-if="c.dietary_notes" class="text-[13px]"><strong>Diet:</strong> {{ c.dietary_notes }}</p>
+            <p v-if="c.address" class="text-[13px] mt-2"><strong>{{ tt('cp.address') }}:</strong> {{ c.address }}</p>
+            <p v-if="c.medical_notes" class="text-[13px] mt-2"><strong>{{ tt('cp.medical') }}:</strong> {{ c.medical_notes }}</p>
+            <p v-if="c.dietary_notes" class="text-[13px]"><strong>{{ tt('cp.diet') }}:</strong> {{ c.dietary_notes }}</p>
           </template>
 
           <div v-else class="space-y-2">
             <div class="grid sm:grid-cols-2 gap-2">
-              <div><label class="sc-label text-[12px]">Full name</label><input v-model="infoForm.full_name" class="sc-input text-[13px] h-8" /></div>
-              <div><label class="sc-label text-[12px]">Nickname</label><input v-model="infoForm.nickname" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.fullName') }}</label><input v-model="infoForm.full_name" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.nickname') }}</label><input v-model="infoForm.nickname" class="sc-input text-[13px] h-8" /></div>
             </div>
             <div class="grid sm:grid-cols-2 gap-2">
-              <div><label class="sc-label text-[12px]">Date of birth</label><input v-model="infoForm.dob" type="date" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.dob') }}</label><input v-model="infoForm.dob" type="date" class="sc-input text-[13px] h-8" /></div>
               <div>
-                <label class="sc-label text-[12px]">Gender</label>
-                <select v-model="infoForm.gender" class="sc-input text-[13px] h-8"><option value="FEMALE">Female</option><option value="MALE">Male</option></select>
+                <label class="sc-label text-[12px]">{{ tt('cp.gender') }}</label>
+                <select v-model="infoForm.gender" class="sc-input text-[13px] h-8"><option value="FEMALE">{{ tt('cp.female') }}</option><option value="MALE">{{ tt('cp.male') }}</option></select>
               </div>
             </div>
             <div class="grid sm:grid-cols-2 gap-2">
-              <div><label class="sc-label text-[12px]">Blood type</label><input v-model="infoForm.blood_type" class="sc-input text-[13px] h-8" /></div>
-              <div><label class="sc-label text-[12px]">Allergies</label><input v-model="infoForm.allergies" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.bloodType') }}</label><input v-model="infoForm.blood_type" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.allergies') }}</label><input v-model="infoForm.allergies" class="sc-input text-[13px] h-8" /></div>
             </div>
-            <div><label class="sc-label text-[12px]">Medical notes</label><input v-model="infoForm.medical_notes" class="sc-input text-[13px] h-8" /></div>
-            <div><label class="sc-label text-[12px]">Dietary notes</label><input v-model="infoForm.dietary_notes" class="sc-input text-[13px] h-8" /></div>
-            <div><label class="sc-label text-[12px]">Address</label><textarea v-model="infoForm.address" rows="2" class="sc-input text-[13px]" /></div>
+            <div><label class="sc-label text-[12px]">{{ tt('cp.medicalNotes') }}</label><input v-model="infoForm.medical_notes" class="sc-input text-[13px] h-8" /></div>
+            <div><label class="sc-label text-[12px]">{{ tt('cp.dietaryNotes') }}</label><input v-model="infoForm.dietary_notes" class="sc-input text-[13px] h-8" /></div>
+            <div><label class="sc-label text-[12px]">{{ tt('cp.address') }}</label><textarea v-model="infoForm.address" rows="2" class="sc-input text-[13px]" /></div>
             <div class="grid sm:grid-cols-2 gap-2">
-              <div><label class="sc-label text-[12px]">School</label><input v-model="infoForm.school_name" class="sc-input text-[13px] h-8" /></div>
-              <div><label class="sc-label text-[12px]">Transport</label><input v-model="infoForm.transport_mode" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.school') }}</label><input v-model="infoForm.school_name" class="sc-input text-[13px] h-8" /></div>
+              <div><label class="sc-label text-[12px]">{{ tt('cp.transport') }}</label><input v-model="infoForm.transport_mode" class="sc-input text-[13px] h-8" /></div>
             </div>
-            <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="infoForm.photo_consent" class="w-4 h-4" /> Parent consents to photographs</label>
+            <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="infoForm.photo_consent" class="w-4 h-4" /> {{ tt('cp.consentsPhotos') }}</label>
             <div class="flex gap-2 justify-end pt-2 border-t border-sc-n100">
-              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingInfo = false">Cancel</button>
-              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="infoBusy" @click="saveInfo">{{ infoBusy ? 'Saving…' : 'Save' }}</button>
+              <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingInfo = false">{{ tt('common.cancel') }}</button>
+              <button class="sc-btn-primary text-[13px] h-8 px-3" :disabled="infoBusy" @click="saveInfo">{{ infoBusy ? tt('common.saving') : tt('common.save') }}</button>
             </div>
           </div>
         </section>
 
         <section v-if="isAdmin">
-          <h3 class="font-semibold text-sc-n900 mb-2">Check-in card</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('cp.checkInCard') }}</h3>
           <NfcAssign target-type="CHILD" :target-id="props.childId" :has-card="c.has_card" @changed="refresh" />
         </section>
 
         <section v-if="isAdmin" class="border-t border-sc-n200 pt-4">
-          <h3 class="font-semibold text-sc-n900 mb-2">Enrolment</h3>
+          <h3 class="font-semibold text-sc-n900 mb-2">{{ tt('cp.enrolment') }}</h3>
           <p v-if="statusErr" class="text-[13px] text-sc-danger-700 mb-2">⚠ {{ statusErr }}</p>
           <template v-if="c.status === 'WITHDRAWN'">
-            <p class="sc-hint mb-2">This child is deactivated — excluded from the roll, attendance and future billing.</p>
-            <button class="sc-btn-secondary" :disabled="statusBusy" @click="reactivateChild">Reactivate child</button>
+            <p class="sc-hint mb-2">{{ tt('cp.deactivatedHint') }}</p>
+            <button class="sc-btn-secondary" :disabled="statusBusy" @click="reactivateChild">{{ tt('cp.reactivate') }}</button>
           </template>
           <template v-else>
-            <button v-if="!showDeactivate" class="sc-btn-danger" @click="showDeactivate = true">Deactivate child</button>
+            <button v-if="!showDeactivate" class="sc-btn-danger" @click="showDeactivate = true">{{ tt('cp.deactivate') }}</button>
             <div v-else class="border border-sc-n200 rounded-md p-3 space-y-2">
-              <label class="sc-label" for="deact-reason">Reason</label>
-              <input id="deact-reason" v-model="deactivateReason" class="sc-input" placeholder="e.g. withdrawn from the centre" />
+              <label class="sc-label" for="deact-reason">{{ tt('common.reason') }}</label>
+              <input id="deact-reason" v-model="deactivateReason" class="sc-input" :placeholder="tt('cp.deactivatePlaceholder')" />
               <div class="flex gap-2 justify-end">
-                <button class="sc-btn-secondary" @click="showDeactivate = false; deactivateReason = ''">Cancel</button>
-                <button class="sc-btn-danger" :disabled="statusBusy || deactivateReason.trim().length < 3" @click="deactivateChild">Confirm deactivate</button>
+                <button class="sc-btn-secondary" @click="showDeactivate = false; deactivateReason = ''">{{ tt('common.cancel') }}</button>
+                <button class="sc-btn-danger" :disabled="statusBusy || deactivateReason.trim().length < 3" @click="deactivateChild">{{ tt('cp.confirmDeactivate') }}</button>
               </div>
             </div>
           </template>

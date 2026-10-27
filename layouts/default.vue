@@ -78,7 +78,7 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
       <div class="h-14 flex items-center px-4 border-b border-sc-n200 gap-2">
         <BrandLogo class="h-8 w-auto max-w-[160px]" />
         <button class="ml-auto w-9 h-9 rounded-md hover:bg-sc-n100 grid place-items-center lg:hidden"
-                aria-label="Close menu" @click="sidebarOpen = false">✕</button>
+                :aria-label="t('layout.closeMenu')" @click="sidebarOpen = false">✕</button>
       </div>
       <!-- min-h-0: without it a flex item refuses to shrink below its content, so the
            overflow never engages and the nav pushes the sidebar taller instead. -->
@@ -107,11 +107,11 @@ const active = (to) => route.path === to || (to !== '/admin' && to !== '/teacher
     <div class="flex-1 min-w-0 lg:min-h-0 flex flex-col">
       <header class="h-14 bg-white border-b border-sc-n200 flex items-center px-4 sm:px-6 gap-2 sm:gap-3 shrink-0">
         <button class="relative w-9 h-9 -ml-1 rounded-md hover:bg-sc-n100 grid place-items-center lg:hidden"
-                aria-label="Open menu" :aria-expanded="sidebarOpen" @click="sidebarOpen = true">
+                :aria-label="t('layout.openMenu')" :aria-expanded="sidebarOpen" @click="sidebarOpen = true">
           <span class="text-lg leading-none">☰</span>
           <span v-if="totalBadges" class="absolute top-1 right-1 w-2 h-2 rounded-full bg-sc-danger-700" />
         </button>
-        <h1 class="text-base font-semibold truncate">{{ route.meta.title || '' }}</h1>
+        <h1 class="text-base font-semibold truncate">{{ route.meta.title ? t(route.meta.title) : '' }}</h1>
         <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
           <LanguageToggle />
           <NuxtLink to="/kiosk" class="sc-btn-secondary h-9 hidden md:inline-flex">{{ t('account.openKiosk') }}</NuxtLink>

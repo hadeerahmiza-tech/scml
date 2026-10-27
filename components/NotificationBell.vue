@@ -1,4 +1,5 @@
 <script setup>
+const { t: tt, dateLocale, locale } = useLang()
 const { data, refresh } = await useFetch('/api/notifications')
 const open = ref(false)
 async function markAll() { await $fetch('/api/notifications/read', { method: 'POST', body: {} }); refresh() }
@@ -14,7 +15,7 @@ if (import.meta.client) { const t = setInterval(() => { if (document.visibilityS
 
 <template>
   <div class="relative">
-    <button class="relative w-9 h-9 rounded-md hover:bg-sc-n100 grid place-items-center" @click="open = !open" aria-label="Notifications">
+    <button class="relative w-9 h-9 rounded-md hover:bg-sc-n100 grid place-items-center" @click="open = !open" :aria-label="tt('bell.title')">
       <!-- drawn rather than an emoji, so it takes the branch colour -->
       <svg viewBox="0 0 24 24" class="w-5 h-5 text-sc-orange-700" fill="none" stroke="currentColor"
            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -28,8 +29,8 @@ if (import.meta.client) { const t = setInterval(() => { if (document.visibilityS
     <div v-if="open" class="fixed inset-0 z-40" @click="open = false" />
     <div v-if="open" class="absolute right-0 top-11 w-80 sc-card shadow-lg z-50 max-h-[26rem] overflow-y-auto">
       <header class="px-3 py-2 border-b border-sc-n200 flex items-center justify-between sticky top-0 bg-white">
-        <span class="font-semibold text-sm">Notifications</span>
-        <button v-if="data?.unread" class="text-[12px] text-sc-orange-700" @click="markAll">Mark all read</button>
+        <span class="font-semibold text-sm">{{ tt('bell.title') }}</span>
+        <button v-if="data?.unread" class="text-[12px] text-sc-orange-700" @click="markAll">{{ tt('bell.markAll') }}</button>
       </header>
       <ul class="divide-y divide-sc-n200">
         <li v-for="n in data?.rows" :key="n.id">
@@ -37,14 +38,14 @@ if (import.meta.client) { const t = setInterval(() => { if (document.visibilityS
             <div class="flex items-start gap-2">
               <span :class="tone[n.kind] || 'sc-chip-neutral'" class="shrink-0">{{ n.kind.toLowerCase() }}</span>
               <div class="min-w-0">
-                <div class="text-[13px] font-medium text-sc-n900">{{ n.title }}</div>
-                <div class="text-[12px] text-sc-n500 line-clamp-2">{{ n.body }}</div>
-                <div class="text-[11px] text-sc-n500 mt-0.5">{{ new Date(n.created_at).toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' }) }}</div>
+                <div class="text-[13px] font-medium text-sc-n900">{{ serverText(n.title, locale) }}</div>
+                <div class="text-[12px] text-sc-n500 line-clamp-2">{{ serverText(n.body, locale) }}</div>
+                <div class="text-[11px] text-sc-n500 mt-0.5">{{ new Date(n.created_at).toLocaleString(dateLocale, { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur' }) }}</div>
               </div>
             </div>
           </button>
         </li>
-        <li v-if="!data?.rows?.length" class="px-3 py-8 text-center text-sc-n500 text-[13px]">Nothing yet.</li>
+        <li v-if="!data?.rows?.length" class="px-3 py-8 text-center text-sc-n500 text-[13px]">{{ tt('bell.none') }}</li>
       </ul>
     </div>
   </div>
