@@ -20,8 +20,9 @@ export default defineEventHandler(async (event) => {
   if (!q.includeInfo) where.severity = where.severity || { not: 'INFO' }
   if (q.from || q.to) {
     where.created_at = {}
-    if (q.from) where.created_at.gte = new Date(String(q.from))
-    if (q.to) { const t = new Date(String(q.to)); t.setHours(23, 59, 59); where.created_at.lte = t }
+    // Whole days in Malaysia, whatever timezone the server runs in.
+    if (q.from) where.created_at.gte = new Date(`${String(q.from).slice(0, 10)}T00:00:00+08:00`)
+    if (q.to) where.created_at.lte = new Date(`${String(q.to).slice(0, 10)}T23:59:59.999+08:00`)
   }
   // A branch admin reads their own branches' trail only.
   const branch = await auditWhere(await resolveScope(event))

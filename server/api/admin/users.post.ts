@@ -1,10 +1,9 @@
 import bcrypt from 'bcryptjs'
-import { requireAdmin } from '~~/server/utils/auth'
+import { requireAdmin, startingPassword } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { resolveScope, isInScope, singleCentre } from '~~/server/utils/centre'
 
-const DEFAULTS: Record<string, string> = { ADMIN: 'Admin@123', TEACHER: 'Teacher@123', PARENT: 'Parent@123' }
 
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
@@ -55,13 +54,14 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 409, message: `${email} already has an account.` })
   }
 
+  const starting = startingPassword()
   const user = await prisma.user.create({
     data: {
       full_name: b.full_name.trim(), email, phone: b.phone || null, role: b.role,
       ic_number: b.ic_number || null, status: 'ACTIVE',
       start_date: b.start_date ? new Date(b.start_date) : null,
       // A starting password so the account can be used immediately; they must change it.
-      password_hash: bcrypt.hashSync(DEFAULTS[b.role], 10), must_change_pw: true,
+      password_hash: bcrypt.hashSync(starting, 10), must_change_pw: true,
     },
   })
   // One of them is primary: where they land at sign-in. Theirs if they named a valid
@@ -99,5 +99,5 @@ export default defineEventHandler(async (event) => {
     entityLabel: user.full_name,
     after: { role: user.role, email, source: 'manual', branches: centreIds.length },
   })
-  return { ok: true, id: user.id, starting_password: DEFAULTS[b.role] }
+  return { ok: true, id: user.id, starting_password: starting }
 })

@@ -16,7 +16,10 @@ export default defineEventHandler(async (event) => {
 
   const file = await prisma.fileObject.findUnique({
     where: { id },
-    include: { photos: { include: { tags: true, activity: true } }, child_photo: true, centre_logo: true },
+    include: {
+      photos: { include: { tags: true, activity: true } }, child_photo: true, centre_logo: true,
+      obsPhotos: { include: { observation: { select: { child_id: true, deleted_at: true, child: { select: { centre_id: true } } } } } },
+    },
   })
   if (!file || file.deleted_at) throw createError({ statusCode: 404, message: 'File not found.' })
 
@@ -28,7 +31,9 @@ export default defineEventHandler(async (event) => {
     const myIds = new Set(mine.map((m) => m.child_id))
     const tagged = file.photos.some((p) => p.tags.some((t) => myIds.has(t.child_id)))
     const isOwnChildPhoto = !!file.child_photo && myIds.has(file.child_photo.id)
-    if (!tagged && !isOwnChildPhoto) {
+    // A progress photo is the parent's to see when it is of their own child.
+    const ownProgress = file.obsPhotos.some((o) => !o.observation.deleted_at && myIds.has(o.observation.child_id))
+    if (!tagged && !isOwnChildPhoto && !ownProgress) {
       await record(event, {
         action: 'UNAUTHORISED_FILE_ACCESS', severity: 'CRITICAL', entity: 'FileObject',
         entityId: id, entityLabel: file.original,
@@ -47,6 +52,7 @@ export default defineEventHandler(async (event) => {
     const centres = [
       ...(file.child_photo ? [file.child_photo.centre_id] : []),
       ...file.photos.map((p) => p.activity.centre_id),
+      ...file.obsPhotos.map((o) => o.observation.child.centre_id),
     ]
     const allowed = centres.length
       ? centres.some((c) => isInScope(scope, c))

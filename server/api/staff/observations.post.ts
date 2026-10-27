@@ -4,11 +4,14 @@ import { record } from '~~/server/utils/audit'
 import { notify, parentsForChild } from '~~/server/services/notify'
 import { assertCheckedInOn } from '~~/server/services/attendance'
 import { malaysianDate } from '~~/server/utils/time'
+import { assertChildrenInMyRooms } from '~~/server/utils/scope'
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
   const b = await readBody(event)
   if (!b.childId || !b.domainId || !b.level)
     throw createError({ statusCode: 400, message: 'Choose the child, the domain and the level.' })
+  // Progress is recorded by the child's own teachers (or an admin).
+  await assertChildrenInMyRooms(actor, [Number(b.childId)])
   const observedOn = b.observedOn ? new Date(b.observedOn) : malaysianDate()
   // Observed means seen here, so the child must have checked in that day.
   await assertCheckedInOn([Number(b.childId)], observedOn)

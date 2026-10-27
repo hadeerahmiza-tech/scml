@@ -49,7 +49,7 @@ function toggleDomain(id) {
 function toggleKid(id) {
   const i = f.participantIds.indexOf(id)
   if (i === -1) f.participantIds.push(id)
-  else { f.participantIds.splice(i, 1); delete formPhotos.closeups[id] }
+  else { f.participantIds.splice(i, 1); (formPhotos.closeups[id] || []).forEach(release); delete formPhotos.closeups[id] }
 }
 
 const MAX_PHOTOS = 3
@@ -72,14 +72,23 @@ async function pickCloseups(childId, e) {
   formPhotos.prep = ''
 }
 function dropCloseup(childId, i) {
+  release(formPhotos.closeups[childId][i])
   formPhotos.closeups[childId].splice(i, 1)
   if (!formPhotos.closeups[childId].length) delete formPhotos.closeups[childId]
 }
-const previews = new WeakMap()
+// A preview URL holds its image in memory until revoked, so each is released when its
+// photo is dropped, when the form is reset, and when the page closes.
+const previews = new Map()
 function preview(file) {
   if (!previews.has(file)) previews.set(file, URL.createObjectURL(file))
   return previews.get(file)
 }
+function release(file) {
+  const url = previews.get(file)
+  if (url) { URL.revokeObjectURL(url); previews.delete(file) }
+}
+function releaseAll() { [...previews.keys()].forEach(release) }
+onUnmounted(releaseAll)
 // Added after the activity was saved: straight up, one notification for that child's parents.
 async function sendLaterCloseups(activityId, childId, e) {
   const chosen = Array.from(e.target.files || []).slice(0, MAX_CLOSEUPS)
@@ -107,6 +116,7 @@ async function pickFiles(e) {
 }
 async function pickFormPhotos(e) {
   const chosen = Array.from(e.target.files || []).slice(0, MAX_PHOTOS)
+  formPhotos.files.forEach(release)
   if (!chosen.length) { formPhotos.files = []; return }
   formPhotos.prep = tt('activities.uploading')
   formPhotos.files = await prepareAll(chosen, (n, total) => { formPhotos.prep = `${n}/${total}` })
@@ -147,7 +157,7 @@ async function save() {
       + (r.closeups ? ` ${r.closeups} close-up(s) uploaded.` : '')
 
     Object.assign(f, { title: '', description: '', startTime: '', endTime: '', domainIds: [], notes: {} })
-    formPhotos.files = []; formPhotos.closeups = {}
+    formPhotos.files = []; formPhotos.closeups = {}; releaseAll()
     showForm.value = false
     await refresh()
   } catch (e) { err.value = e?.data?.message || 'Could not save the activity.' }

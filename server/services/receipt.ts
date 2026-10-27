@@ -27,6 +27,20 @@ const hex = (h: string): RGB => {
 const INK = hex('#2B2118'), HEAD = hex('#3A1E0B'), MUTED = hex('#7A6A5C'), LINE = hex('#EFE6D6')
 const GREEN = hex('#1F8A4C'), GREEN_SOFT = hex('#E6F5EC'), WHITE = rgb(1, 1, 1)
 
+/**
+ * Logos by file id, so printing a run of receipts does not fetch the same logo from
+ * storage each time. A replaced logo is a new file with a new id, so nothing goes stale.
+ */
+const logoCache = new Map<number, Uint8Array>()
+async function logoBytes(file: { id: number; path: string; url: string | null }) {
+  const hit = logoCache.get(file.id)
+  if (hit) return hit
+  const bytes = new Uint8Array(await getFile(file.path, file.url))
+  if (logoCache.size >= 20) logoCache.delete(logoCache.keys().next().value!)
+  logoCache.set(file.id, bytes)
+  return bytes
+}
+
 const money = (n: number) => 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const longDate = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' })
@@ -128,12 +142,12 @@ export async function renderReceiptPdf(p: Receipt): Promise<Uint8Array> {
 
   // ---- logo + branch ----
   let y = bandH + 8 * MM
-  const logoBytes = centre.logo
-    ? await getFile(centre.logo.path, centre.logo.url).catch(() => null)
+  const logoRaw = centre.logo
+    ? await logoBytes(centre.logo).catch(() => null)
     : await useStorage('assets:server').getItemRaw('default-logo.png').catch(() => null)
   let logoH = 0
-  if (logoBytes) {
-    const bytes = new Uint8Array(logoBytes as ArrayBufferLike)
+  if (logoRaw) {
+    const bytes = new Uint8Array(logoRaw as ArrayBufferLike)
     const isPng = bytes[0] === 0x89
     const img = await (isPng ? doc.embedPng(bytes) : doc.embedJpg(bytes)).catch(() => null)
     if (img) {

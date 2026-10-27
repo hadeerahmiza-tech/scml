@@ -8,7 +8,8 @@ async function go(n) {
   if (n.link) navigateTo(n.link)
 }
 const tone = { URGENT: 'sc-chip-danger', PAYMENT: 'sc-chip-warning', MEMO: 'sc-chip-info', NEWS: 'sc-chip-honey', ACTIVITY: 'sc-chip-success', PROGRESS: 'sc-chip-success' }
-if (import.meta.client) { const t = setInterval(refresh, 30000); onUnmounted(() => clearInterval(t)) }
+// Only while the tab is in view.
+if (import.meta.client) { const t = setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 30000); onUnmounted(() => clearInterval(t)) }
 </script>
 
 <template>

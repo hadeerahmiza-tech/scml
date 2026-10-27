@@ -20,8 +20,9 @@ export default defineEventHandler(async (event) => {
       include: { classroom: true, domains: { include: { domain: true } }, participants: { where: { child_id: { in: ids } } } },
     }),
     prisma.observation.findMany({
-      where: { child_id: { in: ids } }, orderBy: { observed_on: 'desc' }, take: 60,
-      include: { domain: true },
+      // A note an admin removed must not stay on the parent's screen.
+      where: { child_id: { in: ids }, deleted_at: null }, orderBy: { observed_on: 'desc' }, take: 60,
+      include: { domain: true, photos: { select: { file_id: true } } },
     }),
     prisma.parentMemo.findMany({ where: { child_id: { in: ids } }, orderBy: { id: 'desc' }, take: 10, include: { child: true } }),
     prisma.invoice.findMany({ where: { child_id: { in: ids }, status: { in: ['UNPAID', 'OVERDUE', 'PARTIAL'] } }, include: { child: true } }),
@@ -60,6 +61,7 @@ export default defineEventHandler(async (event) => {
         progress: childObs.slice(0, 12).map((o) => ({
           domain: o.domain.name_en, bm: o.domain.name_bm, code: o.domain.code,
           level: o.level, note: o.note, observed_on: o.observed_on,
+          photos: o.photos.map((p) => p.file_id),
         })),
         progressSummary: summarise(childObs),
       }

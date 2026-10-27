@@ -1,4 +1,5 @@
 import { prisma } from '../utils/prisma'
+import { today } from '../utils/time'
 import { isInScope, type CentreScope } from '../utils/centre'
 
 /**
@@ -84,6 +85,30 @@ export function canApprove(a: { is_group_wide: boolean; centreIds: number[] }, s
   if (scope.kind === 'all') return true
   if (a.is_group_wide) return false
   return a.centreIds.length > 0 && a.centreIds.every((id) => scope.ids.includes(id))
+}
+
+/**
+ * The newsletters a parent may read, given their children: published, aimed at a branch
+ * one of them attends (or the whole group), at their programme or classroom (or everyone),
+ * and running today. Shared by the news list and the unread badge, which used to differ —
+ * the badge counted every branch's newsletters and so never cleared.
+ *
+ * Dates compare against today in Malaysia, as dates: a newsletter ending today still
+ * shows today. A child with no programme yet simply matches no programme-aimed post.
+ */
+export function parentAnnouncementWhere(kids: { centre_id: number; program: string | null; classroom_id: number | null }[]) {
+  const day = today()
+  const programs = [...new Set(kids.map((k) => k.program).filter(Boolean))] as any[]
+  const rooms = [...new Set(kids.map((k) => k.classroom_id).filter(Boolean))] as number[]
+  return {
+    status: 'PUBLISHED' as const,
+    AND: [
+      { OR: [{ is_group_wide: true }, { centres: { some: { centre_id: { in: [...new Set(kids.map((k) => k.centre_id))] } } } }] },
+      { OR: [{ audience: 'ALL' as const }, { audience: 'PROGRAM' as const, program: { in: programs } }, { audience: 'CLASSROOM' as const, classroom_id: { in: rooms } }] },
+      { OR: [{ starts_on: null }, { starts_on: { lte: day } }] },
+      { OR: [{ ends_on: null }, { ends_on: { gte: day } }] },
+    ],
+  }
 }
 
 /** canApprove as a `where`, for counting what is waiting for this admin. Same rule. */

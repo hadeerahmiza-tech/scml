@@ -1,25 +1,49 @@
 import { prisma } from '../utils/prisma'
+import { allCentres } from '../utils/prisma.unscoped'
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
 /**
- * Each branch numbers its own invoices, prefixed with its code — KPKM-INV-2026-0001 —
- * so a number is traceable to where it was issued. The count is filtered by branch
- * explicitly: a super admin's scope spans every branch, and relying on the ambient
- * filter would make the sequence depend on who happened to run the billing.
+ * Each branch numbers its own invoices and receipts per year, prefixed with its code —
+ * KPKM-INV-2026-0001, KPKM-RCP-2026-0001 — so a number is traceable to where it was
+ * issued.
+ *
+ * The next number follows the highest one already issued, never a count: a count drops
+ * when an invoice is erased with its child, and the next number then collides with one
+ * still on the books. Read across every branch, so the sequence never depends on who ran
+ * the billing. Two people issuing at the same moment can still both pick the same next
+ * number; the unique index refuses the second, and `withNumberRetry` tries again.
  */
-export async function nextInvoiceNo(year: number, centreId: number) {
-  const centre = await prisma.centre.findUnique({ where: { id: centreId }, select: { code: true } })
-  const n = await prisma.invoice.count({ where: { period_year: year, centre_id: centreId } })
-  return `${centre?.code ?? 'SC'}-INV-${year}-${String(n + 1).padStart(4, '0')}`
+const pad = (n: number) => String(n).padStart(4, '0')
+const numbering = () => allCentres('numbering must see every number already issued, at every branch')
+
+async function prefixFor(kind: 'INV' | 'RCP', year: number, centreId: number) {
+  const centre = await numbering().centre.findUnique({ where: { id: centreId }, select: { code: true } })
+  return `${centre?.code ?? 'SC'}-${kind}-${year}-`
+}
+
+/** The highest sequence number issued under a prefix (numeric, so 10000 beats 9999). */
+async function lastIssued(kind: 'INV' | 'RCP', prefix: string) {
+  const db = numbering()
+  const nos = kind === 'INV'
+    ? (await db.invoice.findMany({ where: { invoice_no: { startsWith: prefix } }, select: { invoice_no: true } })).map((r) => r.invoice_no)
+    : (await db.payment.findMany({ where: { receipt_no: { startsWith: prefix } }, select: { receipt_no: true } })).map((r) => r.receipt_no!)
+  return nos.reduce((max, no) => Math.max(max, Number(no.slice(prefix.length)) || 0), 0)
 }
 
 export async function nextReceiptNo(year: number, centreId: number) {
-  const centre = await prisma.centre.findUnique({ where: { id: centreId }, select: { code: true } })
-  const n = await prisma.payment.count({
-    where: { receipt_no: { not: null }, invoice: { centre_id: centreId } },
-  })
-  return `${centre?.code ?? 'SC'}-RCP-${year}-${String(n + 1).padStart(4, '0')}`
+  const prefix = await prefixFor('RCP', year, centreId)
+  return prefix + pad((await lastIssued('RCP', prefix)) + 1)
+}
+
+/** Run `fn`, trying again if a number it used was taken in the meantime. */
+export async function withNumberRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await fn() }
+    catch (e: any) {
+      if (e?.code !== 'P2002' || i >= tries) throw e
+    }
+  }
 }
 
 /** Every plan that applies to this child — a child-specific fee always applies; a classroom/program
@@ -53,6 +77,20 @@ export async function generateInvoices(year: number, month: number, commit: bool
       )
     : new Set<string>()
 
+  // Each branch's next number is looked up once and counted up from there, rather than
+  // re-read for every child. A clash (someone else issuing at the same time) drops the
+  // branch's counter so the retry reads it afresh.
+  const issued_ = new Map<number, { prefix: string; next: number }>()
+  async function issueInvoiceNo(centreId: number) {
+    let s = issued_.get(centreId)
+    if (!s) {
+      const prefix = await prefixFor('INV', year, centreId)
+      s = { prefix, next: (await lastIssued('INV', prefix)) + 1 }
+      issued_.set(centreId, s)
+    }
+    return s.prefix + pad(s.next++)
+  }
+
   const preview: any[] = []
   for (const child of children) {
     if (already.has(child.id)) {
@@ -74,9 +112,9 @@ export async function generateInvoices(year: number, month: number, commit: bool
     if (commit) {
       const issued = new Date(Date.UTC(year, month - 1, 1))
       const due = new Date(Date.UTC(year, month - 1, 10))
-      await prisma.invoice.create({
+      await withNumberRetry(async () => prisma.invoice.create({
         data: {
-          invoice_no: await nextInvoiceNo(year, child.centre_id), child_id: child.id,
+          invoice_no: await issueInvoiceNo(child.centre_id), child_id: child.id,
           centre_id: child.centre_id,
           period_month: month, period_year: year, issued_on: issued, due_on: due,
           subtotal: total, total, status: 'UNPAID', created_by: userId,
@@ -84,7 +122,7 @@ export async function generateInvoices(year: number, month: number, commit: bool
             fee_plan_id: p.id, label: `${p.name} — ${MONTHS[month - 1]} ${year}`, amount: p.amount,
           })) },
         },
-      })
+      }).catch((e) => { if (e?.code === 'P2002') issued_.delete(child.centre_id); throw e }))
     }
   }
   return preview

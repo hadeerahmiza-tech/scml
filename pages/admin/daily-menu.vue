@@ -4,7 +4,7 @@ definePageMeta({ title: 'Daily Menu' })
 const { centres, multi: multiBranch } = await useCentres()
 const centreId = ref(centres.value?.length === 1 ? centres.value[0].id : '')
 
-const date = ref(new Date().toISOString().slice(0, 10))
+const date = ref(malaysiaToday())
 const { data: rows, refresh } = await useFetch('/api/admin/daily-menu', {
   query: computed(() => ({ date: date.value, centre_id: centreId.value || undefined })),
 })

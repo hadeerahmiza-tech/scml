@@ -62,9 +62,9 @@ async function removeObs(id) {
   await refresh()
 }
 
-function photoUrl(file) {
-  return file.thumb_url || file.url || `/uploads/${file.thumb_path || file.path}`
-}
+// Through /api/files, which checks who is asking: storage URLs are private and never served.
+const photoUrl = (fileId, thumb = true) => `/api/files/${fileId}${thumb ? '?thumb=1' : ''}`
+const openPhoto = (fileId) => window.open(photoUrl(fileId, false), '_blank')
 </script>
 <template>
   <div class="space-y-4 max-w-4xl">
@@ -134,9 +134,9 @@ function photoUrl(file) {
           </div>
           <p v-if="o.note" class="text-sc-n700 text-[14px]">{{ o.note }}</p>
           <div v-if="o.photos?.length" class="flex gap-2 mt-2 flex-wrap">
-            <img v-for="p in o.photos" :key="p.id" :src="photoUrl(p.file)"
+            <img v-for="p in o.photos" :key="p.id" :src="photoUrl(p.file_id)" alt=""
                  class="w-20 h-20 rounded-md object-cover border border-sc-n200 cursor-pointer"
-                 @click="window.open(p.file.url || `/uploads/${p.file.path}`, '_blank')" />
+                 @click="openPhoto(p.file_id)" />
           </div>
         </article>
         <div v-if="!obs?.length" class="sc-card p-10 text-center text-sc-n500">{{ t('progress.none') }}</div>

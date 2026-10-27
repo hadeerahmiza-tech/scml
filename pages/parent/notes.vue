@@ -21,7 +21,7 @@ const { childId } = useBrand()
 const f = reactive({
   childId: Number(route.query.child) || childId.value || null,
   type: 'EARLY_PICKUP', body: '', pickupTime: '', pickupBy: '',
-  forDate: new Date().toISOString().slice(0, 10),
+  forDate: malaysiaToday(),
 })
 watchEffect(() => { if (!f.childId && kids.value.length) f.childId = kids.value[0].id })
 watch(() => f.childId, (id) => { if (id) childId.value = id }, { immediate: true })

@@ -2,7 +2,7 @@ import { readActor, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { myChildren } from '~~/server/utils/scope'
 import { resolveScope, announcementWhere } from '~~/server/utils/centre'
-import { canApprove, targetingOf } from '~~/server/services/announcements'
+import { canApprove, targetingOf, parentAnnouncementWhere } from '~~/server/services/announcements'
 
 /**
  * Parents see only what is aimed at them; staff see their own branches.
@@ -14,28 +14,13 @@ import { canApprove, targetingOf } from '~~/server/services/announcements'
 export default defineEventHandler(async (event) => {
   const actor = readActor(event)
   if (!actor) throw createError({ statusCode: 401, message: 'Not signed in.' })
-  const today = new Date()
 
   const where: any = { deleted_at: null }
   const and: any[] = []
   let scope: Awaited<ReturnType<typeof resolveScope>> | null = null
 
   if (actor.role === 'PARENT') {
-    where.status = 'PUBLISHED'
-    const kids = await myChildren(actor.id)
-    const kidCentres = [...new Set(kids.map((k) => k!.centre_id))]
-    and.push(
-      { OR: [{ is_group_wide: true }, { centres: { some: { centre_id: { in: kidCentres } } } }] },
-      {
-        OR: [
-          { audience: 'ALL' },
-          { audience: 'PROGRAM', program: { in: kids.map((k) => k!.program) } },
-          { audience: 'CLASSROOM', classroom_id: { in: kids.map((k) => k!.classroom_id!).filter(Boolean) } },
-        ],
-      },
-      { OR: [{ starts_on: null }, { starts_on: { lte: today } }] },
-      { OR: [{ ends_on: null }, { ends_on: { gte: today } }] },
-    )
+    and.push(parentAnnouncementWhere((await myChildren(actor.id)) as any[]))
   } else {
     scope = await resolveScope(event)
     const branch = announcementWhere(scope)

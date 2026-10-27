@@ -34,7 +34,12 @@ const codeLocked = ref(false)
 const lockedInvoices = ref(0)
 const lockedCode = ref('')
 
+// The logo preview holds the picked image in memory until its URL is revoked.
+function releasePreview() { if (logoPreview.value.startsWith('blob:')) URL.revokeObjectURL(logoPreview.value) }
+onUnmounted(releasePreview)
+
 function openAdd() {
+  releasePreview()
   editingId.value = null
   Object.assign(f, { name: '', code: '', address: '', phone: '', brand_color: '' })
   logoFile.value = null; logoPreview.value = ''
@@ -42,6 +47,7 @@ function openAdd() {
   err.value = ''; show.value = true
 }
 function openEdit(c) {
+  releasePreview()
   editingId.value = c.id
   Object.assign(f, { name: c.name, code: c.code, address: c.address || '', phone: c.phone || '', brand_color: c.brand_color || '' })
   logoFile.value = null

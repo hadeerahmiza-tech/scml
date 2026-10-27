@@ -11,8 +11,7 @@ export default defineEventHandler(async (event) => {
   const roomIds = mine.map((m) => m.classroom_id)
   const rooms = mine.map((m) => m.classroom)
 
-  const all = await Promise.all(roomIds.map((id) => board(id)))
-  const children = all.flat()
+  const children = roomIds.length ? await board(roomIds) : []
 
   const memos = await prisma.parentMemo.findMany({
     where: { status: 'NEW', child: { classroom_id: { in: roomIds } } },

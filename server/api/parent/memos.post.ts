@@ -2,6 +2,7 @@ import { requireParent, assertMyChild } from '~~/server/utils/scope'
 import { prisma } from '~~/server/utils/prisma'
 import { notify, staffForChild } from '~~/server/services/notify'
 import { record } from '~~/server/utils/audit'
+import { today } from '~~/server/utils/time'
 
 const LABEL: Record<string, string> = {
   GENERAL: 'Note', EARLY_PICKUP: 'Early pick-up', LATE_DROPOFF: 'Late drop-off',
@@ -16,12 +17,14 @@ export default defineEventHandler(async (event) => {
   await assertMyChild(actor.id, childId)
   if (!b.body?.trim()) throw createError({ statusCode: 400, message: 'Write the note before sending.' })
 
-  const forDate = b.forDate ? new Date(b.forDate) : new Date()
+  // The day as the parent picked it, or today in Malaysia (not the server's UTC day).
+  const forDate = b.forDate ? new Date(String(b.forDate).slice(0, 10)) : today()
+  if (Number.isNaN(forDate.getTime())) throw createError({ statusCode: 400, message: 'That date could not be read.' })
   const memo = await prisma.parentMemo.create({
     data: {
       child_id: childId, parent_id: actor.id,
       type: b.type || 'GENERAL', body: b.body.trim(),
-      for_date: new Date(Date.UTC(forDate.getFullYear(), forDate.getMonth(), forDate.getDate())),
+      for_date: forDate,
       pickup_time: b.pickupTime || null, pickup_by: b.pickupBy || null,
     },
     include: { child: true },

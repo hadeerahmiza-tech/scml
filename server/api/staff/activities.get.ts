@@ -1,12 +1,16 @@
 import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
+import { myClassroomIds, activitiesOfRooms } from '~~/server/utils/scope'
+
+/** A teacher sees the activities of their own classrooms; an admin the whole branch. */
 export default defineEventHandler(async (event) => {
-  requireStaff(event)
+  const actor = requireStaff(event)
   const q = getQuery(event)
   const where: any = { deleted_at: null }
   if (q.classroomId) where.classroom_id = Number(q.classroomId)
   if (q.childId) where.OR = [{ child_id: Number(q.childId) }, { participants: { some: { child_id: Number(q.childId) } } }]
   if (q.date) where.date = new Date(String(q.date))
+  where.AND = [activitiesOfRooms(await myClassroomIds(actor))]
   const acts = await prisma.activity.findMany({
     where, orderBy: [{ date: 'desc' }, { id: 'desc' }], take: 100,
     include: {

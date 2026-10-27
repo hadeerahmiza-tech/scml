@@ -18,23 +18,29 @@ export default defineEventHandler(async (event) => {
   if (!user) throw createError({ statusCode: 404, message: 'Person not found.' })
   if (user.role === 'PARENT') throw createError({ statusCode: 403, message: 'Cannot edit HR fields for parents.' })
 
+  // Only fields actually sent are touched: one left out means "leave it alone", and an
+  // empty string means "clear it". Otherwise a form that does not carry, say, the bank
+  // account would erase it on every save.
+  const text = (k: string) => (k in b ? (String(b[k] ?? '').trim() || null) : undefined)
+  const date = (k: string) => (k in b ? (b[k] ? new Date(b[k]) : null) : undefined)
+
   const before = user
   const after = await prisma.user.update({
     where: { id },
     data: {
-      start_date: b.start_date ? new Date(b.start_date) : null,
-      staff_number: b.staff_number?.trim() || null,
-      kwsp_number: b.kwsp_number?.trim() || null,
-      income_tax_number: b.income_tax_number?.trim() || null,
-      bank_name: b.bank_name?.trim() || null,
-      bank_account_number: b.bank_account_number?.trim() || null,
-      has_kap_certificate: b.has_kap_certificate || false,
-      spouse_name: b.spouse_name?.trim() || null,
-      spouse_phone: b.spouse_phone?.trim() || null,
-      spouse_relationship: b.spouse_relationship?.trim() || null,
-      guardian_name: b.guardian_name?.trim() || null,
-      guardian_phone: b.guardian_phone?.trim() || null,
-      guardian_relationship: b.guardian_relationship?.trim() || null,
+      start_date: date('start_date'),
+      staff_number: text('staff_number'),
+      kwsp_number: text('kwsp_number'),
+      income_tax_number: text('income_tax_number'),
+      bank_name: text('bank_name'),
+      bank_account_number: text('bank_account_number'),
+      has_kap_certificate: 'has_kap_certificate' in b ? !!b.has_kap_certificate : undefined,
+      spouse_name: text('spouse_name'),
+      spouse_phone: text('spouse_phone'),
+      spouse_relationship: text('spouse_relationship'),
+      guardian_name: text('guardian_name'),
+      guardian_phone: text('guardian_phone'),
+      guardian_relationship: text('guardian_relationship'),
     },
   })
 

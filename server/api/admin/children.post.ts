@@ -1,7 +1,6 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import bcrypt from 'bcryptjs'
 import { allCentres } from '~~/server/utils/prisma.unscoped'
 import { resolveScope, isInScope, ensureParentHome } from '~~/server/utils/centre'
 
@@ -90,7 +89,9 @@ export default defineEventHandler(async (event) => {
         create: {
           email: String(p.email).toLowerCase(), full_name: p.name,
           role: 'PARENT', status: 'ACTIVE', phone: p.phone,
-          password_hash: bcrypt.hashSync('Parent@123', 10), must_change_pw: true,
+          // No password until an admin issues a one-off one (People → Fix now): a fixed
+          // default would leave the account open to anyone who knows the email.
+          password_hash: null, must_change_pw: true,
         },
       })
       userId = u.id

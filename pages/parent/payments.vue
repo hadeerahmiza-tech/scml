@@ -3,7 +3,7 @@ definePageMeta({ layout: 'family' })
 const { data, refresh } = await useFetch('/api/parent/invoices')
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
 const paying = ref(null)
-const f = reactive({ amount: '', method: 'DUITNOW', reference: '', paidAt: new Date().toISOString().slice(0,10) })
+const f = reactive({ amount: '', method: 'DUITNOW', reference: '', paidAt: malaysiaToday() })
 const busy = ref(false); const err = ref(''); const ok = ref('')
 
 const methods = [['DUITNOW','DuitNow'],['FPX','Online banking / FPX'],['EWALLET','E-wallet'],['CARD','Card'],['BANK_TRANSFER','Bank transfer']]

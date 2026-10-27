@@ -1,5 +1,4 @@
 import ExcelJS from 'exceljs'
-import bcrypt from 'bcryptjs'
 import { prisma } from '../utils/prisma'
 import { ENTITIES, type Col } from './importSpec'
 import { coerceCell, clean, CLEAR } from './coerce'
@@ -7,7 +6,11 @@ import { EXAMPLE_MARKER } from './xlsx'
 import { ensureParentHome } from '../utils/centre'
 
 /** Starting password for an account created by import — same as every other creation path. */
-const STARTING_PASSWORD: Record<string, string> = { ADMIN: 'Admin@123', TEACHER: 'Teacher@123', PARENT: 'Parent@123' }
+/**
+ * Imported accounts start with no password: an admin issues each person a one-off one
+ * from People (Fix now) when handing over their login. A fixed default for a whole
+ * import would leave every account open to anyone who knows an email on the list.
+ */
 
 export type RowError = { column: string; message: string }
 export type Parsed = {
@@ -201,7 +204,7 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
       // Only a brand-new account needs a starting password — never touch an existing one's password on re-import.
       const rec = await prisma.user.upsert({
         where: { email: p.email }, update: strip(data),
-        create: { ...data, password_hash: bcrypt.hashSync(STARTING_PASSWORD[p.role] || 'Teacher@123', 10) },
+        create: { ...data, password_hash: null },
       })
       r.target_type = 'User'; r.target_id = rec.id
       if (p.assigned_classrooms) {
@@ -252,7 +255,7 @@ async function upsertGuardians(childId: number, centreId: number, p: any) {
         update: {},
         create: {
           email, full_name: name, role: 'PARENT', status: 'ACTIVE', phone, must_change_pw: true,
-          password_hash: bcrypt.hashSync(STARTING_PASSWORD.PARENT, 10),
+          password_hash: null,
         },
       })
       userId = u.id

@@ -14,9 +14,7 @@ export default defineEventHandler(async (event) => {
   const q = getQuery(event)
   if (q.classroomId) return board(Number(q.classroomId))
   if (q.classroomIds) {
-    const ids = String(q.classroomIds).split(',').map(Number).filter(Boolean)
-    const lists = await Promise.all(ids.map(id => board(id)))
-    return lists.flat()
+    return board(String(q.classroomIds).split(',').map(Number).filter(Boolean))
   }
   return board()
 })

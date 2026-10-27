@@ -1,9 +1,9 @@
 import { readActor, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
-import { myClassroomIds } from '~~/server/utils/scope'
+import { myClassroomIds, myChildren } from '~~/server/utils/scope'
 import { today } from '~~/server/services/attendance'
 import { resolveScope, centreWhere, announcementWhere } from '~~/server/utils/centre'
-import { approvableWhere } from '~~/server/services/announcements'
+import { approvableWhere, parentAnnouncementWhere } from '~~/server/services/announcements'
 
 /** Counts behind the red dots — only things that need a person to act. */
 export default defineEventHandler(async (event) => {
@@ -16,8 +16,9 @@ export default defineEventHandler(async (event) => {
     const [incidents, invoices, news] = await Promise.all([
       prisma.incidentParty.count({ where: { child_id: { in: ids }, acknowledged_at: null, incident: { deleted_at: null } } }),
       prisma.invoice.count({ where: { child_id: { in: ids }, status: { in: ['UNPAID', 'OVERDUE', 'PARTIAL'] } } }),
+      // The same newsletters the parent's news list shows, unread.
       prisma.announcement.count({
-        where: { deleted_at: null, status: 'PUBLISHED', reads: { none: { user_id: actor.id } } },
+        where: { deleted_at: null, ...parentAnnouncementWhere((await myChildren(actor.id)) as any[]), reads: { none: { user_id: actor.id } } },
       }),
     ])
     return { incidents, payments: invoices, news }

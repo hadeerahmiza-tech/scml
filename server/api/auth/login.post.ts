@@ -7,13 +7,27 @@ import { brandFor } from '~~/server/utils/brand'
 export default defineEventHandler(async (event) => {
   const { email, password } = await readBody(event)
   const generic = 'Email or password is incorrect.'
-  const user = await prisma.user.findUnique({ where: { email: String(email || '').toLowerCase() } })
+  // One spelling of the address for the lookup, the lockout and the log alike, so changing
+  // its case cannot reset the count.
+  const login = String(email || '').trim().toLowerCase()
+
+  // Five wrong passwords for one email locks it for 15 minutes. Counted from the audit
+  // log, which already records each failure, so it holds across server instances.
+  const attempts = await prisma.auditLog.count({
+    where: {
+      action: 'LOGIN_FAILED', entity_label: login,
+      created_at: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+    },
+  })
+  if (attempts >= 5)
+    throw createError({ statusCode: 429, message: 'Too many attempts. Wait 15 minutes, then try again.' })
+  const user = await prisma.user.findUnique({ where: { email: login } })
 
   if (!user || !user.password_hash || !(await bcrypt.compare(String(password || ''), user.password_hash))) {
     await record(event, {
       action: 'LOGIN_FAILED', severity: 'WARNING', entity: 'User',
-      entityId: user?.id, entityLabel: String(email),
-      actorOverride: { name: String(email || 'unknown'), role: 'ANONYMOUS' },
+      entityId: user?.id, entityLabel: login,
+      actorOverride: { name: login || 'unknown', role: 'ANONYMOUS' },
     })
     throw createError({ statusCode: 401, message: generic })
   }
@@ -28,6 +42,8 @@ export default defineEventHandler(async (event) => {
   const guardianships = await prisma.childGuardian.count({ where: { user_id: user.id } })
   setCookie(event, 'sc_token', signToken(actor), {
     httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 12,
+    // Never sent over plain http in production.
+    secure: process.env.NODE_ENV === 'production',
   })
   await prisma.user.update({ where: { id: user.id }, data: { last_login_at: new Date() } })
   // Carry the saved language back so the browser can apply it straight away.

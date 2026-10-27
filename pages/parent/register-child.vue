@@ -7,7 +7,7 @@ const { data: centres } = await useFetch('/api/centres-public')
 const { data: branch } = await useFetch('/api/parent/branch')
 const f = reactive({
   full_name:'', nickname:'', mykid_no:'', dob:'', gender:'FEMALE',
-  relationship:'MOTHER', phone:'', enrolled_on: new Date().toISOString().slice(0,10),
+  relationship:'MOTHER', phone:'', enrolled_on: malaysiaToday(),
   photo_consent:true, allergies:'', medical_notes:'', dietary_notes:'', blood_type:'',
   emergency_name:'', emergency_phone:'', emergency_relationship:'',
   centre_id: '',

@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs'
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
@@ -24,7 +23,8 @@ export default defineEventHandler(async (event) => {
       where: { email }, update: {},
       create: {
         email, full_name: b.name.trim(), role: 'PARENT', status: 'ACTIVE', phone: b.phone.trim(),
-        password_hash: bcrypt.hashSync('Parent@123', 10), must_change_pw: true,
+        // No password until an admin issues a one-off one (People → Fix now).
+        password_hash: null, must_change_pw: true,
       },
     })
     userId = u.id

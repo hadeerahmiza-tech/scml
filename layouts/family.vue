@@ -3,7 +3,8 @@ const { user } = useAuth()
 const { t } = useLang()
 const route = useRoute()
 const { data: badges, refresh: refreshBadges } = await useFetch('/api/badges')
-if (import.meta.client) { const t = setInterval(refreshBadges, 30000); onUnmounted(() => clearInterval(t)) }
+// Only while the tab is in view: a phone left on this page in a pocket need not keep asking.
+if (import.meta.client) { const t = setInterval(() => { if (document.visibilityState === 'visible') refreshBadges() }, 30000); onUnmounted(() => clearInterval(t)) }
 watch(() => route.path, () => refreshBadges())
 const b = computed(() => badges.value || {})
 const tabs = computed(() => [

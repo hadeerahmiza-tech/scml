@@ -1,18 +1,40 @@
 import jwt from 'jsonwebtoken'
+import { randomBytes } from 'node:crypto'
 import type { H3Event } from 'h3'
+
+/**
+ * A one-off starting password, shown once to the admin who set it. Never a fixed
+ * default: a fixed one is public the moment it is in the code, and an account sitting
+ * on it belongs to whoever knows the email first.
+ */
+export function startingPassword() {
+  return randomBytes(8).toString('base64url')
+}
 
 export type Actor = { id: number; role: string; full_name: string; email: string }
 
+/**
+ * The key sessions are signed with. A placeholder in production would let anyone who
+ * has read this repository sign themselves in as anyone, so production refuses to run
+ * on one — loudly, on the first request — rather than quietly accepting it.
+ */
+const PLACEHOLDERS = new Set(['', 'dev-secret', 'change-me'])
+function jwtSecret() {
+  const secret = String(useRuntimeConfig().jwtSecret || '')
+  if (process.env.NODE_ENV === 'production' && PLACEHOLDERS.has(secret))
+    throw new Error('JWT_SECRET is not set. Set it to a long random value (see DEPLOY.md) and redeploy.')
+  return secret
+}
+
 export function signToken(user: Actor) {
-  const secret = useRuntimeConfig().jwtSecret
-  return jwt.sign(user, secret, { expiresIn: '12h' })
+  return jwt.sign(user, jwtSecret(), { expiresIn: '12h' })
 }
 
 export function readActor(event: H3Event): Actor | null {
   const token = getCookie(event, 'sc_token')
   if (!token) return null
   try {
-    return jwt.verify(token, useRuntimeConfig().jwtSecret) as Actor
+    return jwt.verify(token, jwtSecret()) as Actor
   } catch {
     return null
   }

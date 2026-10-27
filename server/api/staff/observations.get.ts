@@ -22,6 +22,6 @@ export default defineEventHandler(async (event) => {
   return prisma.observation.findMany({
     where: { child_id: childId, deleted_at: null, child },
     orderBy: { observed_on: 'desc' },
-    include: { domain: true, photos: { include: { file: true } } },
+    include: { domain: true, photos: { select: { id: true, file_id: true } } },
   })
 })

@@ -1,7 +1,7 @@
 import type { MultiPartData } from 'h3'
 import { prisma } from '../utils/prisma'
 import { storeImage } from './upload'
-import { notify, parentsForChild } from './notify'
+import { notify } from './notify'
 
 /** Photos of the whole group, per activity. */
 export const MAX_GROUP_PHOTOS = 3
@@ -99,9 +99,14 @@ export async function notifyActivityParents(
   photos: Awaited<ReturnType<typeof attachPhotos>> | null,
   isNew: boolean,
 ) {
+  // Every participant's parents in one query, rather than one per child.
+  const links = await prisma.childGuardian.findMany({
+    where: { child_id: { in: activity.participants.map((p) => p.child_id) }, user_id: { not: null } },
+    select: { child_id: true, user_id: true },
+  })
   const perParent = new Map<number, Participant[]>()
   for (const p of activity.participants) {
-    for (const uid of await parentsForChild(p.child_id))
+    for (const uid of new Set(links.filter((l) => l.child_id === p.child_id).map((l) => l.user_id!)))
       perParent.set(uid, [...(perParent.get(uid) || []), p])
   }
 

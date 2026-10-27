@@ -3,7 +3,7 @@ const props = defineProps({ rooms: Array })
 const emit = defineEmits(['saved', 'close'])
 const f = reactive({
   full_name:'', nickname:'', mykid_no:'', dob:'', gender:'FEMALE', classroom_id:'',
-  enrolled_on: new Date().toISOString().slice(0,10), photo_consent:true,
+  enrolled_on: malaysiaToday(), photo_consent:true,
   allergies:'', medical_notes:'', dietary_notes:'', blood_type:'', nfc_uid:'', address:'',
   mother_name:'', mother_phone:'', mother_email:'', mother_ic:'',
   father_name:'', father_phone:'', father_email:'', father_ic:'',

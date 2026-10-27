@@ -154,6 +154,11 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
               <li v-for="(o, j) in k.progress" :key="j" class="border-l-2 border-sc-orange pl-3">
                 <div class="text-[13px]"><strong>{{ o.domain }}</strong> — <span class="text-sc-n500">{{ o.level.toLowerCase() }}</span></div>
                 <p v-if="o.note" class="text-[13px] text-sc-n700">{{ o.note }}</p>
+                <div v-if="o.photos?.length" class="flex gap-2 mt-1.5 flex-wrap">
+                  <a v-for="f in o.photos" :key="f" :href="`/api/files/${f}`" target="_blank" rel="noopener">
+                    <img :src="`/api/files/${f}?thumb=1`" alt="" class="w-16 h-16 rounded-md object-cover border border-sc-n200" loading="lazy" />
+                  </a>
+                </div>
                 <div class="text-[11px] text-sc-n500">{{ new Date(o.observed_on).toLocaleDateString('en-GB', { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
               </li>
             </ul>

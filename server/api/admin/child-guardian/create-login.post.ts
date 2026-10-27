@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs'
-import { requireAdmin } from '~~/server/utils/auth'
+import { requireAdmin, startingPassword } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { resolveScope, assertInScope, ensureParentHome } from '~~/server/utils/centre'
 import { record } from '~~/server/utils/audit'
@@ -29,10 +29,11 @@ export default defineEventHandler(async (event) => {
   if (existing && existing.role !== 'PARENT')
     throw createError({ statusCode: 409, message: `${email} belongs to a staff account. Use a different email.` })
 
+  const starting = existing ? null : startingPassword()
   const user = existing ?? await prisma.user.create({
     data: {
       email, full_name: guardian.name, role: 'PARENT', status: 'ACTIVE', phone: guardian.phone,
-      password_hash: bcrypt.hashSync('Parent@123', 10), must_change_pw: true,
+      password_hash: bcrypt.hashSync(starting!, 10), must_change_pw: true,
     },
   })
   await prisma.childGuardian.update({ where: { id }, data: { user_id: user.id, email } })
@@ -44,5 +45,5 @@ export default defineEventHandler(async (event) => {
     after: { guardian: guardian.name, parent_id: user.id, email, reused_existing: !!existing },
   })
 
-  return { ok: true, linked: !!existing, email, starting_password: existing ? null : 'Parent@123' }
+  return { ok: true, linked: !!existing, email, starting_password: starting }
 })

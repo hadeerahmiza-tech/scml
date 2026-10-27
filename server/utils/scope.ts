@@ -55,6 +55,25 @@ export async function myClassroomIds(actor: { id: number; role: string }) {
   return mine.map((m) => m.classroom_id)
 }
 
+/**
+ * Activities that touch a teacher's classrooms: aimed at one, about a child in one, or
+ * with a participant from one. For a `where`; an admin (null) gets no narrowing.
+ */
+export function activitiesOfRooms(mine: number[] | null) {
+  if (!mine) return {}
+  const inMine = { classroom_id: { in: mine } }
+  return { OR: [inMine, { child: inMine }, { participants: { some: { child: inMine } } }] }
+}
+
+/** Throws unless every one of these children is in a teacher's classrooms. */
+export async function assertChildrenInMyRooms(actor: { id: number; role: string }, childIds: number[]) {
+  const mine = await myClassroomIds(actor)
+  if (!mine || !childIds.length) return
+  const ok = await prisma.child.count({ where: { id: { in: childIds }, classroom_id: { in: mine } } })
+  if (ok !== new Set(childIds).size)
+    throw createError({ statusCode: 403, message: 'That child is not in one of your classrooms.' })
+}
+
 /** Throws if a teacher reaches for a classroom that is not theirs. */
 export async function assertMyClassroom(actor: { id: number; role: string }, classroomId: number) {
   const ids = await myClassroomIds(actor)

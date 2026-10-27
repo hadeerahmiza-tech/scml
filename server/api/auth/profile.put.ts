@@ -11,25 +11,28 @@ export default defineEventHandler(async (event) => {
 
   const before = await prisma.user.findUnique({ where: { id: actor.id } })
 
-  const updateData: any = { full_name: b.full_name.trim(), phone: b.phone?.trim() || null }
+  // Only fields actually sent are touched: one left out means "leave it alone", and an
+  // empty string means "clear it".
+  const text = (k: string) => (k in b ? (String(b[k] ?? '').trim() || null) : undefined)
+  const updateData: any = { full_name: b.full_name.trim(), phone: text('phone') }
   const trackFields: any = { full_name: before?.full_name, phone: before?.phone }
 
   if (actor.role !== 'PARENT') {
-    updateData.nickname = b.nickname?.trim() || null
+    updateData.nickname = text('nickname')
     trackFields.nickname = before?.nickname
-    updateData.start_date = b.start_date ? new Date(b.start_date) : null
-    updateData.staff_number = b.staff_number?.trim() || null
-    updateData.kwsp_number = b.kwsp_number?.trim() || null
-    updateData.income_tax_number = b.income_tax_number?.trim() || null
-    updateData.bank_name = b.bank_name?.trim() || null
-    updateData.bank_account_number = b.bank_account_number?.trim() || null
-    updateData.has_kap_certificate = b.has_kap_certificate || false
-    updateData.spouse_name = b.spouse_name?.trim() || null
-    updateData.spouse_phone = b.spouse_phone?.trim() || null
-    updateData.spouse_relationship = b.spouse_relationship?.trim() || null
-    updateData.guardian_name = b.guardian_name?.trim() || null
-    updateData.guardian_phone = b.guardian_phone?.trim() || null
-    updateData.guardian_relationship = b.guardian_relationship?.trim() || null
+    updateData.start_date = 'start_date' in b ? (b.start_date ? new Date(b.start_date) : null) : undefined
+    updateData.staff_number = text('staff_number')
+    updateData.kwsp_number = text('kwsp_number')
+    updateData.income_tax_number = text('income_tax_number')
+    updateData.bank_name = text('bank_name')
+    updateData.bank_account_number = text('bank_account_number')
+    updateData.has_kap_certificate = 'has_kap_certificate' in b ? !!b.has_kap_certificate : undefined
+    updateData.spouse_name = text('spouse_name')
+    updateData.spouse_phone = text('spouse_phone')
+    updateData.spouse_relationship = text('spouse_relationship')
+    updateData.guardian_name = text('guardian_name')
+    updateData.guardian_phone = text('guardian_phone')
+    updateData.guardian_relationship = text('guardian_relationship')
 
     trackFields.start_date = before?.start_date
     trackFields.staff_number = before?.staff_number

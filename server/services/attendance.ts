@@ -76,6 +76,11 @@ export async function handleScan(opts: {
         })
       : await prisma.attendance.create({
           data: { child_id: child.id, centre_id: child.centre_id, date, check_in_at: new Date(), check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null },
+        }).catch(async (e) => {
+          // Two check-ins for the same child at the same moment (a double tap, two
+          // tablets): the first wins and this one reads the row it made.
+          if (e?.code !== 'P2002') throw e
+          return (await prisma.attendance.findUnique({ where: { child_id_date: { child_id: child.id, date } } }))!
         })
     return {
       result: 'NEED_TEMP' as ScanResult, attendance_id: att.id, child: pub(child),
@@ -193,11 +198,12 @@ async function notifyPickup(childId: number, childName: string, collectorName: s
 
 const pub = (c: any) => ({ id: c.id, display_name: childTopName(c), full_name: c.full_name, classroom: c.classroom?.name, allergies: c.allergies })
 
-/** Today's board for the kiosk and the register. */
-export async function board(classroomId?: number) {
+/** Today's board for the kiosk and the register — one classroom, several, or all. */
+export async function board(classroomIds?: number | number[]) {
   const date = today()
+  const rooms = classroomIds == null ? null : [classroomIds].flat()
   const children = await prisma.child.findMany({
-    where: { deleted_at: null, status: 'ACTIVE', ...(classroomId ? { classroom_id: classroomId } : {}) },
+    where: { deleted_at: null, status: 'ACTIVE', ...(rooms ? { classroom_id: { in: rooms } } : {}) },
     orderBy: { full_name: 'asc' }, include: { classroom: true },
   })
   const atts = await prisma.attendance.findMany({

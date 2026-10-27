@@ -2,6 +2,7 @@ import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { notify, parentsForChild } from '~~/server/services/notify'
+import { assertNoHiddenNames } from '~~/server/services/incidentPrivacy'
 
 /**
  * A biting incident involves two families. Each family may see their own child
@@ -20,20 +21,8 @@ export default defineEventHandler(async (event) => {
   })
   if (children.length !== parties.length) throw createError({ statusCode: 400, message: 'One of those children was not found.' })
 
-  // Name-leak guard: a hidden child's name must not appear in shared text.
-  const text = `${b.description} ${b.action_taken || ''}`.toLowerCase()
-  const leaked = children.filter((c) => {
-    const party = parties.find((p) => Number(p.childId) === c.id)
-    if (party?.revealToOthers) return false
-    const names = [c.full_name, c.nickname].filter(Boolean).map((n) => String(n).toLowerCase())
-    return names.some((n) => n.length > 2 && text.includes(n))
-  })
-  if (leaked.length) {
-    throw createError({
-      statusCode: 400,
-      message: `The description names ${leaked.map((c) => c.nickname || c.full_name).join(' and ')}, but that child is not revealed to the other family. Write "the other child" instead, or turn on "reveal name" for them.`,
-    })
-  }
+  // No text a family reads may name a child hidden from them — in any form.
+  assertNoHiddenNames(parties, children, b)
 
   // The incident belongs to the branch the children are enrolled at. Children from two
   // branches cannot be in one incident — they are never in the same room.

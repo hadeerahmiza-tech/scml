@@ -4,6 +4,8 @@ import { record } from '~~/server/utils/audit'
 import { checkedInOn, assertCheckedInOn } from '~~/server/services/attendance'
 import { attachPhotos, notifyActivityParents, splitPhotoParts } from '~~/server/services/activityPhotos'
 import { assertPhotosEnabled } from '~~/server/utils/settings'
+import { assertMyClassroom, assertChildrenInMyRooms } from '~~/server/utils/scope'
+import { today } from '~~/server/utils/time'
 
 /**
  * One entry updates every participating child's parents — and only children who checked
@@ -26,8 +28,11 @@ export default defineEventHandler(async (event) => {
   if (scope === 'MULTI' && (!Array.isArray(b.participantIds) || !b.participantIds.length))
     throw createError({ statusCode: 400, message: 'Choose at least one child.' })
 
-  const date = b.date ? new Date(b.date) : new Date()
-  const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+  // A date-only value: the day as typed, or today in Malaysia (not the server's UTC day).
+  const day = b.date ? new Date(String(b.date).slice(0, 10)) : today()
+  if (Number.isNaN(day.getTime())) throw createError({ statusCode: 400, message: 'That date could not be read.' })
+  // A teacher records activities for their own classrooms and children.
+  if (scope === 'CLASS' || scope === 'MULTI') await assertMyClassroom(actor, Number(b.classroomId))
 
   let participantIds: number[] = []
   if (scope === 'CLASS') {
@@ -48,6 +53,8 @@ export default defineEventHandler(async (event) => {
     participantIds = [Number(b.childId)]
     await assertCheckedInOn(participantIds, day)
   }
+
+  await assertChildrenInMyRooms(actor, participantIds)
 
   const activity = await prisma.activity.create({
     data: {
