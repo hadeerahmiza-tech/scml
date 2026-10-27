@@ -1,7 +1,7 @@
 import { requireAdmin, isSuperAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import { resolveScope, assertUserInScope } from '~~/server/utils/centre'
+import { resolveScope, assertManageableUser } from '~~/server/utils/centre'
 
 /** Never removable, however the request is shaped. */
 const PERMANENT_SUPER_ADMIN = 'hadeerahmiza@gmail.com'
@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: 'Say why this is being removed — it is kept in the audit log.' })
 
   const scope = await resolveScope(event)
-  await assertUserInScope(scope, id)
+  await assertManageableUser(scope, actor, id)
 
   const user = await prisma.user.findUnique({ where: { id } })
   if (!user) throw createError({ statusCode: 404, message: 'Person not found.' })

@@ -3,7 +3,7 @@ import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import bcrypt from 'bcryptjs'
 import { allCentres } from '~~/server/utils/prisma.unscoped'
-import { resolveScope, isInScope } from '~~/server/utils/centre'
+import { resolveScope, isInScope, ensureParentHome } from '~~/server/utils/centre'
 
 /** Manual entry — the same records the importer produces, one at a time. */
 export default defineEventHandler(async (event) => {
@@ -94,6 +94,7 @@ export default defineEventHandler(async (event) => {
         },
       })
       userId = u.id
+      await ensureParentHome(u.id, child.centre_id)
     }
     const isPrimary = p.role === primary
     await prisma.childGuardian.create({

@@ -1,5 +1,9 @@
 <script setup>
 definePageMeta({ title: 'Settings' })
+const { t } = useLang()
+const { user } = useAuth()
+// These settings are policy for every branch, so only a super admin changes them.
+const iAmSuper = computed(() => user.value?.role === 'SUPER_ADMIN')
 const { data: s, refresh } = await useFetch('/api/admin/settings')
 const busy = ref(null); const ok = ref(''); const err = ref('')
 
@@ -44,6 +48,11 @@ const groupName = ref(""); watchEffect(() => { groupName.value = s.value?.group_
       </div>
     </section>
 
+    <p v-if="!iAmSuper" class="sc-card border-sc-info bg-[#E7F1F4] text-sc-info-700 p-3 text-[13px]">
+      ℹ {{ t('settings.superOnly') }}
+    </p>
+
+    <fieldset :disabled="!iAmSuper" class="space-y-4 min-w-0">
     <section class="sc-card p-4">
       <div class="flex items-start gap-4">
         <div class="min-w-0 flex-1">
@@ -103,5 +112,6 @@ const groupName = ref(""); watchEffect(() => { groupName.value = s.value?.group_
         <button class="sc-btn-primary h-9" :disabled="busy==='group_name'" @click="save('group_name', groupName)">Save</button>
       </div>
     </section>
+    </fieldset>
   </div>
 </template>

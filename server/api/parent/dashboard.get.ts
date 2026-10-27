@@ -5,7 +5,10 @@ import { today } from '~~/server/services/attendance'
 /** Every child this parent has, each with their own day. */
 export default defineEventHandler(async (event) => {
   const actor = await requireParent(event)
-  const kids = (await myChildren(actor.id)).filter(Boolean) as any[]
+  // Enrolled children first, eldest first: the eldest active child is the one whose branch
+  // the parent screens open on (server/utils/brand.ts).
+  const kids = ((await myChildren(actor.id)).filter(Boolean) as any[])
+    .sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE') || +a.dob - +b.dob || a.id - b.id)
   const ids = kids.map((k) => k.id)
   const date = today()
 

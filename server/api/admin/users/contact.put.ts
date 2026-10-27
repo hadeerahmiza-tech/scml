@@ -1,6 +1,7 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record, diff } from '~~/server/utils/audit'
+import { resolveScope, assertManageableUser } from '~~/server/utils/centre'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -8,10 +9,11 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  *  children, classrooms taught, invoices, notes) hangs off their user_id, which never changes,
  *  so it stays attached automatically — only these fields need updating here. */
 export default defineEventHandler(async (event) => {
-  requireAdmin(event)
+  const actor = requireAdmin(event)
   const b = await readBody(event)
   const id = Number(b.id)
   if (!id) throw createError({ statusCode: 400, message: 'User ID is required.' })
+  await assertManageableUser(await resolveScope(event), actor, id)
   if (!b.full_name?.trim()) throw createError({ statusCode: 400, message: 'Name cannot be empty.' })
   const email = String(b.email || '').trim().toLowerCase()
   if (!EMAIL_RE.test(email)) throw createError({ statusCode: 400, message: 'Enter a valid email address.' })

@@ -2,6 +2,21 @@
 const { user, fetchMe } = useAuth()
 definePageMeta({ title: 'My profile', layout: computed(() => useAuth().user.value?.role === 'PARENT' ? 'family' : 'default') })
 const { data: me, refresh } = await useFetch('/api/auth/profile')
+const { t } = useLang()
+
+// A parent's home branch is changed by a super admin; the parent asks from here.
+const isParent = computed(() => user.value?.role === 'PARENT')
+const { data: branch } = await useFetch('/api/parent/branch', { immediate: isParent.value, default: () => null })
+const { data: openBranches } = await useFetch('/api/centres-public', { immediate: isParent.value, default: () => [] })
+const moveTo = ref(''); const moveWhy = ref(''); const moveBusy = ref(false); const moveOk = ref(''); const moveErr = ref('')
+async function requestMove() {
+  moveOk.value = ''; moveErr.value = ''; moveBusy.value = true
+  try {
+    await $fetch('/api/parent/branch/request', { method: 'POST', body: { centreId: Number(moveTo.value), reason: moveWhy.value } })
+    moveOk.value = t('parentBranch.requestSent'); moveTo.value = ''; moveWhy.value = ''
+  } catch (e) { moveErr.value = e?.data?.message || t('parentBranch.requestFailed') }
+  finally { moveBusy.value = false }
+}
 const f = reactive({
   full_name: '', nickname: '', phone: '', start_date: '', staff_number: '', kwsp_number: '',
   income_tax_number: '', bank_name: '', bank_account_number: '', has_kap_certificate: false,
@@ -177,6 +192,32 @@ async function save() {
           <span class="text-sc-n500"> — you are their {{ c.relationship.toLowerCase() }}</span>
         </li>
       </ul>
+    </section>
+
+    <section v-if="isParent" class="sc-card p-5 space-y-3">
+      <h2 class="font-semibold">{{ t('parentBranch.title') }}</h2>
+      <p class="text-[14px]">
+        {{ t('parentBranch.home') }}: <strong class="text-sc-n900">{{ branch?.home?.name || t('parentBranch.none') }}</strong>
+      </p>
+      <p class="sc-hint">{{ t('parentBranch.hint') }}</p>
+      <p v-if="moveOk" class="text-[13px] text-sc-success-700">✓ {{ moveOk }}</p>
+      <p v-if="moveErr" class="text-[13px] text-sc-danger-700">⚠ {{ moveErr }}</p>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="sc-label" for="mv-to">{{ t('parentBranch.moveTo') }}</label>
+          <select id="mv-to" v-model="moveTo" class="sc-input">
+            <option value="" disabled>{{ t('centres.chooseBranch') }}</option>
+            <option v-for="c in (openBranches || []).filter((c) => c.id !== branch?.home?.id)" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="sc-label" for="mv-why">{{ t('parentBranch.why') }}</label>
+          <input id="mv-why" v-model="moveWhy" class="sc-input" :placeholder="t('parentBranch.whyPlaceholder')" />
+        </div>
+      </div>
+      <button class="sc-btn-secondary" :disabled="moveBusy || !moveTo || moveWhy.trim().length < 5" @click="requestMove">
+        {{ t('parentBranch.send') }}
+      </button>
     </section>
 
     <section class="sc-card p-5">

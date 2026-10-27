@@ -1,18 +1,18 @@
-import { requireAdmin } from '~~/server/utils/auth'
+import { requireAdmin, isSuperAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record, diff } from '~~/server/utils/audit'
 
 /**
- * Move a child to a classroom at a different branch, going forward only.
+ * Move a child to another classroom — at their own branch, or (super admin only) at a
+ * different branch, going forward only.
  *
  * Deliberately does not touch anything already on the books: past attendance, invoices
  * and incidents keep the branch they actually happened at, so a transfer never rewrites
  * history that was true at the time.
  *
- * No extra branch check is written here — both lookups go through the scoped client, so
- * an admin who covers only one branch simply cannot find a child or a classroom outside
- * it. Moving a child between two branches therefore requires covering both; a super
- * admin, whose scope is everything, can always do it.
+ * Both lookups go through the scoped client, so nobody reaches a child or a classroom
+ * outside their branches. Changing branch is a super admin's call even for an admin who
+ * covers both: it moves the family's billing and records to another branch's books.
  */
 export default defineEventHandler(async (event) => {
   const actor = requireAdmin(event)
@@ -32,11 +32,13 @@ export default defineEventHandler(async (event) => {
   if (!room)
     throw createError({
       statusCode: 404,
-      message: 'That classroom was not found, or is at a branch you do not cover — moving a child across branches needs access to both.',
+      message: 'That classroom was not found at your branch. Moving a child to another branch is done by a super admin.',
     })
 
   if (room.centre_id === child.centre_id && room.id === child.classroom_id)
     throw createError({ statusCode: 400, message: 'That is already their classroom.' })
+  if (room.centre_id !== child.centre_id && !isSuperAdmin(actor))
+    throw createError({ statusCode: 403, message: 'Moving a child to another branch is done by a super admin.' })
 
   const before = { branch: child.centre.name, classroom: child.classroom?.name ?? null, program: child.program }
   const updated = await prisma.child.update({

@@ -39,7 +39,8 @@ export default defineEventHandler(async (event) => {
   const childIds = user.guardianships.map((g) => g.child_id)
   const [invoices, memos] = await Promise.all([
     prisma.invoice.findMany({ where: { child_id: { in: childIds } }, orderBy: { id: 'desc' }, take: 6, include: { child: true } }),
-    prisma.parentMemo.findMany({ where: { parent_id: id }, orderBy: { id: 'desc' }, take: 5, include: { child: true } }),
+    // Notes carry no branch; limit them to the children shown, which are this admin's.
+    prisma.parentMemo.findMany({ where: { parent_id: id, child_id: { in: childIds } }, orderBy: { id: 'desc' }, take: 5, include: { child: true } }),
   ])
 
   const result: any = {

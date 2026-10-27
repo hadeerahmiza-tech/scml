@@ -244,13 +244,16 @@ export default {
     editBranches: 'Cawangan', branchesWorkedAt: 'Cawangan tempat orang ini bertugas',
     branchesHint: 'Guru ganti mungkin bertugas di lebih daripada satu cawangan. Tandakan setiap cawangan tempat mereka bertugas.',
     primaryBranch: 'Cawangan utama', primaryBranchHint: 'Cawangan yang dibuka apabila mereka log masuk.',
-    branchesParent: 'Ibu bapa tergolong dalam cawangan tempat anak mereka bersekolah — tiada apa-apa untuk ditetapkan di sini.',
+    homeBranch: 'Cawangan utama',
+    homeBranchHint: 'Ibu bapa tergolong dalam cawangan admin yang menambah mereka. Anak baharu yang mereka daftarkan akan menyertai cawangan ini.',
+    homeBranchEditHint: 'Memindahkan ibu bapa ke cawangan lain mengubah tempat pendaftaran baharu mereka. Anak yang sudah berdaftar kekal di cawangan sedia ada.',
+    homeBranchSuperOnly: 'hanya super admin boleh mengubahnya',
     branchesAtLeastOne: 'Kakitangan perlu sekurang-kurangnya satu cawangan.',
     branchPickOne: 'Pilih cawangan tempat orang ini bertugas.',
     noRoomsAtBranch: 'Belum ada bilik darjah di cawangan itu.',
     parentNoChild: 'Belum ada anak dipautkan. Mereka boleh log masuk, tetapi tidak akan melihat apa-apa sehingga anda pautkan seorang anak — cawangan ibu bapa mengikut cawangan anak mereka.',
     noChildLinked: 'tiada anak dipautkan', noBranch: 'tiada cawangan',
-    branchesOnlyMine: 'Hanya cawangan yang anda uruskan ditunjukkan. Cawangan lain tempat orang ini bertugas dibiarkan seperti sedia ada.',
+    branchesSuperOnly: 'Cawangan tempat orang ini bertugas hanya boleh diubah oleh super admin.',
     allBranches: 'Semua cawangan',
     roleTeacher: 'Guru', roleAdmin: 'Admin', roleParent: 'Ibu bapa',
     superAdmin: 'Super admin', makeSuperAdmin: 'Jadikan super admin', withdrawSuperAdmin: 'Tarik balik super admin',
@@ -467,6 +470,19 @@ export default {
     todayMenu: 'Menu Hari Ini', noMenuToday: 'Tiada menu ditetapkan untuk hari ini.',
   },
 
+  parentBranch: {
+    title: 'Cawangan saya', home: 'Cawangan utama', none: 'Belum ditetapkan',
+    hint: 'Warna dan logo mengikut cawangan anak yang sedang anda lihat. Untuk menukar cawangan utama, hantar permohonan — super admin akan membuat perubahan.',
+    moveTo: 'Pindah ke', why: 'Sebab?', whyPlaceholder: 'cth. kami berpindah rumah ke Putrajaya',
+    send: 'Hantar permohonan', requestSent: 'Permohonan dihantar. Super admin akan menyemaknya dan anda akan dimaklumkan.',
+    requestFailed: 'Permohonan tidak dapat dihantar.',
+    registeringAt: 'Anak anda akan didaftarkan di {name}, cawangan utama anda.',
+  },
+
+  settings: {
+    superOnly: 'Tetapan ini terpakai di semua cawangan, jadi hanya super admin boleh mengubahnya.',
+  },
+
   greetings: {
     title: 'Ucapan', addMessage: 'Tambah mesej',
     hintPre: 'Dipaparkan pada skrin kiosk apabila kanak-kanak atau kakitangan mendaftar masuk — satu dipilih secara rawak setiap kali, mengikut waktu hari. Guna',
@@ -478,5 +494,6 @@ export default {
     catAnytime: 'Bila-bila masa', catMorning: 'Pagi', catAfternoon: 'Tengah hari', catEvening: 'Petang',
     disable: 'Lumpuhkan', enable: 'Aktifkan', delete: 'Padam',
     noMessages: 'Tiada mesej lagi.',
+    superOnly: 'Ucapan ini dipaparkan di semua cawangan, jadi hanya super admin boleh menambah, mematikan atau memadamnya.',
   },
 }

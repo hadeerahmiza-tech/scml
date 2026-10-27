@@ -1,7 +1,7 @@
 import { requireAdmin, isSuperAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record, diff } from '~~/server/utils/audit'
-import { resolveScope, assertUserInScope } from '~~/server/utils/centre'
+import { resolveScope, assertManageableUser } from '~~/server/utils/centre'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
   if (!id) throw createError({ statusCode: 400, message: 'User ID is required.' })
 
   const scope = await resolveScope(event)
-  await assertUserInScope(scope, id)
+  await assertManageableUser(scope, actor, id)
 
   const user = await prisma.user.findUnique({ where: { id } })
   if (!user) throw createError({ statusCode: 404, message: 'Person not found.' })

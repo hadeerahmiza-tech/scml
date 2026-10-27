@@ -1,4 +1,4 @@
-import { requireAdmin } from '~~/server/utils/auth'
+import { requireSuperAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { getSettings } from '~~/server/utils/settings'
@@ -18,8 +18,9 @@ const ALLOWED: Record<string, (v: any) => any> = {
   group_name: (v) => String(v || '').trim().slice(0, 120) || 'Taska Si Comel',
 }
 
+/** Group-wide policy — it applies at every branch, so a super admin sets it. */
 export default defineEventHandler(async (event) => {
-  requireAdmin(event)
+  requireSuperAdmin(event)
   const body = await readBody(event)
   const keys = Object.keys(body).filter((k) => k in ALLOWED)
   if (!keys.length) throw createError({ statusCode: 400, message: 'Nothing to change.' })

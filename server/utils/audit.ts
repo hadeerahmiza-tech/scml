@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3'
 import { prisma } from './prisma'
 import { readActor } from './auth'
+import { resolveScope, singleCentre, usersWithinScope, type CentreScope } from './centre'
 
 const SECRET_KEYS = /password|token|api_key|secret|hash/i
 
@@ -45,6 +46,34 @@ type AuditInput = {
   after?: any
   reason?: string | null
   actorOverride?: { name: string; role: string }
+  /** The branch this is about, when the request alone does not say. */
+  centreId?: number | null
+}
+
+/**
+ * The branch an entry belongs to: the one given, else the request's own when it covers
+ * exactly one. A super admin's or a multi-branch admin's act stays untagged unless the
+ * caller says — guessing would file it under the wrong branch.
+ */
+async function branchOf(event: H3Event | null, input: AuditInput) {
+  if (input.centreId !== undefined) return input.centreId
+  if (!event) return null
+  try { return singleCentre(await resolveScope(event)) } catch { return null }
+}
+
+/**
+ * Which entries a branch admin may read: those filed under their branches, plus untagged
+ * ones by people who belong only to their branches. Everything else — another branch's
+ * events, group-wide acts — is a super admin's. `{}` for a super admin.
+ */
+export async function auditWhere(scope: CentreScope) {
+  if (scope.kind === 'all') return {}
+  return {
+    OR: [
+      { centre_id: { in: scope.ids } },
+      { centre_id: null, user_id: { in: await usersWithinScope(scope) } },
+    ],
+  }
 }
 
 /**
@@ -57,6 +86,7 @@ export async function record(event: H3Event | null, input: AuditInput) {
     const o = input.actorOverride
     await prisma.auditLog.create({
       data: {
+        centre_id: await branchOf(event, input),
         action: input.action,
         severity: input.severity || 'NOTICE',
         entity: input.entity,

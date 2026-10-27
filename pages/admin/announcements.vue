@@ -12,8 +12,10 @@ const rejecting = ref(null); const reason = ref('')
 const editing = ref(null); const editTitle = ref(''); const editBody = ref('')
 function startEdit(a) { editing.value = a.id; editTitle.value = a.title; editBody.value = a.body }
 function cancelEdit() { editing.value = null }
-const pending = computed(() => (news.value || []).filter(a => a.status === 'PENDING'))
-const rest = computed(() => (news.value || []).filter(a => a.status !== 'PENDING'))
+// What waits for this admin is what they may approve; a newsletter that also reaches
+// another branch waits for a super admin and is listed with the rest.
+const pending = computed(() => (news.value || []).filter(a => a.status === 'PENDING' && a.can_approve))
+const rest = computed(() => (news.value || []).filter(a => !(a.status === 'PENDING' && a.can_approve)))
 
 async function review(a, approve) {
   busy.value = true

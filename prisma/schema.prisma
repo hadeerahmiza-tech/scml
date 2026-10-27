@@ -956,9 +956,10 @@ model Centre {
 }
 
 /// Which branches a staff member works at. A teacher can hold several; an admin can
-/// run more than one. Parents are deliberately absent: a parent's branches are the
-/// ones their children are in, worked out at query time, so there is nothing here to
-/// fall out of step when a child moves.
+/// run more than one. A parent has exactly one row here: their home branch, set when
+/// their account is created and changed only by a super admin. What a parent sees still
+/// follows their children (their eldest active child first); the home branch is where
+/// they register a new child and where they belong before any child is enrolled.
 model UserCentre {
   id         Int      @id @default(autoincrement())
   user_id    Int

@@ -23,27 +23,31 @@ const preview = ref(null)
 const f = reactive({ full_name:'', email:'', phone:'', role:'TEACHER', ic_number:'', classroomIds:[], childIds:[], relationship:'MOTHER' })
 
 /**
- * Which branches a new staff member works at, settled here rather than left for later.
+ * Which branches a new person belongs to, settled here rather than left for later.
  * A teacher created without one could sign in and then saw an empty system, with nothing
- * to say why. A parent has no membership of their own — theirs follow their children — so
- * for them this stays empty and the form says so instead.
+ * to say why. A parent gets exactly one — their home branch — which only a super admin
+ * moves afterwards.
  */
 const fBranches = reactive({ ids: [], primary: '' })
-const needsBranch = computed(() => f.role !== 'PARENT')
-const branchMissing = computed(() => needsBranch.value && !fBranches.ids.length)
-const showBranchPicker = computed(() => needsBranch.value && (multiBranch.value || iAmSuper.value))
+const branchMissing = computed(() => !fBranches.ids.length)
+const canPickBranch = computed(() => multiBranch.value || iAmSuper.value)
+const showBranchPicker = computed(() => f.role !== 'PARENT' && canPickBranch.value)
+const showHomePicker = computed(() => f.role === 'PARENT' && canPickBranch.value)
+const homeBranch = computed({
+  get: () => fBranches.ids[0] ?? '',
+  set: (v) => { fBranches.ids = v ? [Number(v)] : [] },
+})
 // Only the rooms at a branch they work at; picking a room elsewhere is not a real choice.
 const roomsForBranches = computed(() => (rooms.value || [])
   .filter((r) => !fBranches.ids.length || fBranches.ids.includes(r.centre_id)))
 
 // A single-branch admin (not super) is never asked: there is only one answer, so fill it in.
 watchEffect(() => {
-  if (needsBranch.value && !iAmSuper.value && !multiBranch.value && centres.value.length === 1)
+  if (!iAmSuper.value && !multiBranch.value && centres.value.length === 1)
     fBranches.ids = [centres.value[0].id]
 })
-// Switching to Parent clears a branch that no longer applies; switching away from it
-// drops classroom ticks for rooms at a branch no longer chosen.
-watch(() => f.role, () => { if (f.role === 'PARENT') { fBranches.ids = []; fBranches.primary = '' } })
+// A parent has one home branch, so switching to Parent keeps only the first one chosen.
+watch(() => f.role, () => { if (f.role === 'PARENT') { fBranches.ids = fBranches.ids.slice(0, 1); fBranches.primary = '' } })
 watch(() => [...fBranches.ids], () => {
   f.classroomIds = f.classroomIds.filter((id) => roomsForBranches.value.some((r) => r.id === id))
   if (!fBranches.ids.includes(fBranches.primary)) fBranches.primary = ''
@@ -53,10 +57,8 @@ async function save() {
   err.value=''; ok.value=''; busy.value=true
   try {
     const body = { ...f }
-    if (needsBranch.value) {
-      body.centreIds = fBranches.ids
-      if (fBranches.primary) body.primaryCentreId = fBranches.primary
-    }
+    body.centreIds = fBranches.ids
+    if (fBranches.primary) body.primaryCentreId = fBranches.primary
     const r = await $fetch('/api/admin/users', { method:'POST', body })
     ok.value = `${f.full_name} added. Starting password: ${r.starting_password} — they must change it at first sign-in.`
     Object.assign(f, { full_name:'', email:'', phone:'', ic_number:'', classroomIds:[], childIds:[] })
@@ -113,6 +115,10 @@ async function createLogin(g) {
 const editing = ref(null)
 const ef = reactive({ id: 0, full_name: '', nickname: '', email: '', phone: '', ic_number: '', role: '' })
 const efBranches = reactive({ ids: [], primary: '' })
+const efHome = computed({
+  get: () => efBranches.ids[0] ?? '',
+  set: (v) => { efBranches.ids = v ? [Number(v)] : []; efBranches.primary = v ? Number(v) : '' },
+})
 const editBusy = ref(false)
 const editErr = ref('')
 
@@ -123,8 +129,9 @@ async function openEdit(u) {
     id: u.id, full_name: u.full_name || '', nickname: u.nickname || '',
     email: u.email || '', phone: u.phone || '', ic_number: '', role: u.role,
   })
-  // The list carries branch names; the editor needs their ids.
-  const mine = centres.value.filter((c) => (u.centres || []).includes(c.name))
+  // The list carries branch names; the editor needs their ids. A parent's is their home.
+  const names = u.role === 'PARENT' ? [u.home_branch].filter(Boolean) : (u.centres || [])
+  const mine = centres.value.filter((c) => names.includes(c.name))
   efBranches.ids = mine.map((c) => c.id)
   efBranches.primary = mine[0]?.id ?? ''
 }
@@ -142,7 +149,8 @@ async function saveEdit() {
     }
     await $fetch('/api/admin/users/profile', { method: 'PUT', body })
 
-    if (ef.role !== 'PARENT' && efBranches.ids.length) {
+    // A person's branches are a super admin's to change.
+    if (iAmSuper.value && efBranches.ids.length) {
       await $fetch('/api/admin/users/centres', {
         method: 'PUT',
         body: { id: ef.id, centreIds: efBranches.ids, primaryCentreId: efBranches.primary || undefined },
@@ -243,7 +251,15 @@ async function quickReset(u) {
           </div>
           <p v-if="branchMissing" class="sc-hint mt-1 text-sc-danger-700">{{ t('people.branchPickOne') }}</p>
         </fieldset>
-        <p v-else-if="f.role === 'PARENT'" class="sc-hint border-t border-sc-n200 pt-3">{{ t('people.branchesParent') }}</p>
+        <div v-else-if="showHomePicker" class="border-t border-sc-n200 pt-3">
+          <label class="sc-label" for="f-home">{{ t('people.homeBranch') }} *</label>
+          <select id="f-home" v-model="homeBranch" class="sc-input w-full sm:w-64">
+            <option value="" disabled>{{ t('centres.chooseBranch') }}</option>
+            <option v-for="c in centres" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+          <p class="sc-hint mt-1">{{ t('people.homeBranchHint') }}</p>
+        </div>
+        <p v-else-if="f.role === 'PARENT'" class="sc-hint border-t border-sc-n200 pt-3">{{ t('people.homeBranchHint') }}</p>
 
         <div v-if="f.role !== 'PARENT'">
           <span class="sc-label">{{ t('people.classroomsTaught') }}</span>
@@ -420,7 +436,7 @@ async function quickReset(u) {
         </div>
 
         <!-- Branches. A parent has none of their own: theirs are their children's. -->
-        <fieldset v-if="editing.role !== 'PARENT' && (multiBranch || iAmSuper)" class="border-t border-sc-n200 pt-3">
+        <fieldset v-if="editing.role !== 'PARENT' && iAmSuper" class="border-t border-sc-n200 pt-3">
           <legend class="sc-label">{{ t('people.branchesWorkedAt') }}</legend>
           <p class="sc-hint mb-2">{{ t('people.branchesHint') }}</p>
           <div class="flex flex-wrap gap-2 mb-2">
@@ -437,9 +453,18 @@ async function quickReset(u) {
             </select>
             <p class="sc-hint mt-1">{{ t('people.primaryBranchHint') }}</p>
           </div>
-          <p class="sc-hint mt-1">{{ t('people.branchesOnlyMine') }}</p>
         </fieldset>
-        <p v-else-if="editing.role === 'PARENT'" class="sc-hint border-t border-sc-n200 pt-3">{{ t('people.branchesParent') }}</p>
+        <p v-else-if="editing.role !== 'PARENT' && multiBranch" class="sc-hint border-t border-sc-n200 pt-3">{{ t('people.branchesSuperOnly') }}</p>
+        <div v-else-if="editing.role === 'PARENT' && iAmSuper" class="border-t border-sc-n200 pt-3">
+          <label class="sc-label" for="ef-home">{{ t('people.homeBranch') }}</label>
+          <select id="ef-home" v-model="efHome" class="sc-input w-full sm:w-64">
+            <option v-for="c in centres" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+          <p class="sc-hint mt-1">{{ t('people.homeBranchEditHint') }}</p>
+        </div>
+        <p v-else-if="editing.role === 'PARENT'" class="sc-hint border-t border-sc-n200 pt-3">
+          {{ t('people.homeBranch') }}: <strong>{{ editing.home_branch || '—' }}</strong> · {{ t('people.homeBranchSuperOnly') }}
+        </p>
 
         <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
           <button class="sc-btn-secondary" @click="editing = null">{{ t('common.cancel') }}</button>

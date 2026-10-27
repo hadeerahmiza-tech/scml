@@ -1,6 +1,7 @@
 import { requireAdmin, readActor } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
+import { resolveScope, assertManageableUser } from '~~/server/utils/centre'
 
 /** Admin only — toggle a user active/inactive. Inactive = SUSPENDED, already blocked at login. */
 export default defineEventHandler(async (event) => {
@@ -10,6 +11,7 @@ export default defineEventHandler(async (event) => {
   const active = !!b.active
   if (!id) throw createError({ statusCode: 400, message: 'User ID is required.' })
   if (id === actor.id) throw createError({ statusCode: 403, message: 'You cannot deactivate your own account.' })
+  await assertManageableUser(await resolveScope(event), actor, id)
 
   const user = await prisma.user.findUnique({ where: { id } })
   if (!user) throw createError({ statusCode: 404, message: 'User not found.' })

@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs'
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
+import { ensureParentHome } from '~~/server/utils/centre'
 
 /** Admin only — add a new guardian (e.g. the missing Mother or Father) to a child that's
  *  already registered. Optionally creates that parent's login, same as at child creation. */
@@ -27,6 +28,7 @@ export default defineEventHandler(async (event) => {
       },
     })
     userId = u.id
+    await ensureParentHome(u.id, child.centre_id)
   }
 
   const makePrimary = !!b.is_primary

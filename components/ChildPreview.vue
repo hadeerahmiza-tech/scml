@@ -32,6 +32,11 @@ const { user } = useAuth()
 // (editing, deactivating, removing, transferring), and excluding them here would have
 // quietly denied the group's own owner all of it.
 const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
+// Moving a child to another branch is a super admin's call; a branch admin moves them
+// between classrooms at their own branch.
+const isSuperAdmin = computed(() => user.value?.role === 'SUPER_ADMIN')
+const moveRooms = computed(() => (allRooms.value || [])
+  .filter((r) => isSuperAdmin.value || r.centre_id === c.value?.centre_id))
 const { data: settings } = await useFetch('/api/admin/settings').catch(() => ({ data: ref(null) }))
 const photosOn = computed(() => settings.value?.photos_enabled !== false)
 const adding = ref(false); const busy = ref(false); const err = ref('')
@@ -241,9 +246,9 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
           <label class="sc-label" for="xfer-room">Move to classroom</label>
           <select id="xfer-room" v-model="transferTo" class="sc-input">
             <option value="">Choose…</option>
-            <option v-for="r in allRooms" :key="r.id" :value="r.id">{{ roomLabel(r) }}</option>
+            <option v-for="r in moveRooms" :key="r.id" :value="r.id">{{ roomLabel(r) }}</option>
           </select>
-          <p v-if="multiBranch" class="sc-hint mt-1">Moving to a classroom at another branch moves the child there. Past attendance, invoices and incidents stay with the branch they happened at.</p>
+          <p v-if="multiBranch && isSuperAdmin" class="sc-hint mt-1">Moving to a classroom at another branch moves the child there. Past attendance, invoices and incidents stay with the branch they happened at.</p>
         </div>
         <button class="sc-btn-primary h-9" :disabled="transferBusy || !transferTo" @click="transferChild">
           {{ transferBusy ? 'Moving…' : 'Confirm move' }}

@@ -4,6 +4,7 @@ import { prisma } from '../utils/prisma'
 import { ENTITIES, type Col } from './importSpec'
 import { coerceCell, clean, CLEAR } from './coerce'
 import { EXAMPLE_MARKER } from './xlsx'
+import { ensureParentHome } from '../utils/centre'
 
 /** Starting password for an account created by import — same as every other creation path. */
 const STARTING_PASSWORD: Record<string, string> = { ADMIN: 'Admin@123', TEACHER: 'Teacher@123', PARENT: 'Parent@123' }
@@ -228,7 +229,7 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
         create: { ...data, centre_id: centreId },
       })
       r.target_type = 'Child'; r.target_id = rec.id
-      await upsertGuardians(rec.id, p)
+      await upsertGuardians(rec.id, rec.centre_id, p)
     }
     if (r.verdict === 'CREATE') created++; else updated++
   }
@@ -238,7 +239,7 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
 const strip = (o: any) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
 /** A guardian is matched by email, else phone, else IC — so siblings share one parent account. */
-async function upsertGuardians(childId: number, p: any) {
+async function upsertGuardians(childId: number, centreId: number, p: any) {
   for (const n of [1, 2]) {
     const name = p[`guardian${n}_name`]
     if (!name) continue
@@ -255,6 +256,7 @@ async function upsertGuardians(childId: number, p: any) {
         },
       })
       userId = u.id
+      await ensureParentHome(u.id, centreId)
     }
     const existing = await prisma.childGuardian.findFirst({
       where: { child_id: childId, OR: [email ? { email } : undefined, phone ? { phone } : undefined].filter(Boolean) as any },

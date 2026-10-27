@@ -2,6 +2,7 @@ import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { storeImage } from '~~/server/services/upload'
 import { record } from '~~/server/utils/audit'
+import { resolveScope, assertInScope } from '~~/server/utils/centre'
 
 const MAX_PER_OBS = 3
 
@@ -21,7 +22,9 @@ export default defineEventHandler(async (event) => {
     where: { id: observationId },
     include: { child: true, domain: true, _count: { select: { photos: true } } },
   })
-  if (!obs) throw createError({ statusCode: 404, message: 'Observation not found.' })
+  if (!obs || obs.deleted_at) throw createError({ statusCode: 404, message: 'Observation not found.' })
+  // Parents of this child see these photos, so the child must be at one of my branches.
+  assertInScope(await resolveScope(event), obs.child.centre_id)
 
   const already = obs._count.photos
   if (already + files.length > MAX_PER_OBS) {

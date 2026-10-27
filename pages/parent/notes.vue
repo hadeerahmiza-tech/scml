@@ -15,12 +15,16 @@ const types = computed(() => [
   { v: 'ABSENCE', label: t('notes.absence') },
   { v: 'GENERAL', label: t('notes.general') },
 ])
+// The child chosen on another parent screen carries over, and choosing one here switches
+// the colours to their branch.
+const { childId } = useBrand()
 const f = reactive({
-  childId: Number(route.query.child) || null,
+  childId: Number(route.query.child) || childId.value || null,
   type: 'EARLY_PICKUP', body: '', pickupTime: '', pickupBy: '',
   forDate: new Date().toISOString().slice(0, 10),
 })
 watchEffect(() => { if (!f.childId && kids.value.length) f.childId = kids.value[0].id })
+watch(() => f.childId, (id) => { if (id) childId.value = id }, { immediate: true })
 const busy = ref(false); const ok = ref(''); const err = ref('')
 const hint = computed(() => types.value.find(x => x.v === f.type)?.hint)
 

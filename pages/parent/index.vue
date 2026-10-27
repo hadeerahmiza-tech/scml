@@ -13,7 +13,11 @@ const { user } = useAuth()
 const { t } = useLang()
 
 const kids = computed(() => d.value?.children || [])
-const active = ref(0)
+// Eldest first (the server orders them). The chosen child's branch sets the colours and
+// logo, and the choice carries to the other parent screens.
+const { childId } = useBrand()
+const active = ref(Math.max(0, kids.value.findIndex((k) => k.id === childId.value)))
+watchEffect(() => { childId.value = kids.value[active.value]?.id ?? null })
 const banner = computed(() => (news.value || []).find(a => a.is_banner && a.status !== 'PENDING' && a.status !== 'REJECTED'))
 
 const stateWord = computed(() => ({ NOT_IN: t('parent.notArrivedYet'), NEED_TEMP: t('attendance.in'), IN: t('parent.atCentre'), OUT: t('parent.goneHome'), ABSENT: t('attendance.absent') }))

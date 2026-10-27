@@ -1,6 +1,7 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
+import { resolveScope, assertInScope } from '~~/server/utils/centre'
 
 /** Admin only — edit a guardian's own details, and/or make them the child's primary contact
  *  (clearing is_primary off any other guardian of the same child first — there's exactly one). */
@@ -10,8 +11,9 @@ export default defineEventHandler(async (event) => {
   const id = Number(b.id)
   if (!id) throw createError({ statusCode: 400, message: 'Guardian ID is required.' })
 
-  const guardian = await prisma.childGuardian.findUnique({ where: { id } })
+  const guardian = await prisma.childGuardian.findUnique({ where: { id }, include: { child: true } })
   if (!guardian) throw createError({ statusCode: 404, message: 'Guardian not found.' })
+  assertInScope(await resolveScope(event), guardian.child.centre_id)
   if (!b.name?.trim()) throw createError({ statusCode: 400, message: 'Name cannot be empty.' })
   if (!b.phone?.trim()) throw createError({ statusCode: 400, message: 'Phone cannot be empty.' })
 

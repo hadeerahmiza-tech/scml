@@ -1,6 +1,10 @@
 <script setup>
 definePageMeta({ layout: 'family', title: 'Register a child' })
+const { t } = useLang()
 const { data: centres } = await useFetch('/api/centres-public')
+// Where this child goes: the parent's home branch (or, for an older account, their eldest
+// child's). Only a family with neither is asked.
+const { data: branch } = await useFetch('/api/parent/branch')
 const f = reactive({
   full_name:'', nickname:'', mykid_no:'', dob:'', gender:'FEMALE',
   relationship:'MOTHER', phone:'', enrolled_on: new Date().toISOString().slice(0,10),
@@ -9,7 +13,7 @@ const f = reactive({
   centre_id: '',
 })
 const busy = ref(false); const err = ref(''); const done = ref(false)
-const needsCentre = computed(() => (centres.value?.length || 0) > 1)
+const needsCentre = computed(() => !branch.value?.registersAt && (centres.value?.length || 0) > 1)
 async function submit() {
   err.value=''; busy.value=true
   try {
@@ -57,6 +61,7 @@ async function submit() {
           <div><label class="sc-label" for="db">Date of birth</label><input id="db" v-model="f.dob" type="date" class="sc-input" /></div>
         </div>
         <div><label class="sc-label" for="st">Hoped start date</label><input id="st" v-model="f.enrolled_on" type="date" class="sc-input" /></div>
+        <p v-if="branch?.registersAt" class="sc-hint">{{ t('parentBranch.registeringAt', { name: branch.registersAt.name }) }}</p>
         <div v-if="needsCentre">
           <label class="sc-label" for="ct">Which branch?</label>
           <select id="ct" v-model="f.centre_id" class="sc-input">

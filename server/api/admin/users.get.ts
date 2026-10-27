@@ -69,9 +69,11 @@ export default defineEventHandler(async (event) => {
     // A parent with nobody linked has no branch and so sees nothing. Counted rather than
     // inferred from `centres` being empty, which is also true of a branchless staff member.
     children_count: u.guardianships.length,
-    // A parent has no membership of their own — their branches are their children's.
+    // A parent's branches are their home branch plus their children's; the home branch is
+    // also given on its own, since it is the one a super admin changes.
     centres: u.role === 'PARENT'
-      ? [...new Set(u.guardianships.map((g) => g.child.centre.name))]
+      ? [...new Set([...u.centres.map((c) => c.centre.name), ...u.guardianships.map((g) => g.child.centre.name)])]
       : u.centres.filter((c) => all || ids.includes(c.centre_id)).map((c) => c.centre.name),
+    home_branch: u.role === 'PARENT' ? (u.centres[0]?.centre.name ?? null) : undefined,
   }))
 })

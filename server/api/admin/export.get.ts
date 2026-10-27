@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs'
 import { requireAdmin, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { resolveScope } from '~~/server/utils/centre'
-import { record, maskId } from '~~/server/utils/audit'
+import { record, maskId, auditWhere } from '~~/server/utils/audit'
 import { buildRoundTrip } from '~~/server/services/xlsx'
 import { getSetting } from '~~/server/utils/settings'
 
@@ -108,7 +108,9 @@ export default defineEventHandler(async (event) => {
   } else if (report === 'audit') {
     if (!isAdmin(actor)) throw createError({ statusCode: 403, message: 'Only an admin can export the audit log.' })
     title = 'Audit log'
-    const logs = await prisma.auditLog.findMany({ orderBy: { id: 'desc' }, take: 5000 })
+    const logs = await prisma.auditLog.findMany({
+      where: await auditWhere(await resolveScope(event)), orderBy: { id: 'desc' }, take: 5000,
+    })
     rows = logs.map(l => ({
       When: l.created_at.toISOString().replace('T', ' ').slice(0, 19),
       Who: l.actor_name, Role: l.actor_role, Action: l.action, Severity: l.severity,

@@ -1,21 +1,22 @@
-import { requireAdmin } from '~~/server/utils/auth'
+import { requireSuperAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record, diff } from '~~/server/utils/audit'
+import { notify } from '~~/server/services/notify'
 import { resolveScope, assertUserInScope, isInScope } from '~~/server/utils/centre'
 
 /**
  * Set which branches a staff member works at. Someone may work at more than one — a
  * relief teacher covering both — and one of them is where they land at sign-in.
  *
- * A parent is never given a membership: their branches are the ones their children are
- * enrolled at, derived at query time so nothing falls out of step when a child moves.
+ * A parent has exactly one: their home branch. Changing it is how a super admin answers
+ * a parent's request to move branch, and the parent is told.
  *
- * A branch admin may only add or remove *their own* branches. Memberships of branches
- * they cannot see are left exactly as they are, so editing a shared teacher from one
- * branch cannot quietly remove them from another.
+ * Super admin only: a person's branches are a question about more than one branch by
+ * definition, and moving someone between branches is the super admin's call. The scope
+ * checks below stay as a second line should that ever be relaxed.
  */
 export default defineEventHandler(async (event) => {
-  const actor = requireAdmin(event)
+  requireSuperAdmin(event)
   const b = await readBody(event)
   const id = Number(b.id)
   if (!id) throw createError({ statusCode: 400, message: 'User ID is required.' })
@@ -27,13 +28,9 @@ export default defineEventHandler(async (event) => {
     where: { id }, include: { centres: true },
   })
   if (!user) throw createError({ statusCode: 404, message: 'Person not found.' })
-  if (user.role === 'PARENT')
-    throw createError({
-      statusCode: 400,
-      message: 'A parent belongs to the branches their children attend — there is nothing to set here.',
-    })
-
   const asked = [...new Set((Array.isArray(b.centreIds) ? b.centreIds : []).map(Number).filter(Boolean))]
+  if (user.role === 'PARENT' && asked.length !== 1)
+    throw createError({ statusCode: 400, message: 'A parent has one home branch.' })
   for (const cid of asked) if (!isInScope(scope, cid))
     throw createError({ statusCode: 403, message: 'That branch is not one of yours.' })
 
@@ -71,6 +68,13 @@ export default defineEventHandler(async (event) => {
     { branches: existing.map(nameOf).sort() },
     { branches: next.map(nameOf).sort() },
   )
+
+  if (user.role === 'PARENT' && changed.after.branches)
+    await notify([id], {
+      title: `Your home branch is now ${nameOf(primary)}`,
+      body: 'New registrations go to this branch. Your children stay at the branch they are enrolled in.',
+      link: '/profile', kind: 'INFO', entity: 'User', entityId: id,
+    })
 
   await record(event, {
     action: 'USER_BRANCHES_CHANGED', severity: 'WARNING', entity: 'User',

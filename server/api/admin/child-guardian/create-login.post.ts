@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
-import { resolveScope, assertInScope } from '~~/server/utils/centre'
+import { resolveScope, assertInScope, ensureParentHome } from '~~/server/utils/centre'
 import { record } from '~~/server/utils/audit'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -36,6 +36,7 @@ export default defineEventHandler(async (event) => {
     },
   })
   await prisma.childGuardian.update({ where: { id }, data: { user_id: user.id, email } })
+  await ensureParentHome(user.id, guardian.child.centre_id)
 
   await record(event, {
     action: existing ? 'CHILD_GUARDIAN_LINKED' : 'PARENT_LOGIN_CREATED', entity: 'Child',

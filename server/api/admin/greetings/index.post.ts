@@ -1,9 +1,10 @@
-import { requireAdmin } from '~~/server/utils/auth'
+import { requireSuperAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 
+/** The kiosk greetings are shared by every branch, so a super admin manages them. */
 export default defineEventHandler(async (event) => {
-  const actor = requireAdmin(event)
+  const actor = requireSuperAdmin(event)
   const { text, category } = await readBody(event)
   if (!text?.trim()) throw createError({ statusCode: 400, message: 'Write the message text.' })
   if (!['GENERAL', 'MORNING', 'AFTERNOON', 'EVENING'].includes(category))

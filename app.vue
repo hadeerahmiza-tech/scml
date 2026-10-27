@@ -2,6 +2,7 @@
 const { user, fetchMe } = useAuth()
 const { locale } = useLang()
 const { data: publicSettings } = await usePublicSettings()
+const { brand } = useBrand()
 const askLanguage = ref(false)
 
 // Only ask signed-in people who have never chosen, and only once.
@@ -16,7 +17,7 @@ useHead(() => ({
   htmlAttrs: {
     lang: locale.value === 'ms' ? 'ms-MY' : 'en',
     // The branch's own colour, when it has one; otherwise main.css's orange stands.
-    style: brandCssVars(user.value?.brand?.color) || undefined,
+    style: brandCssVars(brand.value?.color) || undefined,
   },
   title: publicSettings.value?.centre_name || 'Si Comel',
 }))

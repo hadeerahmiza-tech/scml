@@ -10,6 +10,9 @@ export default defineEventHandler(async (event) => {
   const parentId = Number(q.parentId)
   if (!childId || !parentId) throw createError({ statusCode: 400, message: 'Child and parent are required.' })
 
+  // Through the scoped client: a child at another branch is not found.
+  const child = await prisma.child.findUnique({ where: { id: childId }, select: { id: true } })
+  if (!child) throw createError({ statusCode: 404, message: 'That link was not found.' })
   const guardian = await prisma.childGuardian.findFirst({ where: { child_id: childId, user_id: parentId } })
   if (!guardian) throw createError({ statusCode: 404, message: 'That link was not found.' })
 

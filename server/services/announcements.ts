@@ -77,13 +77,19 @@ export async function audienceTargets(a: Aimed) {
 }
 
 /**
- * A branch admin approves only what is aimed at a branch they cover; anything addressed
- * to the whole group is a super admin's to release.
+ * A branch admin approves or deletes only what is aimed wholly at branches they cover;
+ * anything that also reaches another branch, or the whole group, is a super admin's.
  */
 export function canApprove(a: { is_group_wide: boolean; centreIds: number[] }, scope: CentreScope) {
   if (scope.kind === 'all') return true
   if (a.is_group_wide) return false
-  return a.centreIds.some((id) => scope.ids.includes(id))
+  return a.centreIds.length > 0 && a.centreIds.every((id) => scope.ids.includes(id))
+}
+
+/** canApprove as a `where`, for counting what is waiting for this admin. Same rule. */
+export function approvableWhere(scope: CentreScope) {
+  if (scope.kind === 'all') return {}
+  return { is_group_wide: false, centres: { some: {}, every: { centre_id: { in: scope.ids } } } }
 }
 
 /** Branch targeting of a stored announcement, for the helpers above. */

@@ -3,6 +3,7 @@ import { prisma } from '~~/server/utils/prisma'
 import { myClassroomIds } from '~~/server/utils/scope'
 import { today } from '~~/server/services/attendance'
 import { resolveScope, centreWhere, announcementWhere } from '~~/server/utils/centre'
+import { approvableWhere } from '~~/server/services/announcements'
 
 /** Counts behind the red dots — only things that need a person to act. */
 export default defineEventHandler(async (event) => {
@@ -40,7 +41,8 @@ export default defineEventHandler(async (event) => {
     prisma.incident.count({ where: { deleted_at: null, parties: { some: { acknowledged_at: null } } } }),
     isAdmin(actor) ? prisma.child.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
     isAdmin(actor) ? prisma.payment.count({ where: { status: 'PENDING', invoice: { ...centreWhere(scope) } } }) : 0,
-    isAdmin(actor) ? prisma.announcement.count({ where: { status: 'PENDING', deleted_at: null, ...announcementWhere(scope) } }) : 0,
+    // Only what this admin can actually approve, or the dot never clears.
+    isAdmin(actor) ? prisma.announcement.count({ where: { status: 'PENDING', deleted_at: null, ...approvableWhere(scope) } }) : 0,
     prisma.attendance.count({ where: { date: today(), check_in_at: { not: null }, check_out_at: null, temperatures: { none: {} } } }),
   ])
   return { memos, incidents, approvals, payments, announcements, needTemp }

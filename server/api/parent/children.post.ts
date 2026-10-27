@@ -2,6 +2,8 @@ import { requireParent } from '~~/server/utils/scope'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { notify, adminsFor } from '~~/server/services/notify'
+import { allCentres } from '~~/server/utils/prisma.unscoped'
+import { ensureParentHome } from '~~/server/utils/centre'
 
 /**
  * The third way a child reaches the system: the parent fills in their own details.
@@ -13,27 +15,39 @@ export default defineEventHandler(async (event) => {
   const need = (k: string, label: string) => { if (!b[k]) throw createError({ statusCode: 400, message: `${label} is required.` }) }
   need('full_name', 'Your child’s full name'); need('mykid_no', 'MyKid'); need('dob', 'Date of birth'); need('gender', 'Gender')
 
-  const dup = await prisma.child.findUnique({ where: { mykid_no: String(b.mykid_no).trim() } })
+  // MyKid is unique across every branch, so the check must see every branch: a child
+  // registered at the other one would otherwise slip past it and fail on the insert.
+  const anyBranch = allCentres('MyKid is unique across every branch, and the registering family may have no branch yet')
+  const dup = await anyBranch.child.findUnique({ where: { mykid_no: String(b.mykid_no).trim() } })
   if (dup) throw createError({
     statusCode: 409,
     message: 'A child with that MyKid is already registered at the centre. Please speak to the office.',
   })
   const dob = new Date(b.dob)
+  if (Number.isNaN(dob.getTime())) throw createError({ statusCode: 400, message: 'Enter a valid date of birth.' })
   if (dob > new Date()) throw createError({ statusCode: 400, message: 'Date of birth cannot be in the future.' })
+  if (!['MALE', 'FEMALE'].includes(b.gender)) throw createError({ statusCode: 400, message: 'Choose a gender.' })
 
-  // There is no classroom yet to take a branch from, so a sibling decides it, and a
-  // family new to us says which centre they are applying to. Not checked against the
-  // parent's own scope: a new family legitimately has no branch yet.
-  const sibling = await prisma.child.findFirst({
-    where: { guardians: { some: { user_id: actor.id } }, deleted_at: null },
-    select: { centre_id: true },
-  })
-  const centreId = sibling?.centre_id ?? (b.centre_id ? Number(b.centre_id) : null)
+  // A new child joins the parent's home branch — the one the admin who created their
+  // account runs, and which only a super admin moves. An account from before home branches
+  // existed falls back to their eldest child's branch, and one with neither says where.
+  const [home, eldest] = await Promise.all([
+    anyBranch.userCentre.findFirst({
+      where: { user_id: actor.id }, orderBy: [{ is_primary: 'desc' }, { id: 'asc' }], select: { centre_id: true },
+    }),
+    anyBranch.child.findFirst({
+      where: { guardians: { some: { user_id: actor.id } }, deleted_at: null, status: 'ACTIVE' },
+      orderBy: { dob: 'asc' }, select: { centre_id: true },
+    }),
+  ])
+  const centreId = home?.centre_id ?? eldest?.centre_id ?? (b.centre_id ? Number(b.centre_id) : null)
   if (!centreId) throw createError({ statusCode: 400, message: 'Choose which centre you are applying to.' })
-  const centre = await prisma.centre.findFirst({ where: { id: centreId, is_active: true } })
+  const centre = await anyBranch.centre.findFirst({ where: { id: centreId, is_active: true } })
   if (!centre) throw createError({ statusCode: 400, message: 'That centre is not taking registrations.' })
 
-  const child = await prisma.child.create({
+  // Written on the raw client: the branch was settled just above, and a family new to us
+  // has no branch in its scope until this child exists.
+  const child = await anyBranch.child.create({
     data: {
       centre_id: centreId,
       full_name: String(b.full_name).trim(),
@@ -48,6 +62,7 @@ export default defineEventHandler(async (event) => {
     },
   })
 
+  await ensureParentHome(actor.id, centreId)
   await prisma.childGuardian.create({
     data: {
       child_id: child.id, user_id: actor.id, name: actor.full_name,

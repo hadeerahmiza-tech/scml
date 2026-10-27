@@ -231,13 +231,16 @@ export default {
     editBranches: 'Branches', branchesWorkedAt: 'Branches this person works at',
     branchesHint: 'A relief teacher may work at more than one. Tick every branch they work at.',
     primaryBranch: 'Main branch', primaryBranchHint: 'Where they land when they sign in.',
-    branchesParent: 'A parent belongs to the branches their children attend — there is nothing to set here.',
+    homeBranch: 'Home branch',
+    homeBranchHint: 'A parent belongs to the branch of the admin who adds them. New children they register join this branch.',
+    homeBranchEditHint: 'Moving a parent to another branch changes where their new registrations go. Children already enrolled stay where they are.',
+    homeBranchSuperOnly: 'only a super admin can change it',
     branchesAtLeastOne: 'A staff member needs at least one branch.',
     branchPickOne: 'Choose which branch this person works at.',
     noRoomsAtBranch: 'No classrooms at that branch yet.',
     parentNoChild: 'No child linked yet. They can sign in, but will see nothing until you link a child — a parent\u2019s branch follows their children.',
     noChildLinked: 'no child linked', noBranch: 'no branch',
-    branchesOnlyMine: 'Only the branches you run are shown. Any other branch this person works at is left exactly as it is.',
+    branchesSuperOnly: 'Which branches this person works at is changed by a super admin.',
     allBranches: 'All branches',
     roleTeacher: 'Teacher', roleAdmin: 'Admin', roleParent: 'Parent',
     superAdmin: 'Super admin', makeSuperAdmin: 'Make super admin', withdrawSuperAdmin: 'Withdraw super admin',
@@ -454,6 +457,19 @@ export default {
     todayMenu: "Today's Menu", noMenuToday: 'No menu set for today.',
   },
 
+  parentBranch: {
+    title: 'My branch', home: 'Home branch', none: 'Not set yet',
+    hint: 'Your colours and logo follow the branch of the child you are viewing. To move your home branch, send a request — a super admin will make the change.',
+    moveTo: 'Move to', why: 'Why?', whyPlaceholder: 'e.g. we moved house to Putrajaya',
+    send: 'Send request', requestSent: 'Request sent. A super admin will review it and you will be notified.',
+    requestFailed: 'Could not send the request.',
+    registeringAt: 'Your child will be registered at {name}, your home branch.',
+  },
+
+  settings: {
+    superOnly: 'These settings apply to every branch, so only a super admin can change them.',
+  },
+
   greetings: {
     title: 'Greetings', addMessage: 'Add a message',
     hintPre: 'Shown on the kiosk screen when a child or staff member taps in — one is picked at random each time, matching the time of day. Use',
@@ -465,5 +481,6 @@ export default {
     catAnytime: 'Anytime', catMorning: 'Morning', catAfternoon: 'Afternoon', catEvening: 'Evening',
     disable: 'Disable', enable: 'Enable', delete: 'Delete',
     noMessages: 'No messages yet.',
+    superOnly: 'These greetings appear at every branch, so only a super admin can add, turn off or delete them.',
   },
 }

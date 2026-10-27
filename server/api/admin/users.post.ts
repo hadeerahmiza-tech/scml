@@ -21,27 +21,22 @@ export default defineEventHandler(async (event) => {
    * badge zero — with nothing to say why. A staff account with no branch is not a
    * useful state, so it is refused here rather than left to be noticed later.
    *
-   * A parent is the exception, and deliberately: their branches are the ones their
-   * children attend, derived at query time so nothing falls out of step when a child
-   * moves. There is no membership to set, and a parent with nobody linked yet simply
-   * has no branch until a child is.
+   * A parent gets exactly one: their home branch, the one the admin creating them runs.
+   * Moving them to another later is a super admin's job.
    */
   const scope = await resolveScope(event)
-  let centreIds: number[] = []
-  if (b.role !== 'PARENT') {
-    const asked = [...new Set((Array.isArray(b.centreIds) ? b.centreIds : []).map(Number).filter(Boolean))]
-    // A single-branch admin need not be asked which one; there is only one answer.
-    centreIds = asked.length ? asked : [singleCentre(scope)].filter(Boolean) as number[]
-    if (!centreIds.length)
-      throw createError({ statusCode: 400, message: 'Choose which branch this person works at.' })
-    for (const cid of centreIds) if (!isInScope(scope, cid))
-      throw createError({ statusCode: 403, message: 'That branch is not one of yours.' })
-  } else if (Array.isArray(b.centreIds) && b.centreIds.length) {
+  const asked = [...new Set((Array.isArray(b.centreIds) ? b.centreIds : []).map(Number).filter(Boolean))]
+  // A single-branch admin need not be asked which one; there is only one answer.
+  const centreIds: number[] = asked.length ? asked : [singleCentre(scope)].filter(Boolean) as number[]
+  if (!centreIds.length)
     throw createError({
       statusCode: 400,
-      message: 'A parent belongs to the branches their children attend — link a child rather than setting a branch.',
+      message: b.role === 'PARENT' ? 'Choose this parent’s home branch.' : 'Choose which branch this person works at.',
     })
-  }
+  if (b.role === 'PARENT' && centreIds.length > 1)
+    throw createError({ statusCode: 400, message: 'A parent has one home branch.' })
+  for (const cid of centreIds) if (!isInScope(scope, cid))
+    throw createError({ statusCode: 403, message: 'That branch is not one of yours.' })
 
   const email = String(b.email).toLowerCase().trim()
   const existing = await prisma.user.findUnique({
@@ -69,15 +64,13 @@ export default defineEventHandler(async (event) => {
       password_hash: bcrypt.hashSync(DEFAULTS[b.role], 10), must_change_pw: true,
     },
   })
-  if (centreIds.length) {
-    // One of them is primary: where they land at sign-in. Theirs if they named a valid
-    // one, otherwise the first, matching how users/centres.put.ts resolves it.
-    const askedPrimary = Number(b.primaryCentreId) || 0
-    const primary = centreIds.includes(askedPrimary) ? askedPrimary : centreIds[0]
-    await prisma.userCentre.createMany({
-      data: centreIds.map((centre_id) => ({ user_id: user.id, centre_id, is_primary: centre_id === primary })),
-    })
-  }
+  // One of them is primary: where they land at sign-in. Theirs if they named a valid
+  // one, otherwise the first, matching how users/centres.put.ts resolves it.
+  const askedPrimary = Number(b.primaryCentreId) || 0
+  const primary = centreIds.includes(askedPrimary) ? askedPrimary : centreIds[0]
+  await prisma.userCentre.createMany({
+    data: centreIds.map((centre_id) => ({ user_id: user.id, centre_id, is_primary: centre_id === primary })),
+  })
   if (Array.isArray(b.classroomIds) && b.classroomIds.length) {
     // Only rooms at a branch they actually work at. Looked up rather than trusted: the
     // id arrives from the client, and ClassTeacher carries no branch of its own to check.
@@ -104,7 +97,7 @@ export default defineEventHandler(async (event) => {
   await record(event, {
     action: 'USER_CREATED', severity: 'NOTICE', entity: 'User', entityId: user.id,
     entityLabel: user.full_name,
-    after: { role: user.role, email, source: 'manual', branches: centreIds.length || 'from their children' },
+    after: { role: user.role, email, source: 'manual', branches: centreIds.length },
   })
   return { ok: true, id: user.id, starting_password: DEFAULTS[b.role] }
 })

@@ -1,14 +1,18 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record, diff } from '~~/server/utils/audit'
+import { resolveScope, assertManageableUser } from '~~/server/utils/centre'
 
 /** Admin only — edit staff member's HR fields. */
 export default defineEventHandler(async (event) => {
-  requireAdmin(event)
+  const actor = requireAdmin(event)
   const b = await readBody(event)
   const id = Number(b.id)
 
   if (!id) throw createError({ statusCode: 400, message: 'User ID is required.' })
+  // Includes the bank account salaries are paid into, so a person shared with another
+  // branch is a super admin's to change.
+  await assertManageableUser(await resolveScope(event), actor, id)
 
   const user = await prisma.user.findUnique({ where: { id } })
   if (!user) throw createError({ statusCode: 404, message: 'Person not found.' })

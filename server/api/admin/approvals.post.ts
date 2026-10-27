@@ -1,4 +1,4 @@
-import { requireAdmin } from '~~/server/utils/auth'
+import { requireAdmin, isSuperAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { notify, parentsForChild } from '~~/server/services/notify'
@@ -28,11 +28,15 @@ export default defineEventHandler(async (event) => {
   if (!classroomId) throw createError({ statusCode: 400, message: 'Choose the classroom this child joins.' })
   const room = await prisma.classroom.findUnique({ where: { id: Number(classroomId) } })
   if (!room) throw createError({ statusCode: 400, message: 'That classroom does not exist.' })
+  // A child joins a classroom at the branch they applied to. Placing them at another
+  // branch moves them there, which is a super admin's decision.
+  if (room.centre_id !== child.centre_id && !isSuperAdmin(actor))
+    throw createError({ statusCode: 403, message: 'That classroom is at another branch. A super admin can place this child there.' })
 
   const updated = await prisma.child.update({
     where: { id: child.id },
     data: {
-      status: 'ACTIVE', classroom_id: room.id, program: room.program,
+      status: 'ACTIVE', classroom_id: room.id, program: room.program, centre_id: room.centre_id,
       approved_by: actor.id, approved_at: new Date(),
     },
   })
