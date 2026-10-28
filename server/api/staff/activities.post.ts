@@ -56,8 +56,21 @@ export default defineEventHandler(async (event) => {
 
   await assertChildrenInMyRooms(actor, participantIds)
 
+  // The branch comes from what the activity is about — its classroom, or its one child —
+  // never from who is signed in: a super admin, or a teacher at two branches, covers more
+  // than one, and the activity must still belong to exactly one.
+  const anchor = scope === 'INDIVIDUAL'
+    ? await prisma.child.findUnique({ where: { id: Number(b.childId) }, select: { centre_id: true } })
+    : await prisma.classroom.findUnique({ where: { id: Number(b.classroomId) }, select: { centre_id: true } })
+  if (!anchor)
+    throw createError({ statusCode: 404, message: scope === 'INDIVIDUAL' ? 'That child was not found.' : 'That classroom was not found.' })
+  const centreId = anchor.centre_id
+  if (await prisma.child.count({ where: { id: { in: participantIds }, centre_id: { not: centreId } } }))
+    throw createError({ statusCode: 400, message: 'Every child in an activity must be at the same branch as its classroom.' })
+
   const activity = await prisma.activity.create({
     data: {
+      centre_id: centreId,
       scope: scope === 'MULTI' ? 'CLASS' : scope,
       classroom_id: (scope === 'CLASS' || scope === 'MULTI') ? Number(b.classroomId) : null,
       child_id: scope === 'INDIVIDUAL' ? Number(b.childId) : null,

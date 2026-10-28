@@ -1192,6 +1192,15 @@ export default {
     removePhoto: 'Remove photo',
     uploadHint: 'Up to {n} photos per activity. Children without photo consent are never tagged. Photos are stripped of location data and only reach the tagged children\'s parents.',
     uploadedTagged: '{n} photo(s) uploaded, {k} child(ren) tagged.',
+    attachedSize: 'Photos attached: {size} MB of the {limit} MB that can be sent at once.',
+    overLimit: 'That is more than {limit} MB. Saving sends the activity, its group photos and the close-ups that fit; the other children’s close-ups wait for the next upload, to this same activity.',
+    groupTooBig: 'The group photos alone come to {size} MB, more than {limit} MB. Remove one — it can be added to this activity after saving.',
+    tooBigNow: 'These photos come to {size} MB, more than the {limit} MB that can be sent at once. Upload fewer now and the rest in the next upload.',
+    nextUploadPrompt: 'Saved — but close-ups for {n} child(ren) did not fit in one upload. Send them as the next upload; they go to the same activity, “{title}”.',
+    nextUploadSend: 'Upload the remaining close-ups',
+    nextUploadSkip: 'Not now',
+    nextUploadStay: 'Stay on this page until they are sent — a new activity can be saved after that. They can also be added later from ⭐ Close-ups on the activity.',
+    nextUploadDone: 'The remaining close-ups were added to “{title}”.',
   },
 
   att: {

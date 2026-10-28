@@ -1205,6 +1205,15 @@ export default {
     removePhoto: 'Buang gambar',
     uploadHint: 'Sehingga {n} gambar setiap aktiviti. Kanak-kanak tanpa kebenaran gambar tidak akan ditanda. Data lokasi dibuang daripada gambar dan ia hanya sampai kepada ibu bapa kanak-kanak yang ditanda.',
     uploadedTagged: '{n} gambar dimuat naik, {k} kanak-kanak ditanda.',
+    attachedSize: 'Gambar dilampirkan: {size} MB daripada {limit} MB yang boleh dihantar sekali gus.',
+    overLimit: 'Ini melebihi {limit} MB. Simpan akan menghantar aktiviti, gambar kumpulan dan gambar dekat yang muat; gambar dekat kanak-kanak lain menunggu muat naik seterusnya, ke aktiviti yang sama ini.',
+    groupTooBig: 'Gambar kumpulan sahaja berjumlah {size} MB, melebihi {limit} MB. Buang satu — ia boleh ditambah ke aktiviti ini selepas disimpan.',
+    tooBigNow: 'Gambar ini berjumlah {size} MB, melebihi {limit} MB yang boleh dihantar sekali gus. Muat naik sebahagian dahulu dan selebihnya pada muat naik seterusnya.',
+    nextUploadPrompt: 'Disimpan — tetapi gambar dekat untuk {n} kanak-kanak tidak muat dalam satu muat naik. Hantar sebagai muat naik seterusnya; ia akan masuk ke aktiviti yang sama, “{title}”.',
+    nextUploadSend: 'Muat naik gambar dekat yang selebihnya',
+    nextUploadSkip: 'Bukan sekarang',
+    nextUploadStay: 'Kekal di halaman ini sehingga ia dihantar — aktiviti baharu boleh disimpan selepas itu. Ia juga boleh ditambah kemudian melalui ⭐ Gambar dekat pada aktiviti.',
+    nextUploadDone: 'Gambar dekat yang selebihnya telah ditambah ke “{title}”.',
   },
 
   att: {

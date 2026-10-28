@@ -67,6 +67,52 @@ const formPhotos = reactive({ files: [], prep: '', closeups: {} })
 const later = reactive({ activityId: null, childId: null, busy: false, prep: '' })
 const closeupCount = computed(() => Object.values(formPhotos.closeups).reduce((n, fs) => n + fs.length, 0))
 
+/**
+ * The host takes at most 4.5 MB in one request — the activity and every photo together —
+ * and refuses anything bigger before it reaches us. So the form adds the photos up as they
+ * are attached and says when they will not all fit. Saving then sends the activity, its
+ * group photos and the close-ups that fit; the rest wait as the next upload, which can only
+ * go to that same activity.
+ */
+const SEND_LIMIT_MB = 4.5
+const BUDGET = SEND_LIMIT_MB * 1_000_000 - 100_000    // room for the activity's own fields
+const sizeOf = (files) => files.reduce((n, file) => n + file.size, 0)
+const mb = (bytes) => (bytes / 1_000_000).toFixed(1)
+// Close-ups go only for children taking part, as in save().
+const sendableCloseups = computed(() => Object.entries(formPhotos.closeups)
+  .filter(([id]) => f.participantIds.includes(Number(id)) || String(f.childId) === id))
+const attachedBytes = computed(() =>
+  sizeOf(formPhotos.files) + sendableCloseups.value.reduce((n, [, fs]) => n + sizeOf(fs), 0))
+const overLimit = computed(() => attachedBytes.value > BUDGET)
+const groupTooBig = computed(() => sizeOf(formPhotos.files) > BUDGET)
+
+// Close-ups held back from a save, waiting to go to that activity as the next upload.
+const next = ref(null)    // { activityId, title, closeups: [[childId, files]], names, busy }
+async function sendNext() {
+  if (!next.value) return
+  next.value.busy = true; err.value = ''
+  try {
+    // Several requests if need be, each within the limit; a child's close-ups travel together.
+    while (next.value.closeups.length) {
+      const batch = []; let room = BUDGET
+      for (const entry of next.value.closeups) {
+        const size = sizeOf(entry[1])
+        if (size <= room || !batch.length) { batch.push(entry); room -= size }
+      }
+      const fd = new FormData()
+      fd.append('activityId', String(next.value.activityId))
+      for (const [id, files] of batch) files.forEach((file) => fd.append(`closeup_${id}`, file))
+      await $fetch('/api/staff/photos', { method: 'POST', body: fd })
+      batch.forEach(([, files]) => files.forEach(release))
+      next.value.closeups = next.value.closeups.filter((entry) => !batch.includes(entry))
+    }
+    ok.value = tt('act.nextUploadDone', { title: next.value.title })
+    next.value = null
+    await refresh()
+  } catch (e) { err.value = e?.data?.message || tt('act.couldNotUpload') }
+  finally { if (next.value) next.value.busy = false }
+}
+
 async function pickCloseups(childId, e) {
   const room = MAX_CLOSEUPS - (formPhotos.closeups[childId]?.length || 0)
   const chosen = Array.from(e.target.files || []).slice(0, room)
@@ -135,6 +181,10 @@ async function removePhoto(photoId) {
 }
 async function sendPhotos() {
   if (!upload.files.length) return
+  if (sizeOf(upload.files) > BUDGET) {
+    err.value = tt('act.tooBigNow', { size: mb(sizeOf(upload.files)), limit: SEND_LIMIT_MB })
+    return
+  }
   upload.busy = true
   try {
     const fd = new FormData()
@@ -150,17 +200,30 @@ async function sendPhotos() {
 async function save() {
   err.value = ''; ok.value = ''; busy.value = true
   try {
-    // One request carries the activity and every photo, so each parent hears about it once.
+    // One request carries the activity and every photo that fits, so each parent hears
+    // about it once. Close-ups that would take it over the limit are held for the next
+    // upload, a child's close-ups staying together.
+    const now = [], held = []
+    let room = BUDGET - sizeOf(formPhotos.files)
+    for (const entry of sendableCloseups.value) {
+      const size = sizeOf(entry[1])
+      if (size <= room) { now.push(entry); room -= size } else held.push(entry)
+    }
     const fd = new FormData()
     fd.append('payload', JSON.stringify(f))
     formPhotos.files.forEach(file => fd.append('photos', file))
-    for (const [id, files] of Object.entries(formPhotos.closeups))
-      if (f.participantIds.includes(Number(id)) || String(f.childId) === id) files.forEach(file => fd.append(`closeup_${id}`, file))
+    for (const [id, files] of now) files.forEach(file => fd.append(`closeup_${id}`, file))
     const r = await $fetch('/api/staff/activities', { method: 'POST', body: fd })
 
     ok.value = tt('activities.savedCount', { n: r.participants, p: r.notified })
       + (r.uploaded ? ' ' + tt('act.photosUploaded', { n: r.uploaded }) : '')
       + (r.closeups ? ' ' + tt('act.closeupsUploaded', { n: r.closeups }) : '')
+    if (held.length) {
+      const name = (id) => { const k = presentKids.value.find((c) => String(c.id) === String(id)); return k ? childTopName(k) : '' }
+      next.value = { activityId: r.id, title: f.title, closeups: held, names: held.map(([id]) => name(id)), busy: false }
+      // Kept for the next upload rather than released with the form.
+      held.forEach(([id]) => delete formPhotos.closeups[id])
+    }
 
     Object.assign(f, { title: '', description: '', startTime: '', endTime: '', domainIds: [], notes: {} })
     formPhotos.files = []; formPhotos.closeups = {}; releaseAll()
@@ -181,6 +244,17 @@ async function save() {
     </div>
 
     <p v-if="ok" class="sc-card border-sc-success-700 bg-[#E8F5EF] text-sc-success-700 p-3">✓ {{ ok }}</p>
+    <div v-if="next" class="sc-card border-sc-warning-700 bg-sc-honey-100 p-3 space-y-2">
+      <p class="text-[13px] text-sc-warning-700 font-medium">⚠ {{ tt('act.nextUploadPrompt', { n: next.closeups.length, title: next.title }) }}</p>
+      <p class="text-[13px] text-sc-n700">⭐ {{ next.names.join(', ') }}</p>
+      <p class="sc-hint">{{ tt('act.nextUploadStay') }}</p>
+      <div class="flex gap-2 flex-wrap">
+        <button class="sc-btn-primary h-9" :disabled="next.busy" @click="sendNext">
+          {{ next.busy ? tt('activities.uploading') : tt('act.nextUploadSend') }}
+        </button>
+        <button class="sc-btn-ghost h-9" :disabled="next.busy" @click="next = null">{{ tt('act.nextUploadSkip') }}</button>
+      </div>
+    </div>
     <p v-if="err" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-3">⚠ {{ err }}</p>
 
     <!-- entry form: whole class, or one specific child -->
@@ -297,11 +371,20 @@ async function save() {
         <p class="sc-hint">{{ tt('activities.photoConsentHint') }}</p>
         <span v-if="formPhotos.prep" class="sc-hint">{{ formPhotos.prep }}</span>
         <span v-if="closeupCount" class="sc-chip-honey">⭐ {{ closeupCount }} {{ tt('activities.closeups') }}</span>
+        <p v-if="attachedBytes" class="text-[12px] tnum" :class="overLimit ? 'text-sc-warning-700 font-medium' : 'text-sc-n500'">
+          {{ tt('act.attachedSize', { size: mb(attachedBytes), limit: SEND_LIMIT_MB }) }}
+        </p>
+        <p v-if="groupTooBig" class="sc-card border-sc-danger-700 bg-[#FCEAE7] text-sc-danger-700 p-2 text-[13px]">
+          ⚠ {{ tt('act.groupTooBig', { size: mb(sizeOf(formPhotos.files)), limit: SEND_LIMIT_MB }) }}
+        </p>
+        <p v-else-if="overLimit" class="sc-card border-sc-warning-700 bg-sc-honey-100 text-sc-warning-700 p-2 text-[13px]">
+          ⚠ {{ tt('act.overLimit', { limit: SEND_LIMIT_MB }) }}
+        </p>
       </div>
 
       <div class="flex gap-2 justify-end pt-2 border-t border-sc-n200">
         <button class="sc-btn-secondary" @click="showForm=false">{{ tt('common.cancel') }}</button>
-        <button class="sc-btn-primary" :disabled="busy || !f.title || (f.scope==='CLASS' ? !f.classroomId : f.scope==='MULTI' ? (!f.classroomId || !f.participantIds.length) : !f.childId)" @click="save">
+        <button class="sc-btn-primary" :disabled="busy || groupTooBig || !!next || !f.title || (f.scope==='CLASS' ? !f.classroomId : f.scope==='MULTI' ? (!f.classroomId || !f.participantIds.length) : !f.childId)" @click="save">
           {{ busy ? tt('common.saving') : tt('activities.saveNotify') }}
         </button>
       </div>
