@@ -1,7 +1,6 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
-import { maskId } from '~~/server/utils/audit'
-import { resolveScope, assertUserInScope } from '~~/server/utils/centre'
+import { resolveScope, assertUserInScope, branchesOfUser } from '~~/server/utils/centre'
 
 /**
  * Admin only — this is the screen that carries a family's contact details.
@@ -45,9 +44,12 @@ export default defineEventHandler(async (event) => {
 
   const result: any = {
     id: user.id, full_name: user.full_name, nickname: user.nickname, email: user.email, phone: user.phone,
-    ic_number: maskId(user.ic_number), role: user.role, status: user.status,
+    role: user.role, status: user.status,
     must_change_pw: user.must_change_pw, last_login_at: user.last_login_at,
     created_at: user.created_at, has_card: !!user.nfc_uid,
+    // Where this person belongs: for a parent, their home branch plus their children's.
+    // The children offered for linking come only from these.
+    branch_ids: (await branchesOfUser(id))?.ids ?? [],
     classrooms: user.teaching.map((t) => t.classroom.name),
     children: user.guardianships.map((g) => ({
       id: g.child.id, name: g.child.full_name, nickname: g.child.nickname,

@@ -10,6 +10,10 @@ const programs = ['BABY_1','BABY_2','TODDLER','PLAYSCHOOL','TADIKA','TRANSIT']
 const targetMode = ref('CLASS') // CLASS | CHILD — mutually exclusive targeting
 const f = reactive({ name:'', amount:'', cycle:'MONTHLY', program:'TODDLER', classroomId:'', childId:'', excludedChildIds:[], centre_id:'' })
 const { centres, multi: multiBranch, soleCentreId } = await useCentres()
+// A classroom belongs to one branch; changing the branch lets go of a room from another.
+watch(() => f.centre_id, (id) => {
+  if (id && f.classroomId && !(rooms.value || []).some((r) => r.id === Number(f.classroomId) && r.centre_id === Number(id))) f.classroomId = ''
+})
 
 const classChildren = computed(() => {
   if (!f.classroomId) return []
@@ -96,7 +100,7 @@ async function saveExclusions() {
             <label class="sc-label" for="cl">{{ t('feePlans.specificClassroom') }}</label>
             <select id="cl" v-model="f.classroomId" class="sc-input">
               <option value="">{{ t('feePlans.anyClassroom') }}</option>
-              <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+              <ClassOptions :rooms="rooms" :centre-ids="f.centre_id ? [f.centre_id] : []" />
             </select>
           </div>
         </template>
@@ -105,7 +109,7 @@ async function saveExclusions() {
           <label class="sc-label" for="ch">{{ t('common.child') }}</label>
           <select id="ch" v-model="f.childId" class="sc-input">
             <option value="">{{ t('feePlans.chooseChild') }}</option>
-            <option v-for="c in allChildren" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom?.name || '(pending)' }}</option>
+            <option v-for="c in (allChildren || []).filter(c => !f.centre_id || c.centre_id === Number(f.centre_id))" :key="c.id" :value="c.id">{{ c.full_name }} — {{ c.classroom?.name || t('cp.pending') }}</option>
           </select>
           <p class="sc-hint mt-1">{{ t('feePlans.childHint') }}</p>
         </div>

@@ -10,8 +10,8 @@ export default defineEventHandler(async (event) => {
   requireStaff(event)
   const rows = await prisma.child.findMany({
     where: { deleted_at: null, status: 'ACTIVE' },
-    select: { id: true, full_name: true, nickname: true, classroom: { select: { name: true } } },
+    select: { id: true, full_name: true, nickname: true, classroom_id: true, classroom: { select: { name: true } } },
     orderBy: { full_name: 'asc' },
   })
-  return rows.map(c => ({ id: c.id, full_name: c.full_name, nickname: c.nickname, classroom: c.classroom?.name }))
+  return rows.map(c => ({ id: c.id, full_name: c.full_name, nickname: c.nickname, classroom_id: c.classroom_id, classroom: c.classroom?.name }))
 })

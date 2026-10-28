@@ -3,14 +3,14 @@ const { t, dateLocale } = useLang()
 definePageMeta({ title: 'nav.incidents' })
 const { user } = useAuth()
 const isAdmin = computed(() => ['ADMIN', 'SUPER_ADMIN'].includes(user.value?.role))
-const { data: rooms } = await useFetch('/api/admin/classes')
+// Every room in the branch, not only the teacher's own: a child from any class can be involved.
+const { data: rooms } = await useFetch('/api/staff/classrooms')
 const { data: children } = await useFetch('/api/staff/all-children')
 const { data: incidents, refresh } = await useFetch('/api/staff/incidents')
 function childrenForRoom(roomId) {
   if (!children.value) return []
   if (!roomId) return children.value
-  const room = rooms.value?.find(r => String(r.id) === String(roomId))
-  return room ? children.value.filter(c => c.classroom === room.name) : children.value
+  return children.value.filter(c => String(c.classroom_id) === String(roomId))
 }
 const show = ref(false); const busy = ref(false); const err = ref(''); const ok = ref('')
 
@@ -89,7 +89,7 @@ const notIn = (childId) => childId && !(presentIds.value || []).includes(Number(
             <label class="sc-label">{{ t('common.classroom') }}</label>
             <select v-model="p.roomId" class="sc-input" @change="p.childId = ''">
               <option value="">{{ t('common.all') }}</option>
-              <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+              <ClassOptions :rooms="rooms" />
             </select>
           </div>
           <div class="sm:col-span-3">

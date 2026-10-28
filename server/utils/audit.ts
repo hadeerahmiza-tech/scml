@@ -13,7 +13,7 @@ function redact(obj: any): any {
     if (SECRET_KEYS.test(k)) out[k] = '[redacted]'
     // bank_account and duitnow are the branch's collecting account, which families are
     // told to pay into — the audit table should show that it changed, not what it is.
-    else if (['mykid_no', 'kwsp_number', 'income_tax_number', 'bank_account_number', 'bank_account', 'duitnow'].includes(k) && typeof v === 'string') out[k] = maskId(v)
+    else if (['kwsp_number', 'income_tax_number', 'bank_account_number', 'bank_account', 'duitnow'].includes(k) && typeof v === 'string') out[k] = maskId(v)
     else if (v && typeof v === 'object') out[k] = redact(v)
     else out[k] = v
   }

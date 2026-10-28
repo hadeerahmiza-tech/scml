@@ -37,10 +37,19 @@ export function peekScope(event: H3Event): CentreScope | undefined {
  */
 async function centresOfMyChildren(userId: number): Promise<number[]> {
   const rows = await rawPrisma.childGuardian.findMany({
-    where: { user_id: userId, child: { deleted_at: null } },
-    select: { child: { select: { centre_id: true } } },
+    where: { user_id: userId },
+    select: { child: { select: {
+      centre_id: true, deleted_at: true,
+      invoices: { select: { centre_id: true }, distinct: ['centre_id'] },
+    } } },
   })
-  return [...new Set(rows.map((r) => r.child.centre_id))]
+  // Where each child is enrolled now, plus every branch that billed them: a child who
+  // moved branch leaves their invoices, payments and receipts with the branch that issued
+  // them, and the family must still be able to see, pay and download those.
+  return [...new Set(rows.flatMap((r) => [
+    ...(r.child.deleted_at ? [] : [r.child.centre_id]),
+    ...r.child.invoices.map((i) => i.centre_id),
+  ]))]
 }
 
 async function centresOfStaff(userId: number): Promise<number[]> {

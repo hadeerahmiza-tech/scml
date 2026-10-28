@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
     // findUnique is branch-filtered, so another branch's child simply is not found.
     const child = await prisma.child.findUnique({
       where: { id },
-      select: { id: true, full_name: true, nickname: true, mykid_no: true, status: true, deleted_at: true },
+      select: { id: true, full_name: true, nickname: true, student_id: true, status: true, deleted_at: true },
     })
     if (!child) throw createError({ statusCode: 404, message: 'That child was not found.' })
 

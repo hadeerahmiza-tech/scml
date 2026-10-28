@@ -1,6 +1,5 @@
 import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
-import { maskId } from '~~/server/utils/audit'
 import { canSeeContact } from '~~/server/utils/visibility'
 import { myClassroomIds } from '~~/server/utils/scope'
 
@@ -20,7 +19,7 @@ export default defineEventHandler(async (event) => {
   if (q.q) where.OR = [
     { full_name: { contains: String(q.q) } },
     { nickname: { contains: String(q.q) } },
-    { mykid_no: { contains: String(q.q) } },
+    { student_id: { contains: String(q.q).trim() } },
   ]
   const children = await prisma.child.findMany({
     where, orderBy: { full_name: 'asc' },
@@ -28,13 +27,12 @@ export default defineEventHandler(async (event) => {
   })
   const full = canSeeContact(actor)
   return children.map((c) => {
-    // Drop the raw guardian rows entirely — they carry phone, email and IC. The centre
+    // Drop the raw guardian rows entirely — they carry phone and email. The centre
     // row goes too: the roll needs the branch's name, not the whole record.
-    const { mykid_no, guardians, centre, ...rest } = c
+    const { guardians, centre, ...rest } = c
     return {
       ...rest,
-      // A teacher never receives the ID number or a family phone number.
-      mykid_no: full ? maskId(mykid_no) : null,
+      // A teacher never receives a family phone number.
       age_months: ageMonths(c.dob),
       primary_guardian: c.guardians[0]?.name || null,
       primary_guardian_relationship: c.guardians[0]?.relationship || null,

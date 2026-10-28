@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
   const p = await prisma.authorizedPickup.create({
     data: {
       child_id: childId, name: b.name.trim(), relationship: b.relationship || 'OTHER',
-      phone: b.phone.trim(), ic_number: b.ic_number || null,
+      phone: b.phone.trim(),
       priority: child.pickups.length + 1, note: b.note || null,
     },
   })

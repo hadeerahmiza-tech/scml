@@ -4,6 +4,7 @@ import { record } from '~~/server/utils/audit'
 import { notify, adminsFor } from '~~/server/services/notify'
 import { allCentres } from '~~/server/utils/prisma.unscoped'
 import { ensureParentHome } from '~~/server/utils/centre'
+import { nextStudentId, sameChild } from '~~/server/services/studentId'
 
 /**
  * The third way a child reaches the system: the parent fills in their own details.
@@ -13,19 +14,18 @@ export default defineEventHandler(async (event) => {
   const actor = await requireParent(event)
   const b = await readBody(event)
   const need = (k: string, label: string) => { if (!b[k]) throw createError({ statusCode: 400, message: `${label} is required.` }) }
-  need('full_name', 'Your child’s full name'); need('mykid_no', 'MyKid'); need('dob', 'Date of birth'); need('gender', 'Gender')
+  need('full_name', 'Your child’s full name'); need('dob', 'Date of birth'); need('gender', 'Gender')
 
-  // MyKid is unique across every branch, so the check must see every branch: a child
-  // registered at the other one would otherwise slip past it and fail on the insert.
-  const anyBranch = allCentres('MyKid is unique across every branch, and the registering family may have no branch yet')
-  const dup = await anyBranch.child.findUnique({ where: { mykid_no: String(b.mykid_no).trim() } })
-  if (dup) throw createError({
-    statusCode: 409,
-    message: 'A child with that MyKid is already registered at the centre. Please speak to the office.',
-  })
+  const anyBranch = allCentres('the registering family may have no branch yet')
   const dob = new Date(b.dob)
   if (Number.isNaN(dob.getTime())) throw createError({ statusCode: 400, message: 'Enter a valid date of birth.' })
   if (dob > new Date()) throw createError({ statusCode: 400, message: 'Date of birth cannot be in the future.' })
+  // The same full name and date of birth at any branch is almost certainly this child,
+  // already on file. A family cannot see other branches' records, so the office sorts it out.
+  if ((await sameChild(b.full_name, dob)).length) throw createError({
+    statusCode: 409,
+    message: 'A child with that name and date of birth is already registered at the centre. Please speak to the office.',
+  })
   if (!['MALE', 'FEMALE'].includes(b.gender)) throw createError({ statusCode: 400, message: 'Choose a gender.' })
 
   // A new child joins the parent's home branch — the one the admin who created their
@@ -52,7 +52,7 @@ export default defineEventHandler(async (event) => {
       centre_id: centreId,
       full_name: String(b.full_name).trim(),
       nickname: b.nickname?.trim() || String(b.full_name).trim().split(' ')[0],
-      mykid_no: String(b.mykid_no).trim(), dob, gender: b.gender,
+      student_id: await nextStudentId(), dob, gender: b.gender,
       program: null, classroom_id: null,          // an admin decides both
       status: 'PENDING', source: 'PARENT', submitted_by: actor.id,
       enrolled_on: b.enrolled_on ? new Date(b.enrolled_on) : new Date(),

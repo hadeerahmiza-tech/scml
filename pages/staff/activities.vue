@@ -9,6 +9,12 @@ const { data: domains } = await useFetch('/api/staff/domains')
 const filter = reactive({ classroomId: '', childId: '' })
 const { data: acts, refresh } = await useFetch('/api/staff/activities', { query: filter })
 const { data: children } = await useFetch('/api/admin/children')
+// The list's child filter offers only the class filtered to, and lets go of a child outside it.
+const filterChildren = computed(() => (children.value || [])
+  .filter((c) => !filter.classroomId || String(c.classroom_id) === String(filter.classroomId)))
+watch(() => filter.classroomId, () => {
+  if (filter.childId && !filterChildren.value.some((c) => String(c.id) === String(filter.childId))) filter.childId = ''
+})
 
 const showForm = ref(route.query.new === '1')
 const busy = ref(false); const err = ref(''); const ok = ref('')
@@ -208,14 +214,14 @@ async function save() {
           <label class="sc-label" for="cl">{{ tt('common.classroom') }}</label>
           <select id="cl" v-model="f.classroomId" class="sc-input">
             <option value="">{{ tt('common.chooseOne') }}</option>
-            <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }} ({{ r.enrolled }})</option>
+            <ClassOptions :rooms="rooms" count />
           </select>
         </div>
         <div v-else>
           <label class="sc-label" for="ir">{{ tt('common.classroom') }}</label>
           <select id="ir" v-model="indivRoom" class="sc-input" @change="f.childId = ''">
             <option value="">{{ tt('progress.allClassrooms') }}</option>
-            <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+            <ClassOptions :rooms="rooms" />
           </select>
         </div>
         <div v-if="f.scope==='INDIVIDUAL'">
@@ -307,14 +313,14 @@ async function save() {
         <label class="sc-label" for="fc">{{ tt('common.classroom') }}</label>
         <select id="fc" v-model="filter.classroomId" class="sc-input">
           <option value="">{{ tt('common.allClassrooms') }}</option>
-          <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+          <ClassOptions :rooms="rooms" />
         </select>
       </div>
       <div class="min-w-[220px]">
         <label class="sc-label" for="fk">{{ tt('common.child') }}</label>
         <select id="fk" v-model="filter.childId" class="sc-input">
           <option value="">{{ tt('activities.anyChild') }}</option>
-          <option v-for="c in children" :key="c.id" :value="c.id">{{ c.full_name }}</option>
+          <option v-for="c in filterChildren" :key="c.id" :value="c.id">{{ c.full_name }}</option>
         </select>
       </div>
     </div>

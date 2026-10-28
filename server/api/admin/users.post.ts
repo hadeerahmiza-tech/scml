@@ -54,11 +54,21 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 409, message: `${email} already has an account.` })
   }
 
-  const starting = startingPassword()
+  // A parent is linked only to children at their home branch: a child elsewhere belongs
+  // to a family there. Checked before the account exists, so a refusal leaves nothing.
+  const askedChildren = b.role === 'PARENT' && Array.isArray(b.childIds)
+    ? [...new Set<number>(b.childIds.map(Number).filter(Boolean))] : []
+  const kids = askedChildren.length
+    ? await prisma.child.findMany({ where: { id: { in: askedChildren }, centre_id: { in: centreIds }, deleted_at: null } })
+    : []
+  if (kids.length !== askedChildren.length)
+    throw createError({ statusCode: 400, message: 'Only children at this parent’s branch can be linked.' })
+
+  const starting = startingPassword(b.role)
   const user = await prisma.user.create({
     data: {
       full_name: b.full_name.trim(), email, phone: b.phone || null, role: b.role,
-      ic_number: b.ic_number || null, status: 'ACTIVE',
+      status: 'ACTIVE',
       start_date: b.start_date ? new Date(b.start_date) : null,
       // A starting password so the account can be used immediately; they must change it.
       password_hash: bcrypt.hashSync(starting, 10), must_change_pw: true,
@@ -82,17 +92,14 @@ export default defineEventHandler(async (event) => {
       await prisma.classTeacher.create({ data: { classroom_id: r.id, user_id: user.id } }).catch(() => {})
     }
   }
-  if (b.role === 'PARENT' && Array.isArray(b.childIds)) {
-    for (const cid of b.childIds) {
-      const child = await prisma.child.findUnique({ where: { id: Number(cid) } })
-      if (child) await prisma.childGuardian.create({
-        data: {
-          child_id: child.id, user_id: user.id, name: user.full_name,
-          relationship: b.relationship || 'GUARDIAN', phone: b.phone || '', email,
-          is_primary: false, is_billing: false,
-        },
-      })
-    }
+  for (const child of kids) {
+    await prisma.childGuardian.create({
+      data: {
+        child_id: child.id, user_id: user.id, name: user.full_name,
+        relationship: b.relationship || 'GUARDIAN', phone: b.phone || '', email,
+        is_primary: false, is_billing: false,
+      },
+    })
   }
   await record(event, {
     action: 'USER_CREATED', severity: 'NOTICE', entity: 'User', entityId: user.id,

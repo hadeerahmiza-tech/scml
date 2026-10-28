@@ -1,7 +1,7 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import { resolveScope, isInScope } from '~~/server/utils/centre'
+import { resolveScope, isInScope, branchesOfUser, ensureParentHome } from '~~/server/utils/centre'
 
 /**
  * Admin only — link/unlink children to/from a parent.
@@ -11,6 +11,10 @@ import { resolveScope, isInScope } from '~~/server/utils/centre'
  * child at each branch must not lose the other one because this screen did not show it.
  * Linking a parent who already has a child elsewhere is allowed — that is a sibling at
  * another branch, and it changes nothing there.
+ *
+ * Only children at the parent's own branches may be linked: their home branch and where
+ * their children already are. A child anywhere else belongs to a family there; moving a
+ * parent to another branch is a super admin's change, made on the People screen.
  */
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
@@ -28,9 +32,13 @@ export default defineEventHandler(async (event) => {
 
   // The scoped client finds only children at this admin's branches; any other id in the
   // list is not this admin's to link or unlink, and is ignored.
-  const wanted = (await prisma.child.findMany({
-    where: { id: { in: childIds }, deleted_at: null }, select: { id: true },
-  })).map((c) => c.id)
+  const found = await prisma.child.findMany({
+    where: { id: { in: childIds }, deleted_at: null }, select: { id: true, centre_id: true },
+  })
+  const theirs = (await branchesOfUser(parentId))?.ids ?? []
+  if (theirs.length && found.some((c) => !theirs.includes(c.centre_id)))
+    throw createError({ statusCode: 400, message: 'Only children at this parent’s branch can be linked.' })
+  const wanted = found.map((c) => c.id)
 
   const current = await prisma.childGuardian.findMany({
     where: { user_id: parentId }, select: { child_id: true, child: { select: { centre_id: true } } },
@@ -52,6 +60,9 @@ export default defineEventHandler(async (event) => {
         })),
       }),
     ])
+    // A parent from before home branches existed has none; the first child linked sets it.
+    const first = found.find((c) => toAdd.includes(c.id))
+    if (!theirs.length && first) await ensureParentHome(parentId, first.centre_id)
     await record(event, {
       action: 'PARENT_CHILDREN_UPDATED', entity: 'User', entityId: parentId,
       entityLabel: parent.full_name,

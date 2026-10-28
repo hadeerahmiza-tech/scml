@@ -72,7 +72,7 @@ Three intake routes now exist and all produce the same record: **admin form**, *
 | **SSE `/api/kiosk/stream`** | ❌ | No live push; the kiosk refreshes after each action. A second device's tap will not appear until something else refreshes. |
 | **NFC card assignment for children (tap-to-assign)** | ❌ | Child UIDs still only arrive by import or seed. |
 | Authorised collectors (max 3) with their own cards | ✅ | A guardian or authorised adult taps their own card and every child of theirs still in is checked out, with their name recorded. |
-| Teacher contact-data lockout | ✅ | MyKid, IC, phone and email are stripped server-side for teachers — absent from the payload, not hidden in the template. |
+| Teacher contact-data lockout | ✅ | Phone and email are stripped server-side for teachers — absent from the payload, not hidden in the template. |
 | **`/admin/devices` — register device, show key once, revoke** | ❌ | The seeded key is the only way in. |
 | **Settings screen** | ❌ | `attendance_mode`, fever threshold etc. are seeded rows with no UI. |
 

@@ -62,7 +62,7 @@ export default defineEventHandler(async (event) => {
     user: {
       id: user.id, full_name: user.full_name, nickname: user.nickname,
       email: user.email, phone: user.phone, role: user.role, status: user.status,
-      ic_number: user.ic_number, created_at: user.created_at, last_login_at: user.last_login_at,
+      created_at: user.created_at, last_login_at: user.last_login_at,
     },
     destroyed: { guardianships, announcements, memos },
   }))

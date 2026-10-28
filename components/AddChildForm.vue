@@ -2,11 +2,11 @@
 const props = defineProps({ rooms: Array })
 const emit = defineEmits(['saved', 'close'])
 const f = reactive({
-  full_name:'', nickname:'', mykid_no:'', dob:'', gender:'FEMALE', classroom_id:'',
+  full_name:'', nickname:'', dob:'', gender:'FEMALE', classroom_id:'',
   enrolled_on: malaysiaToday(), photo_consent:true,
   allergies:'', medical_notes:'', dietary_notes:'', blood_type:'', nfc_uid:'', address:'',
-  mother_name:'', mother_phone:'', mother_email:'', mother_ic:'',
-  father_name:'', father_phone:'', father_email:'', father_ic:'',
+  mother_name:'', mother_phone:'', mother_email:'',
+  father_name:'', father_phone:'', father_email:'',
   primary_parent:'MOTHER',
   emergency_name:'', emergency_phone:'', emergency_relationship:'',
 })
@@ -41,25 +41,40 @@ const busy = ref(false); const err = ref('')
 const { t: tt } = useLang()
 
 /**
- * A MyKid that belongs to a deactivated child used to be a dead end: the server refused
- * the registration and named a child who appears nowhere in the list. It now says the
- * record can be brought back, and this offers to do it rather than asking the office to
- * invent a different number.
+ * A child with the same full name and date of birth is almost certainly already on file.
+ * The server says who and where; this offers the way forward for each case — bring back a
+ * deactivated record here, ask for a child at another branch to join this one (a super
+ * admin approves the move), or confirm it really is a different child.
  */
 const reactivatable = ref(null)   // { kind, id, name } from the server's 409
 const reactivating = ref(false)
+const duplicate = ref(null)       // { student_id, name, branch, here, active }
 
-async function save() {
-  err.value = ''; reactivatable.value = null; busy.value = true
+async function save(confirmNew = false) {
+  err.value = ''; reactivatable.value = null; duplicate.value = null; moveSent.value = false; busy.value = true
   try {
-    const r = await $fetch('/api/admin/children', { method: 'POST', body: { ...f } })
+    const r = await $fetch('/api/admin/children', { method: 'POST', body: { ...f, confirm_new: confirmNew || undefined } })
     emit('saved', r)
   } catch (e) {
     // createError's payload sits under e.data; its own `data` is one level deeper.
     const offer = e?.data?.data ?? e?.data
     if (offer?.reactivatable) reactivatable.value = offer
+    if (offer?.duplicate) duplicate.value = offer.duplicate
     err.value = e?.data?.message || tt('cp.couldNotSave')
   } finally { busy.value = false }
+}
+
+const moveBusy = ref(false); const moveSent = ref(false)
+async function requestMove() {
+  if (!f.classroom_id) { err.value = tt('student.needClass'); return }
+  moveBusy.value = true
+  try {
+    await $fetch('/api/admin/transfers', {
+      method: 'POST', body: { studentId: duplicate.value.student_id, classroomId: f.classroom_id },
+    })
+    moveSent.value = true; err.value = ''
+  } catch (e) { err.value = e?.data?.message || tt('cp.couldNotSave') }
+  finally { moveBusy.value = false }
 }
 
 async function reactivate() {
@@ -86,12 +101,21 @@ async function reactivate() {
       </button>
     </div>
 
+    <div v-if="duplicate" class="sc-card border-sc-warning-700 bg-sc-honey-100 p-3 space-y-2">
+      <p v-if="moveSent" class="text-[13px] text-sc-success-700">✓ {{ tt('student.requestSent') }}</p>
+      <div v-else class="flex gap-2 flex-wrap">
+        <button v-if="!duplicate.here" class="sc-btn-primary h-9" :disabled="moveBusy" @click="requestMove">
+          {{ tt('student.requestMove', { name: duplicate.name }) }}
+        </button>
+        <button class="sc-btn-secondary h-9" :disabled="busy" @click="save(true)">{{ tt('student.registerAnyway') }}</button>
+      </div>
+    </div>
+
     <fieldset class="space-y-3">
       <legend class="font-semibold text-sc-n900 mb-2">{{ tt('common.child') }}</legend>
       <div class="grid sm:grid-cols-2 gap-3">
         <div><label class="sc-label" for="fn">{{ tt('ac.fullNameReq') }}</label><input id="fn" v-model="f.full_name" class="sc-input" /></div>
         <div><label class="sc-label" for="nn">{{ tt('cp.nickname') }}</label><input id="nn" v-model="f.nickname" class="sc-input" :placeholder="tt('ac.nicknameDefault')" /></div>
-        <div><label class="sc-label" for="mk">{{ tt('ac.mykidReq') }}</label><input id="mk" v-model="f.mykid_no" class="sc-input tnum" placeholder="230814-14-0234" /></div>
         <div><label class="sc-label" for="db">{{ tt('ac.dobReq') }}</label><input id="db" v-model="f.dob" type="date" class="sc-input" /></div>
         <div>
           <label class="sc-label" for="gd">{{ tt('cp.gender') }}</label>
@@ -142,7 +166,6 @@ async function reactivate() {
           <label class="sc-label" for="moe">{{ tt('ac.emailHerLogin') }}</label>
           <input id="moe" v-model="f.mother_email" type="email" class="sc-input" :placeholder="tt('ac.herEmail')" />
         </div>
-        <div><label class="sc-label" for="moi">{{ tt('cp.icNumber') }}</label><input id="moi" v-model="f.mother_ic" class="sc-input tnum" /></div>
       </div>
     </fieldset>
 
@@ -155,7 +178,6 @@ async function reactivate() {
           <label class="sc-label" for="fae">{{ tt('ac.emailHisLogin') }}</label>
           <input id="fae" v-model="f.father_email" type="email" class="sc-input" :placeholder="tt('ac.hisEmail')" />
         </div>
-        <div><label class="sc-label" for="fai">{{ tt('cp.icNumber') }}</label><input id="fai" v-model="f.father_ic" class="sc-input tnum" /></div>
       </div>
     </fieldset>
 
@@ -190,7 +212,7 @@ async function reactivate() {
 
     <div class="flex gap-2 justify-end pt-3 border-t border-sc-n200">
       <button class="sc-btn-secondary" @click="emit('close')">{{ tt('common.cancel') }}</button>
-      <button class="sc-btn-primary" :disabled="busy || !hasAParent" @click="save">{{ busy ? tt('common.saving') : tt('children.addChild') }}</button>
+      <button class="sc-btn-primary" :disabled="busy || !hasAParent" @click="save()">{{ busy ? tt('common.saving') : tt('children.addChild') }}</button>
     </div>
   </div>
 </template>

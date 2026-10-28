@@ -12,8 +12,8 @@ const PERMANENT_SUPER_ADMIN = 'hadeerahmiza@gmail.com'
  * Correct a person's own details — the fix for someone being registered wrongly.
  *
  * Until now the only user-editing endpoint was staff-hr.put.ts, which covers employment
- * fields only, so a mistyped name, email or IC could not be put right at all: the choice
- * was deactivating the record (which then blocks re-using the same MyKid or email) or
+ * fields only, so a mistyped name or email could not be put right at all: the choice
+ * was deactivating the record (which then blocks re-using the same email) or
  * living with it.
  *
  * Email is their sign-in name, so changing it changes how they log in — audited at
@@ -60,7 +60,7 @@ export default defineEventHandler(async (event) => {
 
   const before = {
     full_name: user.full_name, nickname: user.nickname, email: user.email,
-    phone: user.phone, ic_number: user.ic_number, role: user.role,
+    phone: user.phone, role: user.role,
   }
 
   // Only fields actually sent are touched. A field left out means "leave it alone", and
@@ -78,14 +78,13 @@ export default defineEventHandler(async (event) => {
       nickname: text('nickname'),
       email,
       phone: text('phone'),
-      ic_number: text('ic_number'),
       role: role as any,
     },
   })
 
   const after = {
     full_name: updated.full_name, nickname: updated.nickname, email: updated.email,
-    phone: updated.phone, ic_number: updated.ic_number, role: updated.role,
+    phone: updated.phone, role: updated.role,
   }
   const changed = diff(before, after)
   const signInChanged = before.email !== after.email || before.role !== after.role

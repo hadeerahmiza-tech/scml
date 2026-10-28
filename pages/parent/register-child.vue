@@ -6,7 +6,7 @@ const { data: centres } = await useFetch('/api/centres-public')
 // child's). Only a family with neither is asked.
 const { data: branch } = await useFetch('/api/parent/branch')
 const f = reactive({
-  full_name:'', nickname:'', mykid_no:'', dob:'', gender:'FEMALE',
+  full_name:'', nickname:'', dob:'', gender:'FEMALE',
   relationship:'MOTHER', phone:'', enrolled_on: malaysiaToday(),
   photo_consent:true, allergies:'', medical_notes:'', dietary_notes:'', blood_type:'',
   emergency_name:'', emergency_phone:'', emergency_relationship:'',
@@ -55,10 +55,7 @@ async function submit() {
             <select id="gd" v-model="f.gender" class="sc-input"><option value="FEMALE">{{ t('reg.girl') }}</option><option value="MALE">{{ t('reg.boy') }}</option></select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div><label class="sc-label" for="mk">{{ t('reg.mykidNumber') }}</label><input id="mk" v-model="f.mykid_no" class="sc-input tnum" placeholder="230814-14-0234" /></div>
-          <div><label class="sc-label" for="db">{{ t('cp.dob') }}</label><input id="db" v-model="f.dob" type="date" class="sc-input" /></div>
-        </div>
+        <div><label class="sc-label" for="db">{{ t('cp.dob') }}</label><input id="db" v-model="f.dob" type="date" class="sc-input" /></div>
         <div><label class="sc-label" for="st">{{ t('reg.startDate') }}</label><input id="st" v-model="f.enrolled_on" type="date" class="sc-input" /></div>
         <p v-if="branch?.registersAt" class="sc-hint">{{ t('parentBranch.registeringAt', { name: branch.registersAt.name }) }}</p>
         <div v-if="needsCentre">
@@ -108,7 +105,7 @@ async function submit() {
         <div><label class="sc-label" for="er">{{ t('cp.relationship') }}</label><input id="er" v-model="f.emergency_relationship" class="sc-input" :placeholder="t('reg.relationshipPlaceholder')" /></div>
       </section>
 
-      <button class="sc-btn-primary w-full" :disabled="busy || !f.full_name || !f.mykid_no || !f.dob || (needsCentre && !f.centre_id)" @click="submit">
+      <button class="sc-btn-primary w-full" :disabled="busy || !f.full_name || !f.dob || (needsCentre && !f.centre_id)" @click="submit">
         {{ busy ? t('common.sending') : t('reg.send') }}
       </button>
     </template>

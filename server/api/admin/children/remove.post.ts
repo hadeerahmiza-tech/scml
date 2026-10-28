@@ -48,7 +48,7 @@ export default defineEventHandler(async (event) => {
   const snapshot = JSON.parse(JSON.stringify({
     child: {
       id: child.id, full_name: child.full_name, nickname: child.nickname,
-      mykid_no: child.mykid_no, dob: child.dob, gender: child.gender,
+      student_id: child.student_id, dob: child.dob, gender: child.gender,
       status: child.status, program: child.program,
       classroom: child.classroom?.name ?? null, branch: child.centre?.name ?? null,
       enrolled_on: child.enrolled_on, allergies: child.allergies,

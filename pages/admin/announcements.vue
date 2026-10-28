@@ -38,6 +38,11 @@ async function review(a, approve) {
 const f = reactive({ title: '', body: '', audience: 'ALL', classroomId: '', tone: 'INFO', isBanner: false, pinned: false })
 const groupWide = ref(false)
 const targetCentres = ref([])
+// The classroom picker follows the branches chosen; a room at a branch no longer chosen goes.
+watch([targetCentres, groupWide], () => {
+  const ids = groupWide.value ? [] : targetCentres.value
+  if (ids.length && f.classroomId && !(rooms.value || []).some((r) => r.id === Number(f.classroomId) && ids.includes(r.centre_id))) f.classroomId = ''
+}, { deep: true })
 
 async function save() {
   ok.value = ''; err.value = ''; busy.value = true
@@ -120,7 +125,7 @@ function targetLabel(a) {
         <div v-if="f.audience==='CLASSROOM'">
           <label class="sc-label" for="cl">{{ t('common.classroom') }}</label>
           <select id="cl" v-model="f.classroomId" class="sc-input">
-            <option value="">{{ t('centres.chooseBranch') }}</option><option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+            <option value="">{{ t('common.chooseOne') }}</option><ClassOptions :rooms="rooms" :centre-ids="groupWide ? [] : targetCentres" />
           </select>
         </div>
         <div>

@@ -1,4 +1,5 @@
-import { requireAdmin } from '~~/server/utils/auth'
+import bcrypt from 'bcryptjs'
+import { requireAdmin, startingPassword } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { ensureParentHome } from '~~/server/utils/centre'
@@ -23,8 +24,7 @@ export default defineEventHandler(async (event) => {
       where: { email }, update: {},
       create: {
         email, full_name: b.name.trim(), role: 'PARENT', status: 'ACTIVE', phone: b.phone.trim(),
-        // No password until an admin issues a one-off one (People → Fix now).
-        password_hash: null, must_change_pw: true,
+        password_hash: bcrypt.hashSync(startingPassword('PARENT'), 10), must_change_pw: true,
       },
     })
     userId = u.id
@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
       data: {
         child_id: childId, user_id: userId, name: b.name.trim(),
         relationship: b.relationship || 'GUARDIAN', phone: b.phone.trim(),
-        email: b.email?.trim().toLowerCase() || null, ic_number: b.ic_number?.trim() || null,
+        email: b.email?.trim().toLowerCase() || null,
         is_primary: makePrimary, is_billing: makePrimary,
       },
     })

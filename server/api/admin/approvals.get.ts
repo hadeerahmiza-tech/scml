@@ -14,10 +14,10 @@ export default defineEventHandler(async (event) => {
   const byId = new Map(submitters.map((u) => [u.id, u]))
   const now = Date.now()
   return children.map((c) => ({
-    id: c.id, full_name: c.full_name, nickname: c.nickname, mykid_no: c.mykid_no,
+    id: c.id, full_name: c.full_name, nickname: c.nickname, student_id: c.student_id,
     dob: c.dob, gender: c.gender, allergies: c.allergies, medical_notes: c.medical_notes,
     dietary_notes: c.dietary_notes, blood_type: c.blood_type, photo_consent: c.photo_consent,
-    source: c.source, created_at: c.created_at,
+    source: c.source, created_at: c.created_at, centre_id: c.centre_id,
     ageMonths: Math.floor((now - +c.dob) / (30.44 * 24 * 3600 * 1000)),
     submitted_by: c.submitted_by ? byId.get(c.submitted_by) : null,
     guardians: c.guardians.map((g) => ({ name: g.name, relationship: g.relationship, phone: g.phone, email: g.email, emergency: g.is_emergency })),

@@ -30,7 +30,6 @@ const guardian = (n: 1 | 2): Col[] => {
   return [
     { key: `guardian${n}_name`, header: `guardian${n}_name`, type: 'text', required: req, example: n === 1 ? 'Mohd Hafiz bin Omar' : '', group: g, width: 24 },
     { key: `guardian${n}_relationship`, header: `guardian${n}_relationship`, type: 'enum', options: RELATIONSHIPS, required: req, example: n === 1 ? 'FATHER' : '', group: g, width: 18 },
-    { key: `guardian${n}_ic`, header: `guardian${n}_ic`, type: 'idno', example: n === 1 ? '850312-10-5431' : '', group: g, width: 16 },
     { key: `guardian${n}_phone`, header: `guardian${n}_phone`, type: 'phone', required: req, example: n === 1 ? '019-876 5432' : '', group: g, width: 16 },
     { key: `guardian${n}_email`, header: `guardian${n}_email`, type: 'email', example: n === 1 ? 'hafiz@example.com' : '', group: g, hint: 'If given, a parent login is created', width: 24 },
     { key: `guardian${n}_is_primary`, header: `guardian${n}_is_primary`, type: 'yesno', example: n === 1 ? 'YES' : '', group: g, width: 14 },
@@ -67,7 +66,6 @@ export const ENTITIES: Record<string, { label: string; file: string; columns: Co
       { key: 'email', header: 'email', type: 'email', required: true, example: 'aina@sicomel.test', hint: 'Unique. This is the matching key.', width: 26 },
       { key: 'phone', header: 'phone', type: 'phone', required: true, example: '012-345 6789', width: 16 },
       { key: 'role', header: 'role', type: 'enum', options: ['ADMIN', 'TEACHER'], required: true, example: 'TEACHER', width: 12 },
-      { key: 'ic_number', header: 'ic_number', type: 'idno', example: '880101-14-5523', width: 16 },
       { key: 'assigned_classrooms', header: 'assigned_classrooms', type: 'text', example: 'Rama-rama; Lebah Kecil', hint: 'Separate several with a semicolon', width: 26 },
       { key: 'start_date', header: 'start_date', type: 'date', example: '01/03/2024', width: 14 },
       { key: 'status', header: 'status', type: 'enum', options: ['ACTIVE', 'SUSPENDED'], example: 'ACTIVE', width: 12 },
@@ -78,7 +76,8 @@ export const ENTITIES: Record<string, { label: string; file: string; columns: Co
     file: 'sicomel-children-template',
     intro: [
       'One row per child. Import AFTER classrooms.',
-      'MyKid is the matching key: importing the same MyKid again UPDATES that child rather than creating a second record.',
+      'student_id is the matching key. Leave it blank for a new child — an ID is given on import. Fill it in to UPDATE a child already at this branch.',
+      'A row with no student_id but the same full name and date of birth as a child at this branch updates that child, so importing the same file twice changes nothing.',
       'Guardian 1 is required. Leave the Guardian 2 columns blank if there is only one.',
       'Two children sharing a guardian email become siblings under ONE parent login.',
       'To clear an existing value, type --CLEAR-- in the cell. An empty cell leaves the current value alone.',
@@ -86,7 +85,7 @@ export const ENTITIES: Record<string, { label: string; file: string; columns: Co
     columns: [
       { key: 'full_name', header: 'full_name', type: 'text', required: true, example: 'Aisyah binti Hafiz', group: 'Child', width: 24 },
       { key: 'nickname', header: 'nickname', type: 'text', example: 'Aisyah', group: 'Child', width: 14 },
-      { key: 'mykid_no', header: 'mykid', type: 'idno', required: true, example: '230814-14-0234', group: 'Child', hint: 'Matching key', aliases: ['mykid_no', 'ic', 'id'], width: 18 },
+      { key: 'student_id', header: 'student_id', type: 'text', example: '', group: 'Child', hint: 'Blank for a new child', aliases: ['student id', 'studentid', 'id pelajar', 'id'], width: 14 },
       { key: 'dob', header: 'date_of_birth', type: 'date', required: true, example: '14/08/2023', group: 'Child', aliases: ['dob'], width: 15 },
       { key: 'gender', header: 'gender', type: 'enum', options: ['MALE', 'FEMALE'], required: true, example: 'FEMALE', group: 'Child', width: 12 },
       { key: 'classroom_name', header: 'classroom_name', type: 'text', required: true, example: 'Rama-rama', group: 'Child', aliases: ['class', 'classroom'], width: 18 },

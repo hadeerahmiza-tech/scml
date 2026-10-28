@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
   if (existing && existing.role !== 'PARENT')
     throw createError({ statusCode: 409, message: `${email} belongs to a staff account. Use a different email.` })
 
-  const starting = existing ? null : startingPassword()
+  const starting = existing ? null : startingPassword('PARENT')
   const user = existing ?? await prisma.user.create({
     data: {
       email, full_name: guardian.name, role: 'PARENT', status: 'ACTIVE', phone: guardian.phone,

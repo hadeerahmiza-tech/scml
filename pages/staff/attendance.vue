@@ -48,7 +48,7 @@ async function saveEdit() {
       <label class="sc-label" for="r">{{ tt('common.classroom') }}</label>
       <select id="r" v-model="room" class="sc-input max-w-xs">
         <option value="">{{ tt('common.allClassrooms') }}</option>
-        <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+        <ClassOptions :rooms="rooms" />
       </select>
     </div>
 

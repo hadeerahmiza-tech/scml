@@ -4,9 +4,8 @@ import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { resolveScope, assertManageableUser } from '~~/server/utils/centre'
 
-/** Admin only — resets a forgotten password to a new one-off starting password, shown
- *  once to the admin to pass on. They must change it at next sign-in, same as a
- *  brand-new account.
+/** Admin only — resets a forgotten password back to the role's starting password.
+ *  They must change it at next sign-in, same as a brand-new account.
  *
  *  A reset hands the account to whoever asked for it until its owner signs in. That is
  *  why it is confined to people wholly within this admin's branches, and never reaches a
@@ -22,7 +21,7 @@ export default defineEventHandler(async (event) => {
   if (!user) throw createError({ statusCode: 404, message: 'Person not found.' })
 
   if (user.role === 'SUPER_ADMIN') throw createError({ statusCode: 403, message: 'This account’s password cannot be reset here.' })
-  const starting = startingPassword()
+  const starting = startingPassword(user.role)
   await prisma.user.update({
     where: { id },
     data: { password_hash: bcrypt.hashSync(starting, 10), must_change_pw: true },

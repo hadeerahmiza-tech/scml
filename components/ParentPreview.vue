@@ -79,6 +79,14 @@ async function saveHr() {
 
 const editingChildren = ref(false)
 const { data: allChildren } = await useFetch('/api/admin/children')
+const { data: rooms } = await useFetch('/api/admin/classes')
+// Only children at the parent's own branches (home, plus where their children are),
+// narrowed by class. Ticked children hidden by the class filter stay ticked.
+const linkRoom = ref('')
+const parentBranches = computed(() => p.value?.branch_ids || [])
+const linkable = computed(() => (allChildren.value || [])
+  .filter((c) => !parentBranches.value.length || parentBranches.value.includes(c.centre_id))
+  .filter((c) => !linkRoom.value || String(c.classroom_id) === String(linkRoom.value)))
 const childBusy = ref(false)
 const childErr = ref('')
 const selectedChildIds = ref([])
@@ -132,7 +140,6 @@ async function saveChildren() {
             <div v-if="p.nickname" class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.nickname') }}</dt><dd>{{ p.nickname }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.email') }}</dt><dd>{{ p.email }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.phone') }}</dt><dd class="tnum">{{ p.phone || '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-sc-n500">IC</dt><dd class="tnum">{{ p.ic_number || '—' }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('common.status') }}</dt><dd>{{ tt('accStatus.' + p.status) }}</dd></div>
             <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('pp.lastSignedIn') }}</dt><dd>{{ d(p.last_login_at) }}</dd></div>
           </dl>
@@ -258,14 +265,21 @@ async function saveChildren() {
             <p v-else class="text-[13px] text-sc-n500">{{ tt('pp.noChildren') }}</p>
           </div>
 
-          <div v-else class="space-y-2 max-h-64 overflow-y-auto">
-            <div v-if="!allChildren?.length" class="text-[13px] text-sc-n500">{{ tt('common.loading') }}</div>
-            <label v-for="c in allChildren" :key="c.id" class="flex items-center gap-2 p-2 rounded border cursor-pointer"
-                   :class="selectedChildIds.includes(c.id) ? 'bg-sc-honey-50 border-sc-honey' : 'border-sc-n200'">
-              <input type="checkbox" :value="c.id" v-model.number="selectedChildIds" class="w-4 h-4" />
-              <span class="text-[13px]">{{ c.full_name }}</span>
-              <span class="text-[12px] text-sc-n500 ml-auto">{{ c.program }}</span>
-            </label>
+          <div v-else class="space-y-2">
+            <select v-model="linkRoom" class="sc-input h-9 text-[13px]" :aria-label="tt('common.classroom')">
+              <option value="">{{ tt('common.allClassrooms') }}</option>
+              <ClassOptions :rooms="rooms" :centre-ids="parentBranches" />
+            </select>
+            <div class="space-y-2 max-h-64 overflow-y-auto">
+              <div v-if="!allChildren" class="text-[13px] text-sc-n500">{{ tt('common.loading') }}</div>
+              <p v-else-if="!linkable.length" class="text-[13px] text-sc-n500">{{ linkRoom ? tt('people.noChildrenInClass') : tt('people.noChildrenAtBranch') }}</p>
+              <label v-for="c in linkable" :key="c.id" class="flex items-center gap-2 p-2 rounded border cursor-pointer"
+                     :class="selectedChildIds.includes(c.id) ? 'bg-sc-honey-50 border-sc-honey' : 'border-sc-n200'">
+                <input type="checkbox" :value="c.id" v-model.number="selectedChildIds" class="w-4 h-4" />
+                <span class="text-[13px]">{{ c.full_name }}</span>
+                <span class="text-[12px] text-sc-n500 ml-auto">{{ parentBranches.length > 1 ? c.branch : (c.program ? tt('program.' + c.program) : '') }}</span>
+              </label>
+            </div>
 
             <div class="flex gap-2 justify-end pt-3 border-t border-sc-n100 mt-3">
               <button class="sc-btn-secondary text-[13px] h-8 px-3" @click="editingChildren = false">{{ tt('common.cancel') }}</button>

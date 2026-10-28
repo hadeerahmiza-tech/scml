@@ -1,7 +1,6 @@
 import { requireStaff, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { canSeeContact, guardianFor, pickupFor } from '~~/server/utils/visibility'
-import { maskId } from '~~/server/utils/audit'
 
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
@@ -33,7 +32,7 @@ export default defineEventHandler(async (event) => {
   const months = Math.floor((Date.now() - +child.dob) / (30.44 * 24 * 3600 * 1000))
   return {
     id: child.id, full_name: child.full_name, nickname: child.nickname,
-    mykid_no: full ? maskId(child.mykid_no) : null,
+    student_id: child.student_id,
     // In months, so the screen can say it in the viewer's language.
     dob: child.dob, age_months: months,
     gender: child.gender, program: child.program, classroom: child.classroom?.name ?? null,

@@ -37,6 +37,12 @@ enum ChildStatus {
   WITHDRAWN
 }
 
+enum TransferStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum Gender {
   MALE
   FEMALE
@@ -89,7 +95,6 @@ model User {
   nickname              String?
   email                 String               @unique
   phone                 String?
-  ic_number             String?
   password_hash         String?
   must_change_pw        Boolean              @default(false)
   /// null until the person picks one at first sign-in
@@ -123,23 +128,24 @@ model User {
 }
 
 model Classroom {
-  id              Int            @id @default(autoincrement())
+  id              Int               @id @default(autoincrement())
   centre_id       Int
   name            String
   program         Program
-  capacity        Int            @default(10)
+  capacity        Int               @default(10)
   notes           String?
-  is_active       Boolean        @default(true)
+  is_active       Boolean           @default(true)
   import_batch_id Int?
-  created_at      DateTime       @default(now())
-  updated_at      DateTime       @updatedAt
+  created_at      DateTime          @default(now())
+  updated_at      DateTime          @updatedAt
   children        Child[]
   teachers        ClassTeacher[]
   activities      Activity[]
   announcements   Announcement[]
   fee_plans       FeePlan[]
   incidents       Incident[]
-  centre          Centre         @relation(fields: [centre_id], references: [id])
+  transfers_in    TransferRequest[]
+  centre          Centre            @relation(fields: [centre_id], references: [id])
 
   @@unique([centre_id, name])
   @@index([centre_id])
@@ -161,7 +167,9 @@ model Child {
   centre_id       Int
   full_name       String
   nickname        String?
-  mykid_no        String                @unique
+  /// year registered + running number, e.g. 20260001 — given automatically, never reused,
+  /// and kept when the child moves branch, so the new branch can find them by it
+  student_id      String                @unique
   dob             DateTime              @db.Date
   gender          Gender
   program         Program?
@@ -202,6 +210,7 @@ model Child {
   photo_tags      PhotoTag[]
   closeups        ActivityPhoto[]       @relation("ActivityCloseups")
   incidents       IncidentParty[]
+  transfers       TransferRequest[]
   fee_plans       FeePlan[]
   centre          Centre                @relation(fields: [centre_id], references: [id])
 
@@ -215,7 +224,6 @@ model ChildGuardian {
   user_id      Int?
   name         String
   relationship String
-  ic_number    String?
   phone        String
   email        String?
   is_primary   Boolean @default(false)
@@ -795,14 +803,12 @@ enum PartyRole {
 }
 
 /// Up to 3 people besides the guardians who may collect a child.
-/// Each may carry their own NFC card, which they tap to check the child out.
 model AuthorizedPickup {
   id           Int      @id @default(autoincrement())
   child_id     Int
   name         String
   relationship String
   phone        String
-  ic_number    String?
   nfc_uid      String?  @unique
   priority     Int      @default(1)
   is_active    Boolean  @default(true)
@@ -954,6 +960,8 @@ model Centre {
   settings       CentreSetting[]
   announcements  AnnouncementCentre[]
   daily_menus    DailyMenu[]
+  transfers_out  TransferRequest[]    @relation("TransferFrom")
+  transfers_in   TransferRequest[]    @relation("TransferTo")
   logo           FileObject?          @relation("CentreLogo", fields: [logo_file_id], references: [id])
 }
 
@@ -1006,4 +1014,37 @@ model CentreSetting {
   centre    Centre @relation(fields: [centre_id], references: [id], onDelete: Cascade)
 
   @@unique([centre_id, key])
+}
+
+/// The last student ID number given out in each year — so an ID is never handed out twice,
+/// even after the child who had it is erased.
+model StudentIdCounter {
+  year Int @id
+  last Int
+}
+
+/// A branch admin asks for a child from another branch, found by student ID, to join a
+/// classroom at theirs. Moving a child between branches is a super admin's decision, so
+/// it waits here until one approves it. Invoices, payments and attendance stay with the
+/// branch where they happened.
+model TransferRequest {
+  id             Int            @id @default(autoincrement())
+  child_id       Int
+  from_centre_id Int
+  to_centre_id   Int
+  classroom_id   Int
+  status         TransferStatus @default(PENDING)
+  note           String?
+  requested_by   Int?
+  decided_by     Int?
+  decided_at     DateTime?
+  decision_note  String?
+  created_at     DateTime       @default(now())
+  child          Child          @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  classroom      Classroom      @relation(fields: [classroom_id], references: [id], onDelete: Cascade)
+  from_centre    Centre         @relation("TransferFrom", fields: [from_centre_id], references: [id])
+  to_centre      Centre         @relation("TransferTo", fields: [to_centre_id], references: [id])
+
+  @@index([status])
+  @@index([child_id])
 }

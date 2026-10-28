@@ -97,7 +97,7 @@ function tally(rows: any[]) {
   return c
 }
 function label(entity: string, p: any) {
-  if (entity === 'children') return p.full_name || p.mykid_no || ''
+  if (entity === 'children') return p.full_name || p.student_id || ''
   if (entity === 'staff') return p.full_name || p.email || ''
   return p.name || ''
 }

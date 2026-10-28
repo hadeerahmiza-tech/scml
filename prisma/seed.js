@@ -43,26 +43,30 @@ async function main() {
   }
 
   const kids = [
-    ['Aisyah binti Hafiz', 'Aisyah', '230814-14-0234', '14/08/2023', 'FEMALE', 'Rama-rama', 'Peanut', true, '04A1B2C3D4E5F6'],
-    ['Adam bin Hafiz', 'Adam', '250203-14-0871', '03/02/2025', 'MALE', 'Lebah Kecil', null, true, '04B2C3D4E5F601'],
-    ['Danial bin Zulkifli', 'Danial', '230511-10-1145', '11/05/2023', 'MALE', 'Rama-rama', null, true, '04C3D4E5F60112'],
-    ['Nur Batrisyia binti Amir', 'Batrisyia', '231120-14-2290', '20/11/2023', 'FEMALE', 'Rama-rama', 'Egg; Dairy', false, null],
-    ['Lee Wei Jie', 'Wei Jie', '240302-07-3318', '02/03/2024', 'MALE', 'Kupu-kupu', null, true, '04D4E5F6011223'],
-    ['Priya a/p Ravi', 'Priya', '221007-14-4402', '07/10/2022', 'FEMALE', 'Pelangi', null, true, null],
-    ['Muhammad Irfan bin Roslan', 'Irfan', '210615-14-5567', '15/06/2021', 'MALE', 'Bintang', 'Seafood', true, '04E5F60112233A'],
-    ['Chloe Tan', 'Chloe', '250701-07-6690', '01/07/2025', 'FEMALE', 'Lebah Kecil', null, false, null],
+    ['Aisyah binti Hafiz', 'Aisyah', '20260001', '14/08/2023', 'FEMALE', 'Rama-rama', 'Peanut', true, '04A1B2C3D4E5F6'],
+    ['Adam bin Hafiz', 'Adam', '20260002', '03/02/2025', 'MALE', 'Lebah Kecil', null, true, '04B2C3D4E5F601'],
+    ['Danial bin Zulkifli', 'Danial', '20260003', '11/05/2023', 'MALE', 'Rama-rama', null, true, '04C3D4E5F60112'],
+    ['Nur Batrisyia binti Amir', 'Batrisyia', '20260004', '20/11/2023', 'FEMALE', 'Rama-rama', 'Egg; Dairy', false, null],
+    ['Lee Wei Jie', 'Wei Jie', '20260005', '02/03/2024', 'MALE', 'Kupu-kupu', null, true, '04D4E5F6011223'],
+    ['Priya a/p Ravi', 'Priya', '20260006', '07/10/2022', 'FEMALE', 'Pelangi', null, true, null],
+    ['Muhammad Irfan bin Roslan', 'Irfan', '20260007', '15/06/2021', 'MALE', 'Bintang', 'Seafood', true, '04E5F60112233A'],
+    ['Chloe Tan', 'Chloe', '20260008', '01/07/2025', 'FEMALE', 'Lebah Kecil', null, false, null],
   ]
   const C = {}
-  for (const [full_name, nickname, mykid, dob, gender, room, allergies, consent, uid] of kids) {
+  for (const [full_name, nickname, student_id, dob, gender, room, allergies, consent, uid] of kids) {
     C[nickname] = await prisma.child.upsert({
-      where: { mykid_no: mykid }, update: {},
+      where: { student_id }, update: {},
       create: {
-        full_name, nickname, mykid_no: mykid, dob: d(dob), gender,
+        full_name, nickname, student_id, dob: d(dob), gender,
         program: R[room].program, classroom_id: R[room].id, enrolled_on: d('05/01/2026'),
         allergies, photo_consent: consent, nfc_uid: uid, status: 'ACTIVE',
       },
     })
   }
+  // New children carry on from the seeded student IDs.
+  await prisma.studentIdCounter.upsert({
+    where: { year: 2026 }, update: {}, create: { year: 2026, last: kids.length },
+  })
 
   const gset = [
     ['Aisyah', 'Mohd Hafiz bin Omar', 'FATHER', '+60198765432', 'parent@sicomel.test', true],

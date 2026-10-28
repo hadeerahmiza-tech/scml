@@ -1,6 +1,5 @@
 import { readActor } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
-import { maskId } from '~~/server/utils/audit'
 export default defineEventHandler(async (event) => {
   const actor = readActor(event)
   if (!actor) throw createError({ statusCode: 401, message: 'Not signed in.' })
@@ -11,7 +10,7 @@ export default defineEventHandler(async (event) => {
   if (!u) throw createError({ statusCode: 404, message: 'Account not found.' })
   return {
     id: u.id, full_name: u.full_name, nickname: u.nickname, email: u.email, phone: u.phone,
-    ic_number: maskId(u.ic_number), role: u.role, status: u.status,
+    role: u.role, status: u.status,
     last_login_at: u.last_login_at, must_change_pw: u.must_change_pw,
     start_date: u.start_date, staff_number: u.staff_number, kwsp_number: u.kwsp_number,
     income_tax_number: u.income_tax_number, bank_name: u.bank_name,

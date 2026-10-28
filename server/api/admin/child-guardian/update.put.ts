@@ -28,8 +28,6 @@ export default defineEventHandler(async (event) => {
       data: {
         name: b.name.trim(), relationship: b.relationship || guardian.relationship,
         phone: b.phone.trim(), email: b.email?.trim() || null,
-        // The IC shown to admins is masked, so only overwrite it when a fresh value was typed.
-        ic_number: b.ic_number?.trim() ? b.ic_number.trim() : guardian.ic_number,
         ...(makePrimary ? { is_primary: true, is_billing: true } : {}),
       },
     })

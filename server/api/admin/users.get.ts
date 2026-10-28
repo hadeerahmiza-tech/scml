@@ -1,6 +1,5 @@
 import { requireAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
-import { maskId } from '~~/server/utils/audit'
 import { resolveScope } from '~~/server/utils/centre'
 
 /**
@@ -60,12 +59,15 @@ export default defineEventHandler(async (event) => {
 
   return users.map((u) => ({
     id: u.id, full_name: u.full_name, nickname: u.nickname, email: u.email, phone: u.phone, role: u.role,
-    status: u.status, ic_number: maskId(u.ic_number), must_change_pw: u.must_change_pw,
+    status: u.status, must_change_pw: u.must_change_pw,
     has_password: !!u.password_hash,
     last_login_at: u.last_login_at, import_batch_id: u.import_batch_id, nfc_uid: u.nfc_uid,
     classrooms: u.role === 'PARENT'
       ? [...new Set(u.guardianships.map((g) => g.child.classroom?.name).filter(Boolean))]
       : u.teaching.map((t) => t.classroom.name),
+    classroom_ids: u.role === 'PARENT'
+      ? [...new Set(u.guardianships.map((g) => g.child.classroom_id).filter(Boolean))]
+      : u.teaching.map((t) => t.classroom_id),
     // A parent with nobody linked has no branch and so sees nothing. Counted rather than
     // inferred from `centres` being empty, which is also true of a branchless staff member.
     children_count: u.guardianships.length,

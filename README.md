@@ -51,7 +51,7 @@ curl -X POST http://localhost:3000/api/device/scan \
 
 - Templates are generated live with your real classroom names, native dropdowns, and ID columns forced to Text so Excel stops eating leading zeros.
 - Upload → validate everything → preview each row as create / update / unchanged / error → commit.
-- Upserts on MyKid (children), email (staff), name (classrooms). **Never deletes. Re-importing the same file changes nothing.**
+- Matches children on student ID (or full name + date of birth when the ID is blank), staff on email, classrooms on name. **Never deletes. Re-importing the same file changes nothing.**
 - Errors download as your own file with `_import_status` and `_import_error` appended.
 - 24-hour undo, refused if an imported child has since checked in.
 - Guardians dedupe by email → two siblings on two rows become one parent account.

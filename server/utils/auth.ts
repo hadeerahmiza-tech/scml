@@ -1,14 +1,15 @@
 import jwt from 'jsonwebtoken'
-import { randomBytes } from 'node:crypto'
 import type { H3Event } from 'h3'
 
 /**
- * A one-off starting password, shown once to the admin who set it. Never a fixed
- * default: a fixed one is public the moment it is in the code, and an account sitting
- * on it belongs to whoever knows the email first.
+ * The starting password for a new or reset account: one per role, so the office can
+ * tell anyone what to type the first time. Every account given one is flagged
+ * must_change_pw, and change-password refuses these as a new password, so none stays
+ * on it past the first sign-in.
  */
-export function startingPassword() {
-  return randomBytes(8).toString('base64url')
+const STARTING: Record<string, string> = { ADMIN: 'Admin@123', TEACHER: 'Teacher@123', PARENT: 'Parent@123' }
+export function startingPassword(role: string) {
+  return STARTING[role] ?? STARTING.TEACHER
 }
 
 export type Actor = { id: number; role: string; full_name: string; email: string }

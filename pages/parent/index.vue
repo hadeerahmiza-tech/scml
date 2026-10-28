@@ -84,7 +84,8 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
             <ChildAvatar :name="k.nickname" :file-id="k.photo_file_id" :size="48" />
             <div>
               <h2 class="font-brand text-xl text-sc-ink">{{ k.nickname }}</h2>
-              <p class="sc-hint">{{ k.classroom }} · {{ k.program }}</p>
+              <p class="sc-hint">{{ k.classroom }} · {{ k.program ? t('program.' + k.program) : '' }}</p>
+              <p class="text-[12px] text-sc-n500 tnum">{{ t('student.id') }} {{ k.student_id }}</p>
             </div>
             <span :class="stateChip[k.today.state]" class="ml-auto">{{ stateWord[k.today.state] }}</span>
           </div>

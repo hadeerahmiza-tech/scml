@@ -1,42 +1,55 @@
-import { requireAdmin } from '~~/server/utils/auth'
+import bcrypt from 'bcryptjs'
+import { requireAdmin, startingPassword } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { allCentres } from '~~/server/utils/prisma.unscoped'
 import { resolveScope, isInScope, ensureParentHome } from '~~/server/utils/centre'
+import { nextStudentId, sameChild } from '~~/server/services/studentId'
 
 /** Manual entry — the same records the importer produces, one at a time. */
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
   const b = await readBody(event)
   const need = (k: string, label: string) => { if (!b[k]) throw createError({ statusCode: 400, message: `${label} is required.` }) }
-  need('full_name', 'Full name'); need('mykid_no', 'MyKid'); need('dob', 'Date of birth')
+  need('full_name', 'Full name'); need('dob', 'Date of birth')
   need('gender', 'Gender'); need('classroom_id', 'Classroom')
   const motherFilled = b.mother_name?.trim() && b.mother_phone?.trim()
   const fatherFilled = b.father_name?.trim() && b.father_phone?.trim()
   if (!motherFilled && !fatherFilled) throw createError({ statusCode: 400, message: "Give at least the mother's or father's name and phone." })
 
-  // MyKid and a card UID are unique across the whole group, not per branch, so these
-  // checks deliberately look past the current branch — otherwise the clash would surface
-  // as a raw database error instead of something readable.
-  const anyBranch = allCentres('MyKid and card UID are unique across every branch')
+  const dob = new Date(b.dob)
+  if (Number.isNaN(dob.getTime())) throw createError({ statusCode: 400, message: 'Enter a valid date of birth.' })
+  if (dob > new Date()) throw createError({ statusCode: 400, message: 'Date of birth cannot be in the future.' })
+
+  // A card UID is unique across the whole group, not per branch, so the check below
+  // deliberately looks past the current branch — otherwise the clash would surface as a
+  // raw database error instead of something readable.
+  const anyBranch = allCentres('card UIDs are unique across every branch')
   const scope = await resolveScope(event)
 
-  const dup = await anyBranch.child.findUnique({
-    where: { mykid_no: b.mykid_no },
-    select: { id: true, full_name: true, nickname: true, centre_id: true, deleted_at: true },
-  })
-  if (dup) {
-    if (!isInScope(scope, dup.centre_id))
-      throw createError({ statusCode: 409, message: `MyKid ${b.mykid_no} is already registered at another branch.` })
-    // A deactivated record still holds the MyKid, which used to be a dead end: the error
-    // named a child who appears nowhere in the list. Offer to bring them back instead.
-    if (dup.deleted_at)
+  // The same full name and date of birth is almost certainly the same child. Say who and
+  // where — with their student ID, so a child from another branch can be asked for rather
+  // than entered again — and go ahead only once the admin confirms it is someone else.
+  if (!b.confirm_new) {
+    const [dup] = await sameChild(b.full_name, dob)
+    if (dup) {
+      const here = isInScope(scope, dup.centre_id)
+      const duplicate = { student_id: dup.student_id, name: dup.full_name, branch: dup.centre.name, here, active: !dup.deleted_at }
+      // A deactivated record here is better brought back than entered a second time.
+      if (here && dup.deleted_at)
+        throw createError({
+          statusCode: 409,
+          data: { reactivatable: true, kind: 'child', id: dup.id, name: dup.nickname || dup.full_name, duplicate },
+          message: `${dup.full_name} (student ID ${dup.student_id}) was registered before and then deactivated. Reactivate them and update their details rather than entering them again.`,
+        })
       throw createError({
         statusCode: 409,
-        data: { reactivatable: true, kind: 'child', id: dup.id, name: dup.nickname || dup.full_name },
-        message: `${dup.nickname || dup.full_name} was registered before and then deactivated. Reactivate them and update their details rather than entering them again.`,
+        data: { duplicate },
+        message: here
+          ? `${dup.full_name} (student ID ${dup.student_id}) is already registered here with the same date of birth.`
+          : `${dup.full_name} (student ID ${dup.student_id}) is already registered at ${dup.centre.name} with the same date of birth.`,
       })
-    throw createError({ statusCode: 409, message: `MyKid ${b.mykid_no} already belongs to ${dup.full_name}.` })
+    }
   }
 
   if (b.nfc_uid) {
@@ -54,13 +67,11 @@ export default defineEventHandler(async (event) => {
   }
   const room = await prisma.classroom.findUnique({ where: { id: Number(b.classroom_id) } })
   if (!room) throw createError({ statusCode: 400, message: 'That classroom does not exist.' })
-  const dob = new Date(b.dob)
-  if (dob > new Date()) throw createError({ statusCode: 400, message: 'Date of birth cannot be in the future.' })
 
   const child = await prisma.child.create({
     data: {
       full_name: b.full_name.trim(), nickname: b.nickname?.trim() || b.full_name.trim().split(' ')[0],
-      mykid_no: b.mykid_no, dob, gender: b.gender, program: room.program, classroom_id: room.id,
+      student_id: await nextStudentId(), dob, gender: b.gender, program: room.program, classroom_id: room.id,
       // Taken from the classroom rather than from whoever is signed in, so a super admin
       // can enrol at either branch and nobody can place a child in another branch's room.
       centre_id: room.centre_id,
@@ -76,8 +87,8 @@ export default defineEventHandler(async (event) => {
   // chosen as the primary contact gets is_primary/is_billing.
   const primary = b.primary_parent === 'FATHER' ? 'FATHER' : 'MOTHER'
   const parents = [
-    { role: 'MOTHER' as const, name: b.mother_name, phone: b.mother_phone, email: b.mother_email, ic: b.mother_ic },
-    { role: 'FATHER' as const, name: b.father_name, phone: b.father_phone, email: b.father_email, ic: b.father_ic },
+    { role: 'MOTHER' as const, name: b.mother_name, phone: b.mother_phone, email: b.mother_email },
+    { role: 'FATHER' as const, name: b.father_name, phone: b.father_phone, email: b.father_email },
   ]
   for (const p of parents) {
     if (!p.name?.trim() || !p.phone?.trim()) continue
@@ -89,9 +100,7 @@ export default defineEventHandler(async (event) => {
         create: {
           email: String(p.email).toLowerCase(), full_name: p.name,
           role: 'PARENT', status: 'ACTIVE', phone: p.phone,
-          // No password until an admin issues a one-off one (People → Fix now): a fixed
-          // default would leave the account open to anyone who knows the email.
-          password_hash: null, must_change_pw: true,
+          password_hash: bcrypt.hashSync(startingPassword('PARENT'), 10), must_change_pw: true,
         },
       })
       userId = u.id
@@ -102,7 +111,7 @@ export default defineEventHandler(async (event) => {
       data: {
         child_id: child.id, user_id: userId, name: p.name,
         relationship: p.role, phone: p.phone,
-        email: p.email || null, ic_number: p.ic || null,
+        email: p.email || null,
         is_primary: isPrimary, is_billing: isPrimary,
       },
     })
@@ -118,7 +127,7 @@ export default defineEventHandler(async (event) => {
 
   await record(event, {
     action: 'CHILD_CREATED', entity: 'Child', entityId: child.id, entityLabel: child.full_name,
-    after: { classroom: room.name, program: room.program, source: 'manual' },
+    after: { student_id: child.student_id, classroom: room.name, program: room.program, source: 'manual', ...(b.confirm_new ? { confirmed_not_duplicate: true } : {}) },
   })
-  return { ok: true, id: child.id }
+  return { ok: true, id: child.id, student_id: child.student_id }
 })

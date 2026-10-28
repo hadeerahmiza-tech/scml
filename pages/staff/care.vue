@@ -131,7 +131,7 @@ const t = (x) => new Date(x).toLocaleTimeString(dateLocale.value, { hour:'2-digi
         <h2 class="font-semibold">{{ tt('care.who') }}</h2>
         <select v-model="room" class="sc-input h-9 w-48">
           <option value="">{{ isTeacher ? tt('care.myClasses') : tt('common.allClassrooms') }}</option>
-          <option v-for="r in (teacherRooms || rooms)" :key="r.id" :value="r.id">{{ r.name }}</option>
+          <ClassOptions :rooms="teacherRooms || rooms" />
         </select>
         <span class="sc-chip-neutral">{{ picked.length }} {{ tt('care.selected') }}</span>
         <button class="sc-btn-ghost h-8 ml-auto" @click="pickAll">{{ allPicked ? tt('care.clear') : tt('care.selectEveryone') }}</button>

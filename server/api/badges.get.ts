@@ -36,15 +36,17 @@ export default defineEventHandler(async (event) => {
   const memoWhere: any = { status: 'NEW', child: { ...centreWhere(scope) } }
   if (mine) memoWhere.child.classroom_id = { in: mine }
 
-  const [memos, incidents, approvals, payments, announcements, needTemp] = await Promise.all([
+  const [memos, incidents, registrations, transfers, payments, announcements, needTemp] = await Promise.all([
     prisma.parentMemo.count({ where: memoWhere }),
     // an incident nobody has acknowledged yet
     prisma.incident.count({ where: { deleted_at: null, parties: { some: { acknowledged_at: null } } } }),
     isAdmin(actor) ? prisma.child.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
+    // A branch move waits on a super admin, so only theirs counts it.
+    actor.role === 'SUPER_ADMIN' ? prisma.transferRequest.count({ where: { status: 'PENDING' } }) : 0,
     isAdmin(actor) ? prisma.payment.count({ where: { status: 'PENDING', invoice: { ...centreWhere(scope) } } }) : 0,
     // Only what this admin can actually approve, or the dot never clears.
     isAdmin(actor) ? prisma.announcement.count({ where: { status: 'PENDING', deleted_at: null, ...approvableWhere(scope) } }) : 0,
     prisma.attendance.count({ where: { date: today(), check_in_at: { not: null }, check_out_at: null, temperatures: { none: {} } } }),
   ])
-  return { memos, incidents, approvals, payments, announcements, needTemp }
+  return { memos, incidents, approvals: registrations + transfers, payments, announcements, needTemp }
 })

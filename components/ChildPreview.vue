@@ -41,14 +41,14 @@ const moveRooms = computed(() => (allRooms.value || [])
 const { data: settings } = await useFetch('/api/admin/settings').catch(() => ({ data: ref(null) }))
 const photosOn = computed(() => settings.value?.photos_enabled !== false)
 const adding = ref(false); const busy = ref(false); const err = ref('')
-const np = reactive({ name:'', relationship:'GRANDPARENT', phone:'', ic_number:'', note:'' })
+const np = reactive({ name:'', relationship:'GRANDPARENT', phone:'', note:'' })
 const MAX = 3
 
 async function addPickup() {
   err.value=''; busy.value=true
   try {
     await $fetch('/api/admin/pickups', { method:'POST', body:{ childId: props.childId, ...np } })
-    Object.assign(np, { name:'', phone:'', ic_number:'', note:'' })
+    Object.assign(np, { name:'', phone:'', note:'' })
     adding.value = false
     await refresh()
   } catch(e){ err.value = e?.data?.message || tt('cp.couldNotAdd') }
@@ -56,11 +56,11 @@ async function addPickup() {
 }
 
 const editingGuardianId = ref(null)
-const gf = reactive({ name:'', relationship:'MOTHER', phone:'', email:'', ic_number:'' })
+const gf = reactive({ name:'', relationship:'MOTHER', phone:'', email:'' })
 const guardianEditBusy = ref(false); const guardianEditErr = ref('')
 function openGuardianEdit(g) {
   editingGuardianId.value = g.id
-  Object.assign(gf, { name: g.name, relationship: g.relationship, phone: g.phone || '', email: g.email || '', ic_number: '' })
+  Object.assign(gf, { name: g.name, relationship: g.relationship, phone: g.phone || '', email: g.email || '' })
   guardianEditErr.value = ''
 }
 async function saveGuardian(makePrimary = false) {
@@ -98,13 +98,13 @@ async function setPrimary(g) {
 }
 
 const addingGuardian = ref(false)
-const ngf = reactive({ name:'', relationship:'MOTHER', phone:'', email:'', ic_number:'', is_primary:false })
+const ngf = reactive({ name:'', relationship:'MOTHER', phone:'', email:'', is_primary:false })
 const addGuardianBusy = ref(false); const addGuardianErr = ref('')
 async function addGuardian() {
   addGuardianErr.value = ''; addGuardianBusy.value = true
   try {
     await $fetch('/api/admin/child-guardian/create', { method:'POST', body:{ childId: props.childId, ...ngf } })
-    Object.assign(ngf, { name:'', phone:'', email:'', ic_number:'', is_primary:false })
+    Object.assign(ngf, { name:'', phone:'', email:'', is_primary:false })
     addingGuardian.value = false
     await refresh()
   } catch(e){ addGuardianErr.value = e?.data?.message || tt('cp.couldNotAdd') }
@@ -296,7 +296,6 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
                   </div>
                   <div><label class="sc-label text-[12px]">{{ tt('common.phone') }}</label><input v-model="gf.phone" class="sc-input h-8 tnum text-[13px]" /></div>
                   <div><label class="sc-label text-[12px]">{{ tt('common.email') }}</label><input v-model="gf.email" class="sc-input h-8 text-[13px]" /></div>
-                  <div class="col-span-2"><label class="sc-label text-[12px]">{{ tt('cp.icNumber') }} <span class="text-sc-n400">{{ tt('cp.icKeep') }}</span></label><input v-model="gf.ic_number" class="sc-input h-8 tnum text-[13px]" /></div>
                 </div>
                 <div class="flex gap-2 flex-wrap">
                   <button class="sc-btn-secondary h-8 text-[12px] px-2" @click="editingGuardianId=null">{{ tt('common.cancel') }}</button>
@@ -354,7 +353,6 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
                   </select>
                 </div>
                 <div><label class="sc-label" for="pp">{{ tt('common.phone') }}</label><input id="pp" v-model="np.phone" class="sc-input h-9 tnum" /></div>
-                <div><label class="sc-label" for="pi">{{ tt('cp.icNumber') }}</label><input id="pi" v-model="np.ic_number" class="sc-input h-9 tnum" /></div>
               </div>
               <div><label class="sc-label" for="po">{{ tt('cp.note') }}</label><input id="po" v-model="np.note" class="sc-input h-9" :placeholder="tt('cp.notePlaceholder')" /></div>
               <div class="flex gap-2 justify-end">
@@ -392,7 +390,6 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
               </div>
               <div><label class="sc-label text-[12px]">{{ tt('common.phone') }}</label><input v-model="ngf.phone" class="sc-input h-9 tnum text-[13px]" /></div>
               <div><label class="sc-label text-[12px]">{{ tt('common.email') }} <span class="text-sc-n400">{{ tt('cp.emailCreatesLogin') }}</span></label><input v-model="ngf.email" type="email" class="sc-input h-9 text-[13px]" /></div>
-              <div><label class="sc-label text-[12px]">{{ tt('cp.icNumber') }}</label><input v-model="ngf.ic_number" class="sc-input h-9 tnum text-[13px]" /></div>
             </div>
             <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" v-model="ngf.is_primary" class="w-4 h-4" /> {{ tt('cp.makePrimary') }}</label>
             <div class="flex gap-2 justify-end">
@@ -490,7 +487,7 @@ const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉'
 
           <template v-if="!editingInfo">
             <dl class="text-[13px] space-y-1">
-              <div v-if="c.mykid_no" class="flex justify-between"><dt class="text-sc-n500">{{ tt('children.mykid') }}</dt><dd class="tnum">{{ c.mykid_no }}</dd></div>
+              <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('student.id') }}</dt><dd class="tnum">{{ c.student_id }}</dd></div>
               <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.born') }}</dt><dd class="tnum">{{ d(c.dob) }}</dd></div>
               <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.programme') }}</dt><dd>{{ c.program ? tt('program.' + c.program) : '—' }}</dd></div>
               <div class="flex justify-between"><dt class="text-sc-n500">{{ tt('cp.enrolled') }}</dt><dd class="tnum">{{ d(c.enrolled_on) }}</dd></div>

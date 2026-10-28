@@ -4,13 +4,17 @@ import { ENTITIES, type Col } from './importSpec'
 import { coerceCell, clean, CLEAR } from './coerce'
 import { EXAMPLE_MARKER } from './xlsx'
 import { ensureParentHome } from '../utils/centre'
+import { startingPassword } from '../utils/auth'
+import { nextStudentId, sameChild } from './studentId'
+import bcrypt from 'bcryptjs'
 
-/** Starting password for an account created by import — same as every other creation path. */
-/**
- * Imported accounts start with no password: an admin issues each person a one-off one
- * from People (Fix now) when handing over their login. A fixed default for a whole
- * import would leave every account open to anyone who knows an email on the list.
- */
+/** Starting password for an account created by import — same as every other creation path.
+ *  Hashed once per role: the upserts below build it for every row, existing or not. */
+const hashes = new Map<string, string>()
+function startingHash(role: string) {
+  if (!hashes.has(role)) hashes.set(role, bcrypt.hashSync(startingPassword(role), 10))
+  return hashes.get(role)!
+}
 
 export type RowError = { column: string; message: string }
 export type Parsed = {
@@ -115,8 +119,12 @@ export async function validateRows(entity: string, headers: string[], rows: { nu
       errors.push({ column: 'capacity', message: 'Capacity must be between 1 and 60' })
 
     // ---- duplicates inside the file itself ----
-    const keyField = entity === 'children' ? 'mykid_no' : entity === 'staff' ? 'email' : 'name'
-    const key = parsed[keyField] ? String(parsed[keyField]).toLowerCase() : ''
+    // A child is known by their student ID, or — new to us, so without one yet — by full
+    // name and date of birth.
+    const childKey = entity === 'children' && !parsed.student_id && parsed.full_name && parsed.dob
+      ? `${String(parsed.full_name).trim().toLowerCase()}|${new Date(parsed.dob).toISOString().slice(0, 10)}` : ''
+    const keyField = entity === 'children' ? (parsed.student_id ? 'student_id' : 'full_name') : entity === 'staff' ? 'email' : 'name'
+    const key = childKey || (parsed[keyField] ? String(parsed[keyField]).toLowerCase() : '')
     if (key) {
       if (seenKeys.has(key))
         errors.push({ column: keyField, message: `Duplicate of row ${seenKeys.get(key)} in this same file` })
@@ -128,6 +136,18 @@ export async function validateRows(entity: string, headers: string[], rows: { nu
     // ---- create vs update vs unchanged ----
     if (!errors.length && key) {
       const existing = await findExisting(entity, parsed, centreId)
+      if (!existing && entity === 'children') {
+        if (parsed.student_id)
+          errors.push({ column: 'student_id', message: `No child with student ID ${parsed.student_id} at this branch. Leave it blank for a new child.` })
+        else {
+          // Already on file at another branch: they join this one by a transfer request,
+          // which keeps their record, rather than as a second child.
+          const elsewhere = (await sameChild(parsed.full_name, new Date(parsed.dob))).find((c) => c.centre_id !== centreId)
+          if (elsewhere)
+            errors.push({ column: 'full_name', message: `Same name and date of birth as student ID ${elsewhere.student_id} at ${elsewhere.centre.name}. Request a transfer with that ID, or add this child by hand if they are someone else.` })
+        }
+        if (errors.length) p.verdict = 'ERROR'
+      }
       if (existing) {
         const changes: Record<string, [any, any]> = {}
         for (const [k, v] of Object.entries(parsed)) {
@@ -171,8 +191,14 @@ function suggest(input: string, options: string[]) {
 }
 
 async function findExisting(entity: string, parsed: any, centreId: number) {
-  // MyKid and email are unique across the group; a classroom name only within a branch.
-  if (entity === 'children') return prisma.child.findUnique({ where: { mykid_no: parsed.mykid_no } })
+  // A student ID and an email are unique across the group; a classroom name only within a
+  // branch. A child given without an ID is matched on full name and date of birth here.
+  if (entity === 'children') {
+    if (parsed.student_id) return prisma.child.findUnique({ where: { student_id: String(parsed.student_id).trim() } })
+    return prisma.child.findFirst({
+      where: { centre_id: centreId, full_name: { equals: String(parsed.full_name).trim(), mode: 'insensitive' }, dob: parsed.dob },
+    })
+  }
   if (entity === 'staff') return prisma.user.findUnique({ where: { email: parsed.email } })
   return prisma.classroom.findFirst({ where: { name: parsed.name, centre_id: centreId } })
 }
@@ -198,13 +224,13 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
     } else if (entity === 'staff') {
       const data: any = {
         email: p.email, full_name: p.full_name, phone: p.phone, role: p.role,
-        ic_number: p.ic_number ?? undefined, start_date: p.start_date ?? undefined,
+        start_date: p.start_date ?? undefined,
         status: p.status || 'ACTIVE', must_change_pw: true, import_batch_id: batchId,
       }
       // Only a brand-new account needs a starting password — never touch an existing one's password on re-import.
       const rec = await prisma.user.upsert({
         where: { email: p.email }, update: strip(data),
-        create: { ...data, password_hash: null },
+        create: { ...data, password_hash: startingHash(p.role) },
       })
       r.target_type = 'User'; r.target_id = rec.id
       if (p.assigned_classrooms) {
@@ -218,7 +244,7 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
       }
     } else {
       const data: any = {
-        full_name: p.full_name, nickname: p.nickname ?? undefined, mykid_no: p.mykid_no,
+        full_name: p.full_name, nickname: p.nickname ?? undefined,
         dob: p.dob, gender: p.gender, program: p.program, classroom_id: p.classroom_id ?? undefined,
         enrolled_on: p.enrolled_on, status: p.status || 'ACTIVE', nfc_uid: p.nfc_uid || undefined,
         photo_consent: p.photo_consent ?? false, allergies: p.allergies ?? undefined,
@@ -227,10 +253,10 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
         school_session: p.school_session ?? undefined, transport_mode: p.transport_mode ?? undefined,
         import_batch_id: batchId,
       }
-      const rec = await prisma.child.upsert({
-        where: { mykid_no: p.mykid_no }, update: strip(data),
-        create: { ...data, centre_id: centreId },
-      })
+      // Matched when the file was checked; a new child gets their student ID now.
+      const rec = r.target_id
+        ? await prisma.child.update({ where: { id: r.target_id }, data: strip(data) })
+        : await prisma.child.create({ data: { ...data, centre_id: centreId, student_id: await nextStudentId() } })
       r.target_type = 'Child'; r.target_id = rec.id
       await upsertGuardians(rec.id, rec.centre_id, p)
     }
@@ -241,7 +267,7 @@ export async function commitRows(entity: string, batchId: number, rows: Parsed[]
 
 const strip = (o: any) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
-/** A guardian is matched by email, else phone, else IC — so siblings share one parent account. */
+/** A guardian is matched by email, else phone — so siblings share one parent account. */
 async function upsertGuardians(childId: number, centreId: number, p: any) {
   for (const n of [1, 2]) {
     const name = p[`guardian${n}_name`]
@@ -255,7 +281,7 @@ async function upsertGuardians(childId: number, centreId: number, p: any) {
         update: {},
         create: {
           email, full_name: name, role: 'PARENT', status: 'ACTIVE', phone, must_change_pw: true,
-          password_hash: null,
+          password_hash: startingHash('PARENT'),
         },
       })
       userId = u.id
@@ -266,7 +292,7 @@ async function upsertGuardians(childId: number, centreId: number, p: any) {
     })
     const data = {
       child_id: childId, user_id: userId, name, relationship: p[`guardian${n}_relationship`] || 'GUARDIAN',
-      ic_number: p[`guardian${n}_ic`] || null, phone, email,
+      phone, email,
       is_primary: p[`guardian${n}_is_primary`] ?? n === 1,
       is_billing: p[`guardian${n}_is_billing`] ?? n === 1,
     }

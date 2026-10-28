@@ -284,7 +284,7 @@ async function simulate(action, body = {}) {
       </div>
       <select v-model="focusKey" class="sc-input w-48 ml-4" :aria-label="tt('kiosk.chooseClass')">
         <option value="">{{ tt('kiosk.allClasses') }}</option>
-        <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+        <ClassOptions :rooms="rooms" />
         <option v-if="hasUnplaced" value="none">{{ tt('kiosk.noClassroom') }}</option>
       </select>
       <div class="ml-auto flex items-center gap-3 text-[13px]">

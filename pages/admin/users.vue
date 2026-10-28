@@ -20,7 +20,7 @@ async function toggleActive(u) {
 const { data: children } = await useFetch('/api/admin/children')
 const showAdd = ref(false); const busy = ref(false); const err = ref(''); const ok = ref('')
 const preview = ref(null)
-const f = reactive({ full_name:'', email:'', phone:'', role:'TEACHER', ic_number:'', classroomIds:[], childIds:[], relationship:'MOTHER' })
+const f = reactive({ full_name:'', email:'', phone:'', role:'TEACHER', classroomIds:[], childIds:[], relationship:'MOTHER' })
 
 /**
  * Which branches a new person belongs to, settled here rather than left for later.
@@ -41,6 +41,12 @@ const homeBranch = computed({
 const roomsForBranches = computed(() => (rooms.value || [])
   .filter((r) => !fBranches.ids.length || fBranches.ids.includes(r.centre_id)))
 
+// A new parent is linked only to children at their home branch, narrowed by class.
+const linkRoom = ref('')
+const linkable = computed(() => (children.value || [])
+  .filter((c) => fBranches.ids.includes(c.centre_id))
+  .filter((c) => !linkRoom.value || String(c.classroom_id) === String(linkRoom.value)))
+
 // A single-branch admin (not super) is never asked: there is only one answer, so fill it in.
 watchEffect(() => {
   if (!iAmSuper.value && !multiBranch.value && centres.value.length === 1)
@@ -50,6 +56,8 @@ watchEffect(() => {
 watch(() => f.role, () => { if (f.role === 'PARENT') { fBranches.ids = fBranches.ids.slice(0, 1); fBranches.primary = '' } })
 watch(() => [...fBranches.ids], () => {
   f.classroomIds = f.classroomIds.filter((id) => roomsForBranches.value.some((r) => r.id === id))
+  f.childIds = f.childIds.filter((id) => (children.value || []).some((c) => c.id === id && fBranches.ids.includes(c.centre_id)))
+  linkRoom.value = ''
   if (!fBranches.ids.includes(fBranches.primary)) fBranches.primary = ''
 })
 
@@ -61,7 +69,7 @@ async function save() {
     if (fBranches.primary) body.primaryCentreId = fBranches.primary
     const r = await $fetch('/api/admin/users', { method:'POST', body })
     ok.value = t('people.addedWithPassword', { name: f.full_name, password: r.starting_password })
-    Object.assign(f, { full_name:'', email:'', phone:'', ic_number:'', classroomIds:[], childIds:[] })
+    Object.assign(f, { full_name:'', email:'', phone:'', classroomIds:[], childIds:[] })
     fBranches.ids = []; fBranches.primary = ''
     showAdd.value = false; await refresh()
   } catch(e){ err.value = e?.data?.message || t('cp.couldNotAdd') }
@@ -74,13 +82,19 @@ function byName(list) {
   return [...list].sort((a, b) => a.full_name.toLowerCase() < b.full_name.toLowerCase() ? -nameSortDir.value : nameSortDir.value)
 }
 const inBranch = (u) => !branchFilter.value || (u.centres || []).includes(branchFilter.value)
+// The class filter offers only the rooms of the branch filtered to, if any.
+const branchFilterIds = computed(() => centres.value.filter((c) => c.name === branchFilter.value).map((c) => c.id))
+watch(branchFilter, () => {
+  if (branchFilterIds.value.length && !(rooms.value || []).some((r) => String(r.id) === String(classroomFilter.value) && branchFilterIds.value.includes(r.centre_id)))
+    classroomFilter.value = ''
+})
 const staff = computed(() => byName((users.value || [])
   .filter(u => u.role !== 'PARENT')
   .filter(u => !roleFilter.value || u.role === roleFilter.value)
   .filter(inBranch)))
 const parents = computed(() => byName((users.value || [])
   .filter(u => u.role === 'PARENT')
-  .filter(u => !classroomFilter.value || u.classrooms.includes(classroomFilter.value))
+  .filter(u => !classroomFilter.value || (u.classroom_ids || []).includes(Number(classroomFilter.value)))
   .filter(inBranch)))
 const tab = ref('staff')
 
@@ -109,11 +123,11 @@ async function createLogin(g) {
  * One modal for a person: their details, the branches they work at, whether they oversee
  * the group, and — last and clearly separated — erasing them.
  *
- * Until now there was no way to correct a name, email or IC at all, which is what made a
+ * Until now there was no way to correct a name or email at all, which is what made a
  * wrongly registered person unfixable.
  */
 const editing = ref(null)
-const ef = reactive({ id: 0, full_name: '', nickname: '', email: '', phone: '', ic_number: '', role: '' })
+const ef = reactive({ id: 0, full_name: '', nickname: '', email: '', phone: '', role: '' })
 const efBranches = reactive({ ids: [], primary: '' })
 const efHome = computed({
   get: () => efBranches.ids[0] ?? '',
@@ -127,7 +141,7 @@ async function openEdit(u) {
   editErr.value = ''
   Object.assign(ef, {
     id: u.id, full_name: u.full_name || '', nickname: u.nickname || '',
-    email: u.email || '', phone: u.phone || '', ic_number: '', role: u.role,
+    email: u.email || '', phone: u.phone || '', role: u.role,
   })
   // The list carries branch names; the editor needs their ids. A parent's is their home.
   const names = u.role === 'PARENT' ? [u.home_branch].filter(Boolean) : (u.centres || [])
@@ -139,12 +153,9 @@ async function openEdit(u) {
 async function saveEdit() {
   editErr.value = ''; editBusy.value = true
   try {
-    // ic_number is only sent when actually typed — a blank box must not wipe what is on
-    // file, since the list only ever shows it masked.
     const body = {
       id: ef.id, full_name: ef.full_name, nickname: ef.nickname,
       email: ef.email, phone: ef.phone,
-      ...(ef.ic_number.trim() ? { ic_number: ef.ic_number } : {}),
       ...(ef.role !== editing.value.role ? { role: ef.role } : {}),
     }
     await $fetch('/api/admin/users/profile', { method: 'PUT', body })
@@ -227,7 +238,6 @@ async function quickReset(u) {
           <div><label class="sc-label" for="fn">{{ t('common.name') }}</label><input id="fn" v-model="f.full_name" class="sc-input" /></div>
           <div><label class="sc-label" for="em">{{ t('people.theirLogin') }}</label><input id="em" v-model="f.email" type="email" class="sc-input" /></div>
           <div><label class="sc-label" for="ph">{{ t('common.phone') }}</label><input id="ph" v-model="f.phone" class="sc-input tnum" /></div>
-          <div><label class="sc-label" for="ic">{{ t('people.icNumber') }}</label><input id="ic" v-model="f.ic_number" class="sc-input tnum" /></div>
         </div>
 
         <!-- Which branch, settled with the role. A parent has none of their own. -->
@@ -274,12 +284,20 @@ async function quickReset(u) {
 
         <div v-else>
           <span class="sc-label">{{ t('people.linkChildren') }}</span>
-          <div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
-            <label v-for="c in children" :key="c.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
-                   :class="f.childIds.includes(c.id) ? 'bg-sc-honey-100 border-sc-honey text-sc-warning-700' : 'border-sc-n300'">
-              <input type="checkbox" :value="c.id" v-model="f.childIds" class="hidden" />{{ multiBranch ? `${c.full_name} — ${c.branch}` : c.full_name }}
-            </label>
-          </div>
+          <p v-if="branchMissing" class="sc-hint">{{ t('people.linkChooseHome') }}</p>
+          <template v-else>
+            <select v-model="linkRoom" class="sc-input h-9 w-full sm:w-56 mb-2" :aria-label="t('common.classroom')">
+              <option value="">{{ t('common.allClassrooms') }}</option>
+              <ClassOptions :rooms="rooms" :centre-ids="fBranches.ids" />
+            </select>
+            <div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
+              <label v-for="c in linkable" :key="c.id" class="px-3 py-1.5 rounded-full border text-[13px] cursor-pointer"
+                     :class="f.childIds.includes(c.id) ? 'bg-sc-honey-100 border-sc-honey text-sc-warning-700' : 'border-sc-n300'">
+                <input type="checkbox" :value="c.id" v-model="f.childIds" class="hidden" />{{ c.full_name }}
+              </label>
+              <p v-if="!linkable.length" class="sc-hint">{{ linkRoom ? t('people.noChildrenInClass') : t('people.noChildrenAtBranch') }}</p>
+            </div>
+          </template>
           <!-- Allowed, but never silently: a parent with nobody linked has no branch. -->
           <p v-if="!f.childIds.length" class="sc-hint mt-2 text-sc-warning-700">⚠ {{ t('people.parentNoChild') }}</p>
         </div>
@@ -304,9 +322,9 @@ async function quickReset(u) {
         <option value="TEACHER">{{ t('people.roleTeacher') }}</option>
         <option value="ADMIN">{{ t('people.roleAdmin') }}</option>
       </select>
-      <select v-else-if="tab==='parents'" v-model="classroomFilter" class="sc-input h-8 w-44 mb-2">
+      <select v-else-if="tab==='parents'" v-model="classroomFilter" class="sc-input h-8 w-44 mb-2" :aria-label="t('common.classroom')">
         <option value="">{{ t('common.allClassrooms') }}</option>
-        <option v-for="r in rooms" :key="r.id" :value="r.name">{{ r.name }}</option>
+        <ClassOptions :rooms="rooms" :centre-ids="branchFilterIds" />
       </select>
       <select v-if="multiBranch && tab!=='nologin'" v-model="branchFilter" class="sc-input h-8 w-44 mb-2"
               :aria-label="t('people.branches')">
@@ -419,10 +437,6 @@ async function quickReset(u) {
             </p>
           </div>
           <div><label class="sc-label" for="ef-p">{{ t('common.phone') }}</label><input id="ef-p" v-model="ef.phone" class="sc-input tnum" /></div>
-          <div>
-            <label class="sc-label" for="ef-i">{{ t('people.icNumber') }}</label>
-            <input id="ef-i" v-model="ef.ic_number" class="sc-input tnum" :placeholder="editing.ic_number || ''" />
-          </div>
         </div>
 
         <div v-if="editing.role !== 'PARENT'">

@@ -76,7 +76,7 @@ const openPhoto = (fileId) => window.open(photoUrl(fileId, false), '_blank')
         <label class="sc-label" for="rf">{{ t('common.classroom') }}</label>
         <select id="rf" v-model="roomFilter" class="sc-input" @change="childId = ''">
           <option value="">{{ t('progress.allClassrooms') }}</option>
-          <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
+          <ClassOptions :rooms="rooms" />
         </select>
       </div>
       <div class="min-w-[250px] flex-1">
