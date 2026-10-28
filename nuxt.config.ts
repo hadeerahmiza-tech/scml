@@ -11,6 +11,8 @@ export default defineNuxtConfig({
     experimental: { asyncContext: true },
   },
   css: ['~/assets/css/main.css'],
+  // The Photos tab became Activities; links already sent in notifications still land.
+  routeRules: { '/parent/photos': { redirect: '/parent/activities' } },
   runtimeConfig: {
     jwtSecret: process.env.JWT_SECRET || 'dev-secret',
     public: {

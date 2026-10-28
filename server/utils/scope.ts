@@ -33,6 +33,16 @@ export async function myChildren(userId: number) {
   return gs.map((g) => g.child).filter((c) => c && !c.deleted_at && !seen.has(c.id) && seen.add(c.id))
 }
 
+/**
+ * A parent's children in the order every parent screen shows them: enrolled children
+ * first, eldest first. The eldest active child is also the one whose branch the parent
+ * screens open on (server/utils/brand.ts).
+ */
+export async function myChildrenEldestFirst(userId: number) {
+  return ((await myChildren(userId)).filter(Boolean) as NonNullable<Awaited<ReturnType<typeof myChildren>>[number]>[])
+    .sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE') || +a.dob - +b.dob || a.id - b.id)
+}
+
 export async function assertMyChild(userId: number, childId: number) {
   const link = await prisma.childGuardian.findFirst({ where: { user_id: userId, child_id: Number(childId) } })
   if (!link) throw createError({ statusCode: 403, message: 'That is not your child.' })

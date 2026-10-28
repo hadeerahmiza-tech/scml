@@ -125,7 +125,7 @@ export async function notifyActivityParents(
     ].filter(Boolean).join(' · ')
     await notify([uid], {
       title: isNew ? `New activity: ${activity.title}` : `New photos from ${activity.title}`,
-      body, link: seesGroup || closeupBits.length ? '/parent/photos' : '/parent',
+      body, link: seesGroup || closeupBits.length ? '/parent/activities' : '/parent',
       kind: 'ACTIVITY', entity: 'Activity', entityId: activity.id,
     })
     sent++

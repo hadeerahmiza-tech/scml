@@ -9,7 +9,7 @@ export default {
     registrations: 'Registrations', invoices: 'Invoices', payments: 'Payments', feePlans: 'Fee plans',
     import: 'Import', export: 'Export', auditLog: 'Audit log',
     devices: 'Devices', greetings: 'Greetings', settings: 'Settings', branches: 'Branches', dailyMenu: 'Daily Menu',
-    today: 'Today', photos: 'Photos', notes: 'Notes', reports: 'Reports', news: 'News', fees: 'Fees',
+    today: 'Today', notes: 'Notes', reports: 'Reports', news: 'News', fees: 'Fees',
     myClasses: 'My classes',
   },
 
@@ -123,6 +123,9 @@ export default {
     registerSub: 'Fill in their details; the centre places them in a class.',
     noChildren: 'No children are linked to your account yet.',
     allergyOnFile: 'Allergy on file', payInform: 'Pay / inform payment',
+    feverToday: 'Fever recorded today: {temp} °C — the centre will have contacted you.',
+    aboutChild: 'About {name}:', nothingToday: 'Nothing recorded yet today.',
+    seeAllActivities: 'See all', photoCount: '{n} photo(s)',
   },
 
   notes: {
@@ -1245,8 +1248,10 @@ export default {
     centre: 'Centre:',
   },
 
-  pphotos: {
-    sub: 'Only photos your child appears in — ⭐ marks a close-up of just your child. {n} in total.',
+  pact: {
+    sub: 'What {name} did today and lately, with the photos they are in — and further down, their progress. ⭐ marks a close-up of just {name}.',
+    today: 'Today', noneToday: 'No activities recorded yet today.',
+    recent: 'Recent activities', none: 'No earlier activities recorded yet.', showMore: 'Show older activities',
   },
 
   memoStatus: {

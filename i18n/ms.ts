@@ -19,7 +19,7 @@ export default {
     registrations: 'Pendaftaran', invoices: 'Invois', payments: 'Pembayaran', feePlans: 'Pelan Yuran',
     import: 'Import', export: 'Eksport', auditLog: 'Log Audit',
     devices: 'Peranti', greetings: 'Ucapan', settings: 'Tetapan', branches: 'Cawangan', dailyMenu: 'Menu Harian',
-    today: 'Hari Ini', photos: 'Gambar', notes: 'Nota', reports: 'Laporan', news: 'Berita', fees: 'Yuran',
+    today: 'Hari Ini', notes: 'Nota', reports: 'Laporan', news: 'Berita', fees: 'Yuran',
     myClasses: 'Kelas saya',
   },
 
@@ -135,6 +135,9 @@ export default {
     registerSub: 'Isikan maklumat mereka; pihak pusat akan menempatkan mereka di dalam kelas.',
     noChildren: 'Tiada kanak-kanak dipautkan kepada akaun anda lagi.',
     allergyOnFile: 'Alahan direkodkan', payInform: 'Bayar / maklum pembayaran',
+    feverToday: 'Demam direkodkan hari ini: {temp} °C — pihak pusat akan menghubungi anda.',
+    aboutChild: 'Tentang {name}:', nothingToday: 'Belum ada rekod hari ini.',
+    seeAllActivities: 'Lihat semua', photoCount: '{n} gambar',
   },
 
   notes: {
@@ -1258,8 +1261,10 @@ export default {
     centre: 'Pusat:',
   },
 
-  pphotos: {
-    sub: 'Hanya gambar yang ada anak anda — ⭐ menandakan gambar dekat anak anda sahaja. Jumlah {n}.',
+  pact: {
+    sub: 'Apa yang {name} lakukan hari ini dan baru-baru ini, bersama gambar yang ada {name} — dan di bawah, perkembangannya. ⭐ menandakan gambar dekat {name} sahaja.',
+    today: 'Hari ini', noneToday: 'Belum ada aktiviti direkodkan hari ini.',
+    recent: 'Aktiviti terkini', none: 'Belum ada aktiviti sebelum ini.', showMore: 'Tunjuk aktiviti lebih lama',
   },
 
   memoStatus: {

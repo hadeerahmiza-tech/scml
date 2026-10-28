@@ -2,17 +2,15 @@
 definePageMeta({ layout: 'family' })
 const { data: d, refresh } = await useFetch('/api/parent/dashboard')
 const { data: news } = await useFetch('/api/announcements')
-const { data: care } = await useFetch('/api/parent/care')
+// The child's day is today's records only — yesterday's nappy changes are not news.
+const { data: care } = await useFetch('/api/parent/care', { query: { date: malaysiaToday() } })
 const { data: menu } = await useFetch('/api/daily-menu')
 const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTERNOON_SNACK: '🍪', DINNER: '🌙' }
 const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
 const careFor = (id) => (care.value || []).filter(c => c.child_id === id)
 const careIcon = { MEAL:'🍽', NAP:'☾', NAPPY:'◻', TOILET:'◇', MILK:'◉', DRINK:'○', BATH:'≋', MEDICATION:'✚' }
 const { user } = useAuth()
-const { t, dateLocale, locale } = useLang()
-// PERMATA areas carry both names; the chosen language leads.
-const areaName = (en, bm) => (locale.value === 'ms' ? bm || en : en)
-const areaOther = (en, bm) => (locale.value === 'ms' ? en : bm)
+const { t, dateLocale } = useLang()
 
 const kids = computed(() => d.value?.children || [])
 // Eldest first (the server orders them). The chosen child's branch sets the colours and
@@ -24,7 +22,6 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
 
 const stateWord = computed(() => ({ NOT_IN: t('parent.notArrivedYet'), NEED_TEMP: t('attendance.in'), IN: t('parent.atCentre'), OUT: t('parent.goneHome'), ABSENT: t('attendance.absent') }))
 const stateChip = { NOT_IN: 'sc-chip-neutral', NEED_TEMP: 'sc-chip-warning', IN: 'sc-chip-success', OUT: 'sc-chip-info', ABSENT: 'sc-chip-neutral' }
-const levelChip = { ACHIEVED: 'sc-chip-success', DEVELOPING: 'sc-chip-warning', EMERGING: 'sc-chip-neutral' }
 const hm = (x) => x ? new Date(x).toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit', timeZone:'Asia/Kuala_Lumpur' }) : null
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
 </script>
@@ -91,7 +88,7 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
           </div>
 
           <div v-if="k.today.is_fever" class="sc-chip-danger w-full justify-start mb-2">
-            ⚠ Fever recorded today: {{ k.today.temperature }} °C — the centre will have contacted you.
+            ⚠ {{ t('parent.feverToday', { temp: k.today.temperature }) }}
           </div>
           <p v-if="k.allergies" class="sc-chip-danger w-full justify-start mb-2">⚠ {{ t('parent.allergyOnFile') }}: {{ k.allergies }}</p>
 
@@ -113,10 +110,11 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
           <NuxtLink :to="`/parent/notes?child=${k.id}`" class="sc-btn-secondary w-full mt-3">✉ {{ t('parent.sendNote') }} {{ k.nickname }}</NuxtLink>
         </section>
 
-        <!-- care log -->
-        <section v-if="careFor(k.id).length" class="sc-card p-4" style="border-radius:12px">
+        <!-- care log: today only -->
+        <section class="sc-card p-4" style="border-radius:12px">
           <h2 class="font-brand text-lg text-sc-ink mb-3">{{ t('parent.childDay', { name: k.nickname }) }}</h2>
-          <ul class="space-y-2">
+          <p v-if="!careFor(k.id).length" class="text-sc-n500 text-[13px]">{{ t('parent.nothingToday') }}</p>
+          <ul v-else class="space-y-2">
             <li v-for="c in careFor(k.id).slice(0,12)" :key="c.id" class="flex items-start gap-3">
               <span class="text-lg leading-none mt-0.5">{{ careIcon[c.type] }}</span>
               <div class="min-w-0">
@@ -131,60 +129,31 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
           </ul>
         </section>
 
-        <!-- progress -->
+        <!-- activities: the latest two; the rest are on the Activities tab -->
         <section class="sc-card p-4" style="border-radius:12px">
-          <h2 class="font-brand text-lg text-sc-ink mb-1">{{ t('parent.childProgress', { name: k.nickname }) }}</h2>
-          <p class="sc-hint mb-3">{{ t('ph.permataWhere', { name: k.nickname }) }}</p>
-          <div v-if="k.progressSummary.length" class="space-y-2">
-            <div v-for="p in k.progressSummary" :key="p.code" class="flex items-center gap-3">
-              <div class="w-40 shrink-0">
-                <div class="text-[13px] font-medium text-sc-n900">{{ areaName(p.domain, p.bm) }}</div>
-                <div class="text-[11px] text-sc-n500">{{ areaOther(p.domain, p.bm) }}</div>
-              </div>
-              <div class="flex-1 h-2.5 bg-sc-n100 rounded-full overflow-hidden">
-                <div class="h-full rounded-full transition-all"
-                     :class="p.score===3 ? 'bg-sc-success' : p.score===2 ? 'bg-sc-honey' : 'bg-sc-n300'"
-                     :style="{ width: (p.score/3*100) + '%' }" />
-              </div>
-              <span :class="levelChip[p.level]" class="w-24 justify-center shrink-0">{{ t('progress.' + p.level.toLowerCase()) }}</span>
-            </div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="font-brand text-lg text-sc-ink">{{ t('parent.whatDoing', { name: k.nickname }) }}</h2>
+            <NuxtLink to="/parent/activities" class="text-[13px] text-sc-orange-700 shrink-0" @click="childId = k.id">{{ t('parent.seeAllActivities') }} →</NuxtLink>
           </div>
-          <p v-else class="text-sc-n500 text-[13px]">{{ t('ph.noObservations') }}</p>
-
-          <details v-if="k.progress.length" class="mt-3">
-            <summary class="text-[13px] text-sc-orange-700 cursor-pointer">{{ t('ph.teacherNotes', { n: k.progress.length }) }}</summary>
-            <ul class="mt-2 space-y-2">
-              <li v-for="(o, j) in k.progress" :key="j" class="border-l-2 border-sc-orange pl-3">
-                <div class="text-[13px]"><strong>{{ areaName(o.domain, o.bm) }}</strong> — <span class="text-sc-n500">{{ t('progress.' + o.level.toLowerCase()) }}</span></div>
-                <p v-if="o.note" class="text-[13px] text-sc-n700">{{ o.note }}</p>
-                <div v-if="o.photos?.length" class="flex gap-2 mt-1.5 flex-wrap">
-                  <a v-for="f in o.photos" :key="f" :href="`/api/files/${f}`" target="_blank" rel="noopener">
-                    <img :src="`/api/files/${f}?thumb=1`" alt="" class="w-16 h-16 rounded-md object-cover border border-sc-n200" loading="lazy" />
-                  </a>
-                </div>
-                <div class="text-[11px] text-sc-n500">{{ new Date(o.observed_on).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
-              </li>
-            </ul>
-          </details>
-        </section>
-
-        <!-- activities -->
-        <section class="sc-card p-4" style="border-radius:12px">
-          <h2 class="font-brand text-lg text-sc-ink mb-3">{{ t('parent.whatDoing', { name: k.nickname }) }}</h2>
           <ul v-if="k.activities.length" class="space-y-3">
-            <li v-for="a in k.activities" :key="a.id" class="border-l-2 border-sc-orange pl-3">
-              <div class="flex items-center gap-2 flex-wrap">
-                <strong class="text-sc-n900 text-[14px]">{{ a.title }}</strong>
-                <span v-if="a.scope==='INDIVIDUAL'" class="sc-chip-info">{{ t('ph.justChild', { name: k.nickname }) }}</span>
-              </div>
-              <p v-if="a.description" class="text-[13px] text-sc-n700 mt-0.5">{{ a.description }}</p>
-              <p v-if="a.note" class="text-[13px] text-sc-warning-700 bg-sc-honey-100 rounded-md px-2 py-1 mt-1">
-                About {{ k.nickname }}: {{ a.note }}
-              </p>
-              <div class="flex flex-wrap gap-1 mt-1">
-                <span v-for="dm in a.domains" :key="dm" class="sc-chip-neutral">{{ dm }}</span>
-              </div>
-              <div class="text-[11px] text-sc-n500 mt-1">{{ new Date(a.date).toLocaleDateString(dateLocale, { weekday:'short', day:'numeric', month:'short', timeZone:'Asia/Kuala_Lumpur' }) }} · {{ a.classroom }}</div>
+            <li v-for="a in k.activities" :key="a.id">
+              <NuxtLink to="/parent/activities" class="flex gap-3" @click="childId = k.id">
+                <img v-if="a.preview" :src="`/api/files/${a.preview}?thumb=1`" :alt="a.title"
+                     class="w-20 h-20 rounded-lg object-cover shrink-0 bg-sc-n100" loading="lazy" />
+                <div class="min-w-0 border-l-2 border-sc-orange pl-3">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <strong class="text-sc-n900 text-[14px]">{{ a.title }}</strong>
+                    <span v-if="a.scope==='INDIVIDUAL'" class="sc-chip-info">{{ t('ph.justChild', { name: k.nickname }) }}</span>
+                  </div>
+                  <p v-if="a.description" class="text-[13px] text-sc-n700 mt-0.5 line-clamp-2">{{ a.description }}</p>
+                  <p v-if="a.note" class="text-[13px] text-sc-warning-700 bg-sc-honey-100 rounded-md px-2 py-1 mt-1">
+                    {{ t('parent.aboutChild', { name: k.nickname }) }} {{ a.note }}
+                  </p>
+                  <div class="text-[11px] text-sc-n500 mt-1">
+                    {{ new Date(a.date).toLocaleDateString(dateLocale, { weekday:'short', day:'numeric', month:'short', timeZone:'Asia/Kuala_Lumpur' }) }} · {{ a.classroom }}<span v-if="a.photo_count"> · 📷 {{ t('parent.photoCount', { n: a.photo_count }) }}</span>
+                  </div>
+                </div>
+              </NuxtLink>
             </li>
           </ul>
           <p v-else class="text-sc-n500 text-[13px]">{{ t('ph.nothingThisWeek') }}</p>

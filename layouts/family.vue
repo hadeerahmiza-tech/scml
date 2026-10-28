@@ -9,7 +9,7 @@ watch(() => route.path, () => refreshBadges())
 const b = computed(() => badges.value || {})
 const tabs = computed(() => [
   { to: '/parent', label: t('nav.today'), icon: '☀' },
-  { to: '/parent/photos', label: t('nav.photos'), icon: '◉' },
+  { to: '/parent/activities', label: t('nav.activities'), icon: '◉' },
   { to: '/parent/notes', label: t('nav.notes'), icon: '✉' },
   { to: '/parent/incidents', label: t('nav.reports'), icon: '⚠', key: 'incidents' },
   { to: '/parent/news', label: t('nav.news'), icon: '▣', key: 'news' },
@@ -34,16 +34,20 @@ const tabs = computed(() => [
     <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-sc-n200 z-30">
       <div class="max-w-3xl mx-auto grid grid-cols-6">
         <NuxtLink v-for="t in tabs" :key="t.to" :to="t.to"
-          class="py-2.5 text-center text-[12px] relative"
+          class="py-2.5 px-px text-center text-[11px] min-[400px]:text-[12px] relative min-w-0"
           :class="route.path === t.to ? 'text-sc-orange-700 font-semibold' : 'text-sc-n500'">
-          <div class="text-lg leading-none mb-0.5 relative inline-block">
-            {{ t.icon }}
-            <span v-if="t.key && b[t.key]"
-                  class="absolute -top-1 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-sc-danger-700
-                         text-white text-[10px] font-semibold grid place-items-center">
-              {{ b[t.key] > 9 ? '9+' : b[t.key] }}
+          <div class="leading-none mb-0.5">
+            <span class="text-lg relative inline-block">
+              {{ t.icon }}
+              <span v-if="t.key && b[t.key]"
+                    class="absolute -top-1 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-sc-danger-700
+                           text-white text-[10px] font-semibold grid place-items-center">
+                {{ b[t.key] > 9 ? '9+' : b[t.key] }}
+              </span>
             </span>
-          </div>{{ t.label }}
+          </div>
+          <!-- a label too long for its column on a small phone shortens rather than spills -->
+          <div class="truncate">{{ t.label }}</div>
         </NuxtLink>
       </div>
     </nav>
