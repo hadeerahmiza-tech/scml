@@ -33,12 +33,12 @@ async function submit() {
   <div data-skin="family" class="relative min-h-[100dvh] overflow-hidden sm:flex sm:flex-col">
     <!-- The playground: a strip above the form on a phone, the whole page behind it from sm up.
          The gradient is the sky until the canvas paints. -->
-    <div class="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-sky-400 via-sky-200 to-green-400 sm:fixed sm:inset-0 sm:h-auto">
+    <div class="absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-sky-400 via-sky-200 to-green-400 sm:fixed sm:inset-0 sm:h-auto">
       <PlaygroundBackdrop :stage="stage" :greetings="greetings" />
     </div>
 
     <!-- Clicks fall through to the playground everywhere but the card -->
-    <main class="relative pointer-events-none px-4 pt-36 pb-8 sm:flex-1 sm:flex sm:items-center sm:px-8 sm:py-10">
+    <main class="relative pointer-events-none px-4 pt-48 pb-8 sm:flex-1 sm:flex sm:items-center sm:px-8 sm:py-10">
       <div class="relative w-full max-w-6xl mx-auto flex justify-center lg:justify-start">
         <!-- a white frame that runs on from the card around the playground -->
         <div aria-hidden="true" class="hidden lg:block absolute inset-0 rounded-[36px] border-[3px] border-white/80" />
