@@ -37,15 +37,17 @@ async function submit() {
       <PlaygroundBackdrop :stage="stage" :greetings="greetings" />
     </div>
 
-    <!-- Clicks fall through to the playground everywhere but the card -->
-    <main class="relative pointer-events-none px-4 pt-48 pb-8 sm:flex-1 sm:flex sm:items-center sm:px-8 sm:py-10">
+    <!-- Clicks fall through to the playground everywhere but the card. On a wide touch
+         screen (a tablet) the playground beside the card runs the full height, unframed. -->
+    <main class="relative pointer-events-none px-4 pt-48 pb-8 sm:flex-1 sm:flex sm:items-center sm:px-8 sm:py-10
+                 lg:[@media(hover:none)]:items-stretch lg:[@media(hover:none)]:py-0">
       <div class="relative w-full max-w-6xl mx-auto flex justify-center lg:justify-start">
-        <!-- a white frame that runs on from the card around the playground -->
-        <div aria-hidden="true" class="hidden lg:block absolute inset-0 rounded-[36px] border-[3px] border-white/80" />
+        <!-- a white frame that runs on from the card around the playground, where there is a mouse -->
+        <div aria-hidden="true" class="hidden lg:[@media(hover:hover)]:block absolute inset-0 rounded-[36px] border-[3px] border-white/80" />
 
         <section class="pointer-events-auto relative w-full max-w-[440px] lg:shrink-0 lg:min-h-[580px] flex flex-col justify-center
-                        bg-white rounded-[28px] lg:rounded-[36px] lg:rounded-r-none border border-white
-                        shadow-xl shadow-sky-900/10 p-6 sm:p-9">
+                        bg-white rounded-[28px] lg:rounded-[36px] lg:[@media(hover:hover)]:rounded-r-none border border-white
+                        shadow-xl shadow-sky-900/10 p-6 sm:p-9 lg:[@media(hover:none)]:self-center">
           <div class="flex items-center justify-between gap-3">
             <img src="/img/logo/sicomel-logo-transparent.png" alt="Si Comel" class="h-12 w-auto" />
             <LanguageToggle :persist="false" />

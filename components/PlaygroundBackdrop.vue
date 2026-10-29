@@ -124,7 +124,8 @@ function play(cv, props) {
     const st = props.stage?.getBoundingClientRect()
     if (st && st.width > 1) { x0 = st.left - c.left; y0 = st.top - c.top; sw = st.width; sh = st.height }
     else { x0 = 0; y0 = 0; sw = w; sh = h }
-    s = clamp(sh / 640, 0.5, 1.1)
+    // as large as the stage allows — by its height, or its width when that is the tighter
+    s = clamp(Math.min(sh / 540, sw / 520), 0.5, 1.25)
   }
 
   function resize() {
