@@ -1219,6 +1219,12 @@ export default {
     demoAccounts: 'Demo accounts',
     tapToFill: 'Tap to fill',
     tapHint: 'Tap to fill · double-tap to fill and sign in',
+    welcome1: 'Wel', welcome2: 'come',
+    forgot: 'Forgot?',
+    forgotHint: "Ask your centre's admin to reset your password.",
+    showPassword: 'Show password', hidePassword: 'Hide password',
+    playHint: 'Move your mouse — the children and bees will follow you!',
+    greetHi: 'Hi! 👋', greetPlay: "Let's play! 🏖️", greetYay: 'Yay! ✨',
   },
 
   childrenPage: {

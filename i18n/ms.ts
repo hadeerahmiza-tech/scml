@@ -1232,6 +1232,12 @@ export default {
     demoAccounts: 'Akaun demo',
     tapToFill: 'Ketik untuk isi',
     tapHint: 'Ketik untuk isi · ketik dua kali untuk isi dan log masuk',
+    welcome1: 'Selamat ', welcome2: 'Datang',
+    forgot: 'Lupa?',
+    forgotHint: 'Minta pentadbir taska anda menetapkan semula kata laluan anda.',
+    showPassword: 'Tunjuk kata laluan', hidePassword: 'Sembunyi kata laluan',
+    playHint: 'Gerakkan tetikus — kanak-kanak dan lebah akan mengikut anda!',
+    greetHi: 'Hai! 👋', greetPlay: 'Jom main! 🏖️', greetYay: 'Ceria! ✨',
   },
 
   childrenPage: {

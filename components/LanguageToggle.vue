@@ -1,4 +1,6 @@
 <script setup>
+// persist: false where nobody is signed in yet (the login page), so there is no account to save to
+defineProps({ persist: { type: Boolean, default: true } })
 const { locale, setLocale, locales, t } = useLang()
 </script>
 
@@ -9,7 +11,7 @@ const { locale, setLocale, locales, t } = useLang()
       class="px-2.5 h-full text-[12px] font-semibold transition-colors"
       :class="locale === l.code ? 'bg-sc-orange-700 text-white' : 'bg-white text-sc-n700 hover:bg-sc-n50'"
       :aria-pressed="locale === l.code" :title="l.label"
-      @click="setLocale(l.code)">
+      @click="setLocale(l.code, persist)">
       {{ l.short }}
     </button>
   </div>
