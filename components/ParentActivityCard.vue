@@ -6,6 +6,10 @@ const { t, dateLocale, locale } = useLang()
 // PERMATA areas carry both names; the chosen language leads.
 const areaName = (en, bm) => (locale.value === 'ms' ? bm || en : en)
 const day = (d) => new Date(d).toLocaleDateString(dateLocale.value, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' })
+// Their own child's close-ups are shown large, from the full image; group photos stay small thumbnails.
+const closeups = computed(() => props.a.photos.filter((p) => p.closeup))
+const group = computed(() => props.a.photos.filter((p) => !p.closeup))
+const show = (p) => emit('open', { file_id: p.file_id, title: props.a.title, closeup: p.closeup, date: props.a.date })
 </script>
 
 <template>
@@ -24,11 +28,16 @@ const day = (d) => new Date(d).toLocaleDateString(dateLocale.value, { weekday: '
     <div v-if="a.domains.length" class="flex flex-wrap gap-1">
       <span v-for="dm in a.domains" :key="dm.en" class="sc-chip-neutral">{{ areaName(dm.en, dm.bm) }}</span>
     </div>
-    <div v-if="a.photos.length" class="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
-      <button v-for="p in a.photos" :key="p.id" class="relative aspect-square rounded-lg overflow-hidden bg-sc-n100"
-              @click="emit('open', { file_id: p.file_id, title: a.title, closeup: p.closeup, date: a.date })">
+    <div v-if="closeups.length" class="grid gap-2 pt-1" :class="closeups.length > 1 ? 'grid-cols-2' : 'grid-cols-1'">
+      <button v-for="p in closeups" :key="p.id" class="relative rounded-xl overflow-hidden bg-sc-n100"
+              :class="closeups.length > 1 ? 'aspect-square' : 'aspect-[4/3]'" @click="show(p)">
+        <img :src="`/api/files/${p.file_id}`" :alt="a.title" class="w-full h-full object-cover" loading="lazy" />
+        <span class="absolute bottom-2 left-2 sc-chip-honey text-[11px]">⭐ {{ t('activities.closeup') }}</span>
+      </button>
+    </div>
+    <div v-if="group.length" class="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
+      <button v-for="p in group" :key="p.id" class="relative aspect-square rounded-lg overflow-hidden bg-sc-n100" @click="show(p)">
         <img :src="`/api/files/${p.file_id}?thumb=1`" :alt="a.title" class="w-full h-full object-cover" loading="lazy" />
-        <span v-if="p.closeup" class="absolute bottom-1 left-1 sc-chip-honey text-[10px]">⭐ {{ t('activities.closeup') }}</span>
       </button>
     </div>
   </article>

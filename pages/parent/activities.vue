@@ -59,18 +59,19 @@ const open = ref(null)    // { file_id, title, closeup, date } while a photo is 
       <section id="perkembangan" class="sc-card p-4" style="border-radius:12px">
         <h2 class="font-brand text-lg text-sc-ink mb-1">{{ t('parent.childProgress', { name: kid.nickname }) }}</h2>
         <p class="sc-hint mb-3">{{ t('ph.permataWhere', { name: kid.nickname }) }}</p>
-        <div v-if="kid.summary.length" class="space-y-2">
-          <div v-for="p in kid.summary" :key="p.code" class="flex items-center gap-3">
-            <div class="w-36 sm:w-40 shrink-0">
+        <!-- on a phone the bar takes its own line under the area and level; wider, all three share one row -->
+        <div v-if="kid.summary.length" class="space-y-3 sm:space-y-2">
+          <div v-for="p in kid.summary" :key="p.code" class="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1.5">
+            <div class="flex-1 min-w-0 sm:flex-none sm:w-40 sm:shrink-0">
               <div class="text-[13px] font-medium text-sc-n900">{{ areaName(p.domain, p.bm) }}</div>
               <div class="text-[11px] text-sc-n500">{{ areaOther(p.domain, p.bm) }}</div>
             </div>
-            <div class="flex-1 h-2.5 bg-sc-n100 rounded-full overflow-hidden">
+            <div class="order-last sm:order-none basis-full sm:basis-auto sm:flex-1 h-2.5 bg-sc-n100 rounded-full overflow-hidden">
               <div class="h-full rounded-full transition-all"
                    :class="p.score===3 ? 'bg-sc-success' : p.score===2 ? 'bg-sc-honey' : 'bg-sc-n300'"
                    :style="{ width: (p.score/3*100) + '%' }" />
             </div>
-            <span :class="levelChip[p.level]" class="w-24 justify-center shrink-0">{{ t('progress.' + p.level.toLowerCase()) }}</span>
+            <span :class="levelChip[p.level]" class="sm:w-36 justify-center shrink-0 whitespace-nowrap">{{ t('progress.' + p.level.toLowerCase()) }}</span>
           </div>
         </div>
         <p v-else class="text-sc-n500 text-[13px]">{{ t('ph.noObservations') }}</p>
@@ -94,8 +95,8 @@ const open = ref(null)    // { file_id, title, closeup, date } while a photo is 
     </template>
 
     <div v-if="open" class="fixed inset-0 bg-black/80 grid place-items-center p-4 z-50" @click="open = null">
-      <div class="max-w-lg w-full">
-        <img :src="`/api/files/${open.file_id}`" :alt="open.title" class="w-full rounded-xl" />
+      <div class="w-full" :class="open.closeup ? 'max-w-3xl' : 'max-w-lg'">
+        <img :src="`/api/files/${open.file_id}`" :alt="open.title" class="w-full max-h-[80vh] object-contain rounded-xl" />
         <div class="text-white mt-2 text-center">
           <div class="font-semibold">{{ open.title }}<span v-if="open.closeup" class="ml-2 sc-chip-honey text-[11px]">⭐ {{ t('activities.closeup') }}</span></div>
           <div class="text-[13px] opacity-80">{{ new Date(open.date).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' }) }}</div>
