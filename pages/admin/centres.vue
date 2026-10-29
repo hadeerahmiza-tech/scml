@@ -124,7 +124,7 @@ async function toggleOpen(c) {
           </div>
           <div>
             <label class="sc-label" for="bc">{{ t('centres.code') }}</label>
-            <input id="bc" v-model="f.code" class="sc-input uppercase" :disabled="codeLocked" maxlength="8"
+            <input id="bc" v-model="f.code" class="sc-input uppercase" :disabled="codeLocked" maxlength="15"
                    :title="codeLocked ? t('centres.codeLockedWhy', { code: lockedCode, n: lockedInvoices }) : ''"
                    placeholder="KPKM" />
             <p class="sc-hint mt-1">

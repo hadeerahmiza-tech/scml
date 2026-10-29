@@ -321,7 +321,7 @@ export default {
   centres: {
     title: 'Cawangan', add: 'Tambah cawangan', edit: 'Ubah cawangan',
     branchName: 'Nama cawangan', code: 'Kod',
-    codeHint: 'Dua hingga lapan huruf atau angka, contohnya KPKM. Kod ini menjadi awalan nombor invois cawangan ini.',
+    codeHint: 'Dua hingga lima belas huruf atau angka, serta ( ) * - jika perlu, contohnya KPKM. Kod ini menjadi awalan nombor invois cawangan ini.',
     codeLocked: 'dikunci',
     codeLockedWhy: '{code} sudah menjadi awalan {n} nombor invois, jadi kod ini tidak boleh ditukar. Nama cawangan masih boleh diubah.',
     address: 'Alamat', phone: 'Telefon',

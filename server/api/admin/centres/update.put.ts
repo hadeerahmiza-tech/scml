@@ -34,8 +34,8 @@ export default defineEventHandler(async (event) => {
         message: `${centre.code} already prefixes ${invoices} invoice number(s), so it cannot be changed. The branch name can be.`,
       })
     code = String(b.code).trim().toUpperCase()
-    if (!/^[A-Z0-9]{2,8}$/.test(code))
-      throw createError({ statusCode: 400, message: 'The code is 2–8 letters or digits.' })
+    if (!/^[A-Z0-9][A-Z0-9()*-]{1,14}$/.test(code))
+      throw createError({ statusCode: 400, message: 'The code is 2–15 letters, digits or ( ) * -, starting with a letter or digit.' })
     if (await prisma.centre.findUnique({ where: { code } }))
       throw createError({ statusCode: 409, message: `The code ${code} is already used by another branch.` })
   }

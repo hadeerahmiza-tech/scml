@@ -308,7 +308,7 @@ export default {
   centres: {
     title: 'Branches', add: 'Add branch', edit: 'Edit branch',
     branchName: 'Branch name', code: 'Code',
-    codeHint: 'Two to eight letters or digits, e.g. KPKM. It prefixes this branch’s invoice numbers.',
+    codeHint: 'Two to fifteen letters or digits, and ( ) * - if needed, e.g. KPKM. It prefixes this branch’s invoice numbers.',
     codeLocked: 'locked',
     codeLockedWhy: '{code} already prefixes {n} invoice number(s), so it cannot be changed. The name still can.',
     address: 'Address', phone: 'Phone',
