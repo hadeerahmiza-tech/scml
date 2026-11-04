@@ -7,6 +7,7 @@ const { data: news } = await useFetch('/api/announcements')
 const { data: menu } = await useFetch('/api/daily-menu')
 const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTERNOON_SNACK: '🍪', DINNER: '🌙' }
 const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
+const menuByBranch = computed(() => groupByBranch(menu.value))
 const c = computed(() => d.value?.counts || {})
 const stateChip = { NOT_IN:'sc-chip-neutral', NEED_TEMP:'sc-chip-warning', IN:'sc-chip-success', OUT:'sc-chip-info', ABSENT:'sc-chip-neutral' }
 const stateWord = computed(() => ({ NOT_IN: t('attendance.notIn'), NEED_TEMP: t('attendance.needTemp'), IN: t('attendance.in'), OUT: t('attendance.out'), ABSENT: t('attendance.absent') }))
@@ -48,12 +49,17 @@ const stateWord = computed(() => ({ NOT_IN: t('attendance.notIn'), NEED_TEMP: t(
 
       <section v-if="menu?.length" class="sc-card p-4">
         <h2 class="font-semibold mb-3">{{ t('dailyMenu.todayMenu') }}</h2>
-        <div class="flex gap-4 flex-wrap">
-          <div v-for="m in menu" :key="m.id" class="flex items-start gap-2">
-            <span class="text-lg">{{ menuIcon[m.meal_slot] }}</span>
-            <div>
-              <div class="text-[12px] font-medium text-sc-n500">{{ t('dailyMenu.' + menuSlotKey[m.meal_slot]) }}</div>
-              <div class="text-[13px] text-sc-n900">{{ m.description }}</div>
+        <div class="space-y-3">
+          <div v-for="g in menuByBranch" :key="g.id">
+            <div v-if="menuByBranch.length > 1" class="text-[12px] font-semibold text-sc-n700 mb-1.5">{{ g.name }}</div>
+            <div class="flex gap-4 flex-wrap">
+              <div v-for="m in g.items" :key="m.id" class="flex items-start gap-2">
+                <span class="text-lg">{{ menuIcon[m.meal_slot] }}</span>
+                <div>
+                  <div class="text-[12px] font-medium text-sc-n500">{{ t('dailyMenu.' + menuSlotKey[m.meal_slot]) }}</div>
+                  <div class="text-[13px] text-sc-n900">{{ m.description }}</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

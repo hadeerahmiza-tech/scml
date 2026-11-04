@@ -4,7 +4,6 @@ const { data: d, refresh } = await useFetch('/api/parent/dashboard')
 const { data: news } = await useFetch('/api/announcements')
 // The child's day is today's records only — yesterday's nappy changes are not news.
 const { data: care } = await useFetch('/api/parent/care', { query: { date: malaysiaToday() } })
-const { data: menu } = await useFetch('/api/daily-menu')
 const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTERNOON_SNACK: '🍪', DINNER: '🌙' }
 const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
 const careFor = (id) => (care.value || []).filter(c => c.child_id === id)
@@ -18,6 +17,10 @@ const kids = computed(() => d.value?.children || [])
 const { childId } = useBrand()
 const active = ref(Math.max(0, kids.value.findIndex((k) => k.id === childId.value)))
 watchEffect(() => { childId.value = kids.value[active.value]?.id ?? null })
+// Each branch has its own kitchen: show the menu where the chosen child is enrolled.
+const { data: menu } = await useFetch('/api/daily-menu', {
+  query: computed(() => ({ centre_id: kids.value[active.value]?.centre_id })),
+})
 const banner = computed(() => (news.value || []).find(a => a.is_banner && a.status !== 'PENDING' && a.status !== 'REJECTED'))
 
 const stateWord = computed(() => ({ NOT_IN: t('parent.notArrivedYet'), NEED_TEMP: t('attendance.in'), IN: t('parent.atCentre'), OUT: t('parent.goneHome'), ABSENT: t('attendance.absent') }))

@@ -2,7 +2,8 @@
 const { t } = useLang()
 definePageMeta({ title: 'nav.dailyMenu' })
 const { centres, multi: multiBranch } = await useCentres()
-const centreId = ref(centres.value?.length === 1 ? centres.value[0].id : '')
+// Always one branch: with none picked the list mixed every branch's menus together.
+const centreId = ref(centres.value?.[0]?.id ?? '')
 
 const date = ref(malaysiaToday())
 const { data: rows, refresh } = await useFetch('/api/admin/daily-menu', {

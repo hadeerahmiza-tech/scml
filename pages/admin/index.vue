@@ -10,6 +10,7 @@ const { data: memos } = await useFetch('/api/staff/memos', { query: { status: 'N
 const money = (n) => 'RM ' + Number(n || 0).toLocaleString(dateLocale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTERNOON_SNACK: '🍪', DINNER: '🌙' }
 const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
+const menuByBranch = computed(() => groupByBranch(menu.value))
 const h = computed(() => s.value?.headline || {})
 const banner = computed(() => (news.value || []).find(a => a.is_banner && a.status !== 'PENDING' && a.status !== 'REJECTED'))
 </script>
@@ -81,12 +82,17 @@ const banner = computed(() => (news.value || []).find(a => a.is_banner && a.stat
         <h2 class="font-semibold">{{ t('dailyMenu.todayMenu') }}</h2>
         <NuxtLink to="/admin/daily-menu" class="text-[13px] text-sc-orange-700">{{ t('common.edit') }}</NuxtLink>
       </div>
-      <div class="flex gap-4 flex-wrap">
-        <div v-for="m in menu" :key="m.id" class="flex items-start gap-2">
-          <span class="text-lg">{{ menuIcon[m.meal_slot] }}</span>
-          <div>
-            <div class="text-[12px] font-medium text-sc-n500">{{ t('dailyMenu.' + menuSlotKey[m.meal_slot]) }}</div>
-            <div class="text-[13px] text-sc-n900">{{ m.description }}</div>
+      <div class="space-y-3">
+        <div v-for="g in menuByBranch" :key="g.id">
+          <div v-if="menuByBranch.length > 1" class="text-[12px] font-semibold text-sc-n700 mb-1.5">{{ g.name }}</div>
+          <div class="flex gap-4 flex-wrap">
+            <div v-for="m in g.items" :key="m.id" class="flex items-start gap-2">
+              <span class="text-lg">{{ menuIcon[m.meal_slot] }}</span>
+              <div>
+                <div class="text-[12px] font-medium text-sc-n500">{{ t('dailyMenu.' + menuSlotKey[m.meal_slot]) }}</div>
+                <div class="text-[13px] text-sc-n900">{{ m.description }}</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

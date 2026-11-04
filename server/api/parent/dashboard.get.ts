@@ -39,6 +39,7 @@ export default defineEventHandler(async (event) => {
       else if (a?.check_in_at) state = a.temperatures.length ? 'IN' : 'NEED_TEMP'
       return {
         id: k.id, name: k.full_name, nickname: k.nickname || k.full_name, student_id: k.student_id,
+        centre_id: k.centre_id,
         classroom: k.classroom?.name ?? null, program: k.program,
         photo_file_id: k.photo_file_id,
         allergies: k.allergies,
