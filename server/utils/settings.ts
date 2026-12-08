@@ -1,5 +1,8 @@
 import { prisma } from './prisma'
 
+/** The built-in re-entry reasons, translated on screen (reentryReason.* in i18n). */
+export const BUILTIN_REENTRY_REASONS = ['CLINIC', 'LUNCH_WITH_PARENT', 'FAMILY_MATTER', 'OUTSIDE_ACTIVITY'] as const
+
 /** Defaults used when nobody has touched the setting. */
 const DEFAULTS: Record<string, any> = {
   photos_enabled: true,
@@ -7,6 +10,20 @@ const DEFAULTS: Record<string, any> = {
   attendance_mode: 'MANUAL',
   group_name: 'Taska Si Comel',
   audit_retention_days: 2555,
+  // A child who was checked out (a clinic visit, lunch with a parent) may come back the same day.
+  reentry_enabled: true,
+  // Upper-case codes are the built-in reasons, shown in the reader's language; anything else
+  // an admin adds is shown exactly as typed. "Other" (type a reason) is always offered too.
+  reentry_reasons: [...BUILTIN_REENTRY_REASONS],
+}
+
+/** Whether a checked-out child may come back today, and the reasons staff choose from. */
+export async function reentryPolicy() {
+  const s = await getSettings(['reentry_enabled', 'reentry_reasons'])
+  return {
+    enabled: s.reentry_enabled !== false,
+    reasons: (Array.isArray(s.reentry_reasons) ? s.reentry_reasons : []).map(String) as string[],
+  }
 }
 
 /**

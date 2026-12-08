@@ -21,6 +21,11 @@ const icon = { CELEBRATION: '🎉', IMPORTANT: '❗', INFO: 'ℹ' }
             <span v-if="a.classroom" class="sc-chip-honey">{{ a.classroom }}</span>
           </div>
           <p class="text-[14px] text-sc-n700 mt-1 whitespace-pre-line">{{ a.body }}</p>
+          <!-- The picture is shown here only; the Today screen shows the text -->
+          <a v-if="a.image_file_id" :href="`/api/files/${a.image_file_id}`" target="_blank" rel="noopener" class="block mt-3">
+            <img :src="`/api/files/${a.image_file_id}`" :alt="a.title" loading="lazy"
+                 class="w-full max-h-[420px] object-contain rounded-lg bg-sc-n50 border border-sc-n200" />
+          </a>
           <div class="text-[12px] text-sc-n500 mt-2">{{ new Date(a.created_at).toLocaleDateString(dateLocale, { day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Kuala_Lumpur' }) }}</div>
         </div>
       </div>

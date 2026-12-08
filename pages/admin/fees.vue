@@ -158,7 +158,7 @@ async function saveExclusions() {
     </div>
 
     <div v-if="editing" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="editing=null">
-      <div class="sc-card p-5 w-full max-w-md">
+      <div class="sc-card sc-modal p-5 w-full max-w-md">
         <h2 class="font-semibold mb-1">{{ t('feePlans.exclusionsTitle', { name: editing.name }) }}</h2>
         <p class="sc-hint mb-3">{{ t('feePlans.exclusionsHint') }}</p>
         <p v-if="editErr" class="text-[13px] text-sc-danger-700 mb-2">⚠ {{ editErr }}</p>

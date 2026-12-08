@@ -9,6 +9,13 @@ const { data: board, refresh } = await useFetch('/api/staff/board', {
   query: computed(() => ({ classroomId: room.value || undefined })),
 })
 const edit = ref(null); const newTime = ref(''); const reason = ref(''); const err = ref('')
+const { data: reentry } = await useFetch('/api/staff/reentry-policy', { default: () => ({ enabled: false, reasons: [] }) })
+const back = ref(null); const backErr = ref(''); const backOk = ref('')
+function backDone(r) {
+  backOk.value = tt('reentry.backIn', { name: back.value.nickname, reason: reentryReasonLabel(tt, r.reason, r.reason_note) })
+  back.value = null; refresh()
+  setTimeout(() => (backOk.value = ''), 4000)
+}
 
 const stateChip = { NOT_IN: 'sc-chip-neutral', NEED_TEMP: 'sc-chip-warning', IN: 'sc-chip-success', OUT: 'sc-chip-info', ABSENT: 'sc-chip-neutral' }
 const stateWord = computed(() => ({ NOT_IN: tt('attendance.notIn'), NEED_TEMP: tt('attendance.needTemp'), IN: tt('attendance.in'), OUT: tt('attendance.out'), ABSENT: tt('attendance.absent') }))
@@ -44,6 +51,8 @@ async function saveEdit() {
       </div>
     </div>
 
+    <p v-if="backOk" class="sc-card border-sc-success-700 bg-[#E8F5EF] text-sc-success-700 p-3">✓ {{ backOk }}</p>
+
     <div class="sc-card p-3">
       <label class="sc-label" for="r">{{ tt('common.classroom') }}</label>
       <select id="r" v-model="room" class="sc-input max-w-xs">
@@ -74,9 +83,16 @@ async function saveEdit() {
               <span v-if="c.temperature" :class="c.is_fever ? 'sc-chip-danger' : ''">{{ c.temperature }}°C</span>
               <span v-else class="text-sc-n500">—</span>
             </td>
-            <td class="tnum">{{ t(c.check_out_at) }}</td>
+            <td class="tnum">
+              {{ t(c.check_out_at) }}
+              <!-- went out and came back earlier today -->
+              <div v-for="(r, i) in c.reentries" :key="i" class="text-[11px] text-sc-n500 whitespace-nowrap">
+                ↩ {{ tt('reentry.wentOut', { out: t(r.left_at), back: t(r.returned_at) }) }} · {{ reentryReasonLabel(tt, r.reason, r.reason_note) }}
+              </div>
+            </td>
             <td class="text-sc-n500">{{ c.picked_up_by || '—' }}</td>
-            <td class="text-right">
+            <td class="text-right whitespace-nowrap">
+              <button v-if="c.state === 'OUT' && reentry?.enabled" class="sc-btn-ghost h-8" @click="back = c; backErr = ''">↩ {{ tt('reentry.letBackIn') }}</button>
               <button v-if="c.check_in_at" class="sc-btn-ghost h-8" @click="openEdit(c)">{{ tt('attendance.correctTime') }}</button>
             </td>
           </tr>
@@ -84,8 +100,18 @@ async function saveEdit() {
       </table>
     </div>
 
+    <div v-if="back" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="back=null">
+      <div class="sc-card sc-modal p-5 w-full max-w-md space-y-3">
+        <h2 class="font-semibold">{{ back.name }}</h2>
+        <p class="sc-hint">{{ tt(back.picked_up_by ? 'kiosk.checkedOutAtWith' : 'kiosk.checkedOutAt', { time: t(back.check_out_at), who: back.picked_up_by }) }}</p>
+        <p v-if="backErr" class="text-[13px] text-sc-danger-700">⚠ {{ backErr }}</p>
+        <ReentryForm :child="back" :reasons="reentry.reasons" @done="backDone" @error="(m) => (backErr = m)" />
+        <button class="sc-btn-secondary w-full" @click="back=null">{{ tt('common.cancel') }}</button>
+      </div>
+    </div>
+
     <div v-if="edit" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="edit=null">
-      <div class="sc-card p-5 w-full max-w-md space-y-3">
+      <div class="sc-card sc-modal p-5 w-full max-w-md space-y-3">
         <h2 class="font-semibold">{{ tt('attendance.correctTime') }} — {{ edit.name }}</h2>
         <p class="sc-hint">{{ tt('att.recordedAt', { time: t(edit.check_in_at) }) }}</p>
         <div>

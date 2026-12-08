@@ -42,6 +42,10 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
         <div>
           <div class="font-semibold text-sc-ink">{{ banner.title }}</div>
           <p class="text-[13px] text-sc-n700 mt-0.5">{{ banner.body }}</p>
+          <!-- the picture itself is on the Newsletter tab; here, the text only -->
+          <NuxtLink v-if="banner.image_file_id" to="/parent/news" class="inline-block text-[13px] text-sc-orange-700 font-medium mt-1">
+            📷 {{ t('pnews.seePicture') }} →
+          </NuxtLink>
         </div>
       </div>
     </div>
@@ -109,6 +113,14 @@ const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
               <div class="font-semibold tnum">{{ hm(k.today.check_out_at) || '—' }}</div>
             </div>
           </div>
+
+          <!-- went out during the day (a clinic visit, lunch with you) and came back -->
+          <ul v-if="k.today.reentries?.length" class="mt-2 space-y-1">
+            <li v-for="(r, j) in k.today.reentries" :key="j" class="text-[13px] text-sc-n700 bg-sc-n50 rounded-lg px-3 py-2">
+              ↩ {{ t('reentry.wentOut', { out: hm(r.left_at), back: hm(r.returned_at) }) }}
+              <span class="text-sc-n500">· {{ reentryReasonLabel(t, r.reason, r.reason_note) }}</span>
+            </li>
+          </ul>
 
           <NuxtLink :to="`/parent/notes?child=${k.id}`" class="sc-btn-secondary w-full mt-3">✉ {{ t('parent.sendNote') }} {{ k.nickname }}</NuxtLink>
         </section>

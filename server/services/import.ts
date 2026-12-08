@@ -6,6 +6,7 @@ import { EXAMPLE_MARKER } from './xlsx'
 import { ensureParentHome } from '../utils/centre'
 import { startingPassword } from '../utils/auth'
 import { nextStudentId, sameChild } from './studentId'
+import { normaliseCardUid } from '../utils/cardUid'
 import bcrypt from 'bcryptjs'
 
 /** Starting password for an account created by import — same as every other creation path.
@@ -94,6 +95,12 @@ export async function validateRows(entity: string, headers: string[], rows: { nu
 
     // ---- entity-specific rules ----
     if (entity === 'children') {
+      // Saved the way a reader sends it, so the card works the first time it is tapped.
+      if (parsed.nfc_uid) {
+        const uid = normaliseCardUid(parsed.nfc_uid)
+        if (uid) parsed.nfc_uid = uid
+        else errors.push({ column: 'nfc_card_uid', message: 'A card UID is made of the digits 0–9 and letters A–F only.' })
+      }
       const room = parsed.classroom_name ? roomByName.get(String(parsed.classroom_name).toLowerCase()) : null
       if (parsed.classroom_name && !room) {
         const near = suggest(String(parsed.classroom_name), classrooms.map(c => c.name))

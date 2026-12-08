@@ -70,7 +70,7 @@ async function reject() {
     </div>
 
     <div v-if="rejecting" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="rejecting=null">
-      <div class="sc-card p-5 w-full max-w-md space-y-3">
+      <div class="sc-card sc-modal p-5 w-full max-w-md space-y-3">
         <h2 class="font-semibold">{{ t('pay.rejectTitle') }}</h2>
         <p class="sc-hint">{{ rejecting.invoice_no }} — {{ rejecting.child }} — {{ money(rejecting.amount) }}</p>
         <div>

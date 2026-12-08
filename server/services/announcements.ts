@@ -117,6 +117,49 @@ export function approvableWhere(scope: CentreScope) {
   return { is_group_wide: false, centres: { some: {}, every: { centre_id: { in: scope.ids } } } }
 }
 
+/**
+ * The days a newsletter shows to parents. The last day is required, so old news (a family
+ * day that has been and gone) cannot stay on the parents' screens; the first day defaults
+ * to today. Both are calendar dates in Malaysia, and the last day is shown in full.
+ */
+export function runDates(startsOn: unknown, endsOn: unknown) {
+  const parse = (v: unknown, what: string) => {
+    if (v == null || v === '') return null
+    const s = String(v).slice(0, 10)
+    const d = new Date(s + 'T00:00:00Z')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(d.getTime()))
+      throw createError({ statusCode: 400, message: `${what} could not be read.` })
+    return d
+  }
+  const starts = parse(startsOn, 'The first day')
+  const ends = parse(endsOn, 'The last day')
+  if (!ends) throw createError({ statusCode: 400, message: 'Choose the last day this newsletter shows, so old news does not stay up.' })
+  if (ends < today()) throw createError({ statusCode: 400, message: 'The last day has already passed. Choose today or later.' })
+  if (starts && ends < starts) throw createError({ statusCode: 400, message: 'The last day is before the first day.' })
+  return { starts_on: starts, ends_on: ends }
+}
+
+/**
+ * The picture to attach, or null to have none. A newly chosen one must be a picture this
+ * person uploaded and not already in use elsewhere; the one a newsletter already has is
+ * kept as is (an admin editing a teacher's newsletter did not upload its picture).
+ */
+export async function attachableImage(fileId: unknown, actorId: number, current: number | null = null) {
+  if (fileId == null || fileId === '') return null
+  const id = Number(fileId)
+  if (id === current) return id
+  if (!Number.isInteger(id) || id <= 0)
+    throw createError({ statusCode: 400, message: 'That picture could not be attached. Upload it again.' })
+  const f = await prisma.fileObject.findUnique({
+    where: { id },
+    include: { announcement: true, child_photo: true, centre_logo: true, photos: true, obsPhotos: true },
+  })
+  if (!f || f.deleted_at || f.uploaded_by !== actorId || f.announcement || f.child_photo || f.centre_logo
+      || f.photos.length || f.obsPhotos.length)
+    throw createError({ statusCode: 400, message: 'That picture could not be attached. Upload it again.' })
+  return id
+}
+
 /** Branch targeting of a stored announcement, for the helpers above. */
 export function targetingOf(a: { is_group_wide: boolean; centres?: { centre_id: number }[] }) {
   return { is_group_wide: a.is_group_wide, centreIds: (a.centres ?? []).map((c) => c.centre_id) }

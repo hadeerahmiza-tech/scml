@@ -2,6 +2,7 @@
 // Its own page rather than the auth layout: the playground fills the screen behind the form.
 definePageMeta({ layout: false })
 const { login } = useAuth()
+const route = useRoute()
 const { t } = useLang()
 const { data: publicSettings } = await usePublicSettings()
 const email = ref(''); const password = ref(''); const err = ref(''); const busy = ref(false)
@@ -23,7 +24,7 @@ function fill(d, go = false) {
 }
 async function submit() {
   err.value = ''; busy.value = true
-  try { await login(email.value, password.value) }
+  try { await login(email.value, password.value, route.query.next) }
   catch (e) { err.value = e?.data?.message || t('loginPage.couldNotSignIn') }
   finally { busy.value = false }
 }

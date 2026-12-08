@@ -8,7 +8,9 @@ import { brandShades } from '~~/utils/brand'
  * drawn with pdf-lib so it runs anywhere Node does (no headless browser on Vercel).
  *
  * Everything branch-specific — logo, name, address, phone, colour — comes from the
- * branch that issued the invoice, not from whoever downloads it.
+ * branch that issued the invoice, not from whoever downloads it. An invoice is raised at
+ * the branch the child attended that month and stays there if they move, so a child at
+ * branch A in January and branch B in February gets an A receipt and a B receipt.
  */
 
 const MM = 72 / 25.4

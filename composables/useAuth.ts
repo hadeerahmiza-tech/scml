@@ -11,10 +11,11 @@ export const useAuth = () => {
     }
     return user.value
   }
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, next?: unknown) {
     const res: any = await $fetch('/api/auth/login', { method: 'POST', body: { email, password } })
     user.value = res.user
-    await navigateTo(homeFor(res.user))
+    // The route middleware still decides whether this person may open it.
+    await navigateTo(safeNext(next) || homeFor(res.user))
   }
   async function logout() {
     await $fetch('/api/auth/logout', { method: 'POST' })

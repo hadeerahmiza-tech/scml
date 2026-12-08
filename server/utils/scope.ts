@@ -66,6 +66,23 @@ export async function myClassroomIds(actor: { id: number; role: string }) {
 }
 
 /**
+ * Incidents a teacher may see: in one of their classrooms, involving one of their
+ * children, or reported by them (a playground incident can involve another class).
+ * For a `where`; an admin (null) gets no narrowing. The list and the red badge share it,
+ * so a teacher is never counted an incident they cannot open.
+ */
+export function incidentsOfRooms(mine: number[] | null, actorId: number) {
+  if (!mine) return {}
+  return {
+    OR: [
+      { classroom_id: { in: mine } },
+      { parties: { some: { child: { classroom_id: { in: mine } } } } },
+      { reported_by: actorId },
+    ],
+  }
+}
+
+/**
  * Activities that touch a teacher's classrooms: aimed at one, about a child in one, or
  * with a participant from one. For a `where`; an admin (null) gets no narrowing.
  */

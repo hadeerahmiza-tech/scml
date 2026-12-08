@@ -5,6 +5,7 @@ import { resolveScope } from '~~/server/utils/centre'
 import { record, auditWhere } from '~~/server/utils/audit'
 import { buildRoundTrip } from '~~/server/services/xlsx'
 import { getSetting } from '~~/server/utils/settings'
+import { reentryReasonText } from '~~/server/services/attendance'
 
 export default defineEventHandler(async (event) => {
   const actor = requireAdmin(event)   // exports carry family contact details, so admin only
@@ -54,7 +55,7 @@ export default defineEventHandler(async (event) => {
   } else if (report === 'attendance') {
     title = 'Attendance register'
     const atts = await prisma.attendance.findMany({
-      orderBy: [{ date: 'desc' }], include: { child: { include: { classroom: true } }, temperatures: true },
+      orderBy: [{ date: 'desc' }], include: { child: { include: { classroom: true } }, temperatures: true, reentries: { orderBy: { id: 'asc' } } },
       take: 5000,
     })
     const staff = await prisma.user.findMany({ where: { role: { in: ['ADMIN', 'TEACHER'] } } })
@@ -67,6 +68,8 @@ export default defineEventHandler(async (event) => {
       Temperature: a.temperatures[0] ? Number(a.temperatures[0].celsius) : '',
       Fever: a.temperatures.some(t => t.is_fever) ? 'YES' : '',
       'Picked up by': a.picked_up_by || '', Absent: a.absent_reason || '', Edited: a.edited ? 'YES' : '',
+      // Each time the child went out and came back that day, e.g. "12:30–14:05 Clinic appointment"
+      'Went out and returned': a.reentries.map((r) => `${time(r.left_at)}–${time(r.returned_at)} ${reentryReasonText(r.reason, r.reason_note)}`).join('; '),
     }))
   } else if (report === 'staff') {
     title = 'Staff'

@@ -238,34 +238,65 @@ model ChildGuardian {
 }
 
 model Attendance {
-  id                  Int                  @id @default(autoincrement())
-  centre_id           Int
-  child_id            Int
-  date                DateTime             @db.Date
-  check_in_at         DateTime?
-  check_in_method     CaptureMethod?
-  check_in_by         Int?
-  check_in_device     Int?
-  check_out_at        DateTime?
-  check_out_method    CaptureMethod?
-  check_out_by        Int?
-  check_out_device    Int?
-  picked_up_by        String?
+  id                   Int                  @id @default(autoincrement())
+  centre_id            Int
+  child_id             Int
+  date                 DateTime             @db.Date
+  check_in_at          DateTime?
+  check_in_method      CaptureMethod?
+  check_in_by          Int?
+  check_in_device      Int?
+  check_out_at         DateTime?
+  check_out_method     CaptureMethod?
+  check_out_by         Int?
+  check_out_device     Int?
+  picked_up_by         String?
   /// set when the child taps to go home; cleared once staff record who collected them
-  pickup_requested_at DateTime?
-  absent_reason       String?
-  was_queued          Boolean              @default(false)
-  notes               String?              @db.Text
-  edited              Boolean              @default(false)
-  created_at          DateTime             @default(now())
-  updated_at          DateTime             @updatedAt
-  child               Child                @relation(fields: [child_id], references: [id], onDelete: Cascade)
-  temperatures        TemperatureReading[]
-  centre              Centre               @relation(fields: [centre_id], references: [id])
+  pickup_requested_at  DateTime?
+  /// set when a child already checked out taps their card again; cleared when staff let them back in
+  reentry_requested_at DateTime?
+  absent_reason        String?
+  /// what staff decided after a fever reading: ALLOWED (stays, on their say-so) or SENT_HOME.
+  /// Cleared by every new fever reading, so a second fever later in the day is asked about again.
+  fever_decision       String?
+  fever_decided_by     Int?
+  fever_decided_at     DateTime?
+  was_queued           Boolean              @default(false)
+  notes                String?              @db.Text
+  edited               Boolean              @default(false)
+  created_at           DateTime             @default(now())
+  updated_at           DateTime             @updatedAt
+  child                Child                @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  temperatures         TemperatureReading[]
+  reentries            AttendanceReentry[]
+  centre               Centre               @relation(fields: [centre_id], references: [id])
 
   @@unique([child_id, date])
   @@index([date])
   @@index([centre_id])
+}
+
+/// A child who went out during the day (a clinic appointment, lunch with a parent) and came
+/// back. The check-out they came back from is kept here, and the day's Attendance row is
+/// reopened, so the child is simply "in" again until their next check-out.
+model AttendanceReentry {
+  id            Int            @id @default(autoincrement())
+  attendance_id Int
+  /// the check-out this return reopened
+  left_at       DateTime
+  left_method   CaptureMethod?
+  left_by       Int?
+  picked_up_by  String?
+  returned_at   DateTime       @default(now())
+  returned_by   Int?
+  method        CaptureMethod
+  /// one of the preset reasons in Settings (reentry_reasons), or OTHER
+  reason        String
+  /// what staff typed — required for OTHER, an optional extra for a preset
+  reason_note   String?        @db.Text
+  attendance    Attendance     @relation(fields: [attendance_id], references: [id], onDelete: Cascade)
+
+  @@index([attendance_id])
 }
 
 model TemperatureReading {
@@ -627,6 +658,9 @@ model Announcement {
   is_group_wide    Boolean              @default(false)
   starts_on        DateTime?            @db.Date
   ends_on          DateTime?            @db.Date
+  /// a picture shown with the newsletter on the parents' Newsletter tab (dashboards show text only)
+  image_file_id    Int?                 @unique
+  image            FileObject?          @relation("AnnouncementImage", fields: [image_file_id], references: [id])
   created_by       Int
   created_at       DateTime             @default(now())
   deleted_at       DateTime?
@@ -820,26 +854,28 @@ model AuthorizedPickup {
 }
 
 model FileObject {
-  id          Int                @id @default(autoincrement())
+  id           Int                @id @default(autoincrement())
   /// set when this file is a child's profile photo, for the permission check
-  child_photo Child?
+  child_photo  Child?
   /// set when this file is a branch's logo — readable by anyone signed in
-  centre_logo Centre?            @relation("CentreLogo")
-  path        String
-  thumb_path  String?
+  centre_logo  Centre?            @relation("CentreLogo")
+  /// set when this file is a newsletter's picture — readable by whoever may read the newsletter
+  announcement Announcement?      @relation("AnnouncementImage")
+  path         String
+  thumb_path   String?
   /// Vercel Blob URLs; null when the local driver is in use
-  url         String?            @db.Text
-  thumb_url   String?            @db.Text
-  mime        String
-  size        Int
-  width       Int?
-  height      Int?
-  original    String?
-  uploaded_by Int
-  created_at  DateTime           @default(now())
-  deleted_at  DateTime?
-  photos      ActivityPhoto[]
-  obsPhotos   ObservationPhoto[]
+  url          String?            @db.Text
+  thumb_url    String?            @db.Text
+  mime         String
+  size         Int
+  width        Int?
+  height       Int?
+  original     String?
+  uploaded_by  Int
+  created_at   DateTime           @default(now())
+  deleted_at   DateTime?
+  photos       ActivityPhoto[]
+  obsPhotos    ObservationPhoto[]
 }
 
 model ActivityPhoto {

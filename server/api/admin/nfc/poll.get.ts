@@ -2,8 +2,8 @@ import { requireAdmin } from '~~/server/utils/auth'
 import { getSession, pollCandidate, findCardOwner } from '~~/server/services/nfcAssign'
 
 export default defineEventHandler(async (event) => {
-  requireAdmin(event)
-  const session = await getSession()
+  const actor = requireAdmin(event)
+  const session = await getSession(actor.id)
   if (!session) return { status: 'expired' }
 
   const uid = await pollCandidate(session)

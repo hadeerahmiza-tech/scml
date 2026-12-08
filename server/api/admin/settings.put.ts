@@ -16,6 +16,20 @@ const ALLOWED: Record<string, (v: any) => any> = {
     return v
   },
   group_name: (v) => String(v || '').trim().slice(0, 120) || 'Taska Si Comel',
+  reentry_enabled: (v) => !!v,
+  reentry_reasons: (v) => {
+    if (!Array.isArray(v)) throw createError({ statusCode: 400, message: 'Re-entry reasons must be a list.' })
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const raw of v) {
+      const r = String(raw ?? '').trim().slice(0, 60)
+      // "Other" is always offered with a box to type in, so it is not a preset of its own.
+      if (!r || r.toUpperCase() === 'OTHER' || seen.has(r.toLowerCase())) continue
+      seen.add(r.toLowerCase()); out.push(r)
+    }
+    if (out.length > 12) throw createError({ statusCode: 400, message: 'Keep re-entry reasons to 12 or fewer.' })
+    return out
+  },
 }
 
 /** Group-wide policy — it applies at every branch, so a super admin sets it. */

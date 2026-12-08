@@ -3,6 +3,8 @@ import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
 import { getFile } from '~~/server/services/storage'
 import { resolveScope, isInScope } from '~~/server/utils/centre'
+import { myChildren } from '~~/server/utils/scope'
+import { parentAnnouncementWhere } from '~~/server/services/announcements'
 
 /**
  * The only way a stored file reaches a browser. The blob URL is never handed out,
@@ -18,6 +20,7 @@ export default defineEventHandler(async (event) => {
     where: { id },
     include: {
       photos: { include: { tags: true, activity: true } }, child_photo: true, centre_logo: true,
+      announcement: { include: { centres: true } },
       obsPhotos: { include: { observation: { select: { child_id: true, deleted_at: true, child: { select: { centre_id: true } } } } } },
     },
   })
@@ -26,6 +29,21 @@ export default defineEventHandler(async (event) => {
   // A branch logo is on every screen of that branch and on its receipts — nothing private.
   if (file.centre_logo) {
     // fall through to streaming it
+  } else if (file.announcement && !file.announcement.deleted_at) {
+    // A newsletter's picture: whoever may read the newsletter may see it — a parent only
+    // while it is running and aimed at one of their children; staff at a branch it reaches.
+    const a = file.announcement
+    let allowed: boolean
+    if (actor.role === 'PARENT') {
+      allowed = (await prisma.announcement.count({
+        where: { id: a.id, deleted_at: null, ...parentAnnouncementWhere((await myChildren(actor.id)) as any[]) },
+      })) > 0
+    } else {
+      const scope = await resolveScope(event)
+      allowed = scope.kind === 'all' || a.is_group_wide || a.centres.some((c) => isInScope(scope, c.centre_id))
+        || file.uploaded_by === actor.id
+    }
+    if (!allowed) throw createError({ statusCode: 404, message: 'File not found.' })
   } else if (actor.role === 'PARENT') {
     const mine = await prisma.childGuardian.findMany({ where: { user_id: actor.id }, select: { child_id: true } })
     const myIds = new Set(mine.map((m) => m.child_id))

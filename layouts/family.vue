@@ -17,11 +17,12 @@ const tabs = computed(() => [
 ])
 </script>
 <template>
-  <div data-skin="family" class="min-h-screen flex flex-col">
+  <div data-skin="family" class="min-h-screen flex flex-col overflow-x-clip">
     <header class="bg-white border-b border-sc-n200 sticky top-0 z-30">
-      <div class="max-w-3xl mx-auto px-4 h-14 flex items-center gap-3">
-        <BrandLogo class="h-8 w-auto max-w-[160px]" />
-        <div class="ml-auto flex items-center gap-2">
+      <div class="max-w-3xl mx-auto px-3 sm:px-4 h-14 flex items-center gap-2 sm:gap-3">
+        <!-- the logo gives way first, so the buttons on the right never get pushed off a small phone -->
+        <BrandLogo class="h-8 w-auto min-w-0 shrink max-w-[110px] min-[400px]:max-w-[140px] sm:max-w-[160px]" />
+        <div class="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
           <LanguageToggle />
           <NotificationBell />
           <AccountMenu />
@@ -29,7 +30,7 @@ const tabs = computed(() => [
       </div>
     </header>
 
-    <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 pb-24"><slot /></main>
+    <main class="flex-1 max-w-3xl w-full min-w-0 mx-auto px-3 sm:px-4 py-5 pb-24"><slot /></main>
 
     <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-sc-n200 z-30">
       <div class="max-w-3xl mx-auto grid grid-cols-6">

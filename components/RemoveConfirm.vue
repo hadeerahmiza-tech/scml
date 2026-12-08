@@ -82,7 +82,7 @@ async function remove() {
 
 <template>
   <div class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-[60]" @click.self="emit('close')">
-    <div class="sc-card p-5 w-full max-w-lg space-y-3">
+    <div class="sc-card sc-modal p-5 w-full max-w-lg space-y-3">
       <h2 class="text-lg font-semibold text-sc-danger-700">
         {{ entity === 'child' ? t('removal.titleChild', { name: label }) : t('removal.titleUser', { name: label }) }}
       </h2>

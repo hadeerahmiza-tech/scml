@@ -1,6 +1,6 @@
 import { readActor, isAdmin } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
-import { myClassroomIds, myChildren } from '~~/server/utils/scope'
+import { myClassroomIds, myChildren, incidentsOfRooms } from '~~/server/utils/scope'
 import { today } from '~~/server/services/attendance'
 import { resolveScope, centreWhere, announcementWhere } from '~~/server/utils/centre'
 import { approvableWhere, parentAnnouncementWhere } from '~~/server/services/announcements'
@@ -38,8 +38,8 @@ export default defineEventHandler(async (event) => {
 
   const [memos, incidents, registrations, transfers, payments, announcements, needTemp] = await Promise.all([
     prisma.parentMemo.count({ where: memoWhere }),
-    // an incident nobody has acknowledged yet
-    prisma.incident.count({ where: { deleted_at: null, parties: { some: { acknowledged_at: null } } } }),
+    // an incident nobody has acknowledged yet — for a teacher, only ones about their classes
+    prisma.incident.count({ where: { deleted_at: null, parties: { some: { acknowledged_at: null } }, ...incidentsOfRooms(mine, actor.id) } }),
     isAdmin(actor) ? prisma.child.count({ where: { status: 'PENDING', deleted_at: null } }) : 0,
     // A branch move waits on a super admin, so only theirs counts it.
     actor.role === 'SUPER_ADMIN' ? prisma.transferRequest.count({ where: { status: 'PENDING' } }) : 0,

@@ -12,8 +12,26 @@ const foundUid = ref(''); const conflictInfo = ref(null)
 const manualUid = ref(''); const err = ref('')
 let poller = null; let stopAt = 0
 
-function stopPolling() { if (poller) clearInterval(poller); poller = null }
+// A card tapped on a reader elsewhere (the ESP32, the check-in tablet) arrives by polling
+// the server. One tapped on this tablet's own reader comes straight here while waiting.
+const { listenForCards } = useCardReader()
+let stopListening = null
+
+function stopPolling() {
+  if (poller) clearInterval(poller); poller = null
+  stopListening?.(); stopListening = null
+}
 onUnmounted(stopPolling)
+
+async function offer(uid) {
+  if (state.value !== 'waiting') return
+  try {
+    const r = await $fetch('/api/admin/nfc/offer', { method: 'POST', body: { uid } })
+    if (r.status === 'found') { stopPolling(); foundUid.value = r.uid; state.value = 'found' }
+    else if (r.status === 'conflict') { stopPolling(); conflictInfo.value = r.owner; foundUid.value = r.uid; state.value = 'conflict' }
+    else if (r.status === 'expired') { stopPolling(); state.value = 'idle'; err.value = t('nfc.timedOut') }
+  } catch (e) { err.value = e?.data?.message || t('nfc.couldNotAssign') }
+}
 
 async function start() {
   err.value = ''; state.value = 'waiting'; foundUid.value = ''; conflictInfo.value = null
@@ -21,6 +39,7 @@ async function start() {
     await $fetch('/api/admin/nfc/start', { method: 'POST', body: { targetType: props.targetType, targetId: props.targetId } })
     stopAt = Date.now() + 60000
     poller = setInterval(poll, 1500)
+    stopListening = listenForCards(offer)
     poll()
   } catch (e) { err.value = e?.data?.message || t('nfc.couldNotStart'); state.value = 'idle' }
 }

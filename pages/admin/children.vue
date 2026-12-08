@@ -182,7 +182,7 @@ const sortedChildren = computed(() => {
     </div>
 
     <div v-if="showJoin" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="closeJoin">
-      <div class="sc-card p-5 w-full max-w-md space-y-3">
+      <div class="sc-card sc-modal p-5 w-full max-w-md space-y-3">
         <h2 class="font-semibold">{{ t('student.joinFromBranch') }}</h2>
         <p class="sc-hint">{{ t('student.joinHint') }}</p>
         <p v-if="joinSent" class="sc-chip-success">✓ {{ t('student.requestSentFor', { name: joinSent }) }}</p>

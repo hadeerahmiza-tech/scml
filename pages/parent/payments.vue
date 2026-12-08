@@ -8,6 +8,18 @@ const f = reactive({ amount: '', method: 'DUITNOW', reference: '', paidAt: malay
 const busy = ref(false); const err = ref(''); const ok = ref('')
 
 const methods = ['DUITNOW', 'FPX', 'EWALLET', 'CARD', 'BANK_TRANSFER']
+
+// Fees for one child, or for all of them. Only offered to a family with more than one.
+const forChild = ref('all')
+const kidsBilled = computed(() => {
+  const seen = new Map()
+  for (const r of data.value?.rows || []) if (!seen.has(r.child_id)) seen.set(r.child_id, r.child_nickname || r.child)
+  return [...seen].map(([id, name]) => ({ id, name }))
+})
+const shown = computed(() => (data.value?.rows || []).filter((r) => forChild.value === 'all' || r.child_id === forChild.value))
+const owing = computed(() => shown.value
+  .filter((r) => ['UNPAID', 'OVERDUE', 'PARTIAL'].includes(r.status))
+  .reduce((n, r) => n + (r.total - r.paid), 0))
 const statusChip = { PAID:'sc-chip-success', UNPAID:'sc-chip-warning', OVERDUE:'sc-chip-danger', PARTIAL:'sc-chip-warning', CANCELLED:'sc-chip-neutral' }
 
 function open(inv) {
@@ -38,7 +50,7 @@ async function submit() {
 
     <section class="sc-card p-4" style="border-radius:12px">
       <h2 class="font-brand text-lg text-sc-ink mb-2">{{ t('fees.howToPay') }}</h2>
-      <dl class="text-[14px] space-y-1">
+      <dl class="text-[14px] space-y-1 [&>div]:gap-3 [&_dd]:text-right [&_dd]:min-w-0 [&_dd]:break-words">
         <div class="flex justify-between"><dt class="text-sc-n500">{{ t('fees.bank') }}</dt><dd class="font-medium">{{ data?.bank?.bank_name }}</dd></div>
         <div class="flex justify-between"><dt class="text-sc-n500">{{ t('fees.accountName') }}</dt><dd class="font-medium">{{ data?.bank?.bank_holder }}</dd></div>
         <div class="flex justify-between"><dt class="text-sc-n500">{{ t('fees.accountNumber') }}</dt><dd class="font-medium tnum">{{ data?.bank?.bank_account }}</dd></div>
@@ -47,8 +59,22 @@ async function submit() {
       <p class="sc-hint mt-2">{{ t('fees.payHint') }}</p>
     </section>
 
+    <!-- Filter: all children, or one -->
+    <div v-if="kidsBilled.length > 1" class="flex flex-wrap items-center gap-2" role="group" :aria-label="t('fees.showFor')">
+      <span class="text-[13px] text-sc-n500">{{ t('fees.showFor') }}</span>
+      <button type="button" class="px-3 py-1.5 rounded-full border text-[13px]"
+              :class="forChild === 'all' ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700 font-medium' : 'bg-white border-sc-n300 text-sc-n700'"
+              :aria-pressed="forChild === 'all'" @click="forChild = 'all'">{{ t('fees.allChildren') }}</button>
+      <button v-for="k in kidsBilled" :key="k.id" type="button" class="px-3 py-1.5 rounded-full border text-[13px]"
+              :class="forChild === k.id ? 'bg-sc-orange-50 border-sc-orange text-sc-orange-700 font-medium' : 'bg-white border-sc-n300 text-sc-n700'"
+              :aria-pressed="forChild === k.id" @click="forChild = k.id">{{ k.name }}</button>
+    </div>
+    <p v-if="data?.rows?.length" class="text-[13px] text-sc-n700">
+      {{ t('fees.owingShown', { amount: money(owing) }) }}
+    </p>
+
     <section class="space-y-3">
-      <article v-for="i in data?.rows" :key="i.id" class="sc-card p-4" style="border-radius:12px">
+      <article v-for="i in shown" :key="i.id" class="sc-card p-4" style="border-radius:12px">
         <div class="flex items-start gap-2 flex-wrap">
           <div>
             <div class="font-semibold text-sc-n900">{{ i.child }}</div>
@@ -80,24 +106,25 @@ async function submit() {
         <button v-if="i.status !== 'PAID' && !i.payments.some(p => p.status==='PENDING')"
                 class="sc-btn-primary w-full mt-3" @click="open(i)">{{ t('fees.iHavePaid') }}</button>
       </article>
+      <p v-if="data?.rows?.length && !shown.length" class="sc-card p-8 text-center text-sc-n500" style="border-radius:12px">{{ t('fees.noneForChild') }}</p>
       <p v-if="!data?.rows?.length" class="sc-card p-8 text-center text-sc-n500" style="border-radius:12px">{{ t('fees.noInvoices') }}</p>
     </section>
 
     <div v-if="paying" class="fixed inset-0 bg-black/50 grid place-items-center p-4 z-50" @click.self="paying=null">
-      <div class="sc-card p-5 w-full max-w-sm space-y-3" style="border-radius:12px">
+      <div class="sc-card sc-modal p-5 w-full max-w-sm space-y-3" style="border-radius:12px">
         <h2 class="font-brand text-xl text-sc-ink">{{ t('fees.tellUs') }}</h2>
         <p class="sc-hint">{{ paying.invoice_no }} — {{ paying.child }}</p>
-        <div><label class="sc-label" for="am">{{ t('fees.amountPaid') }}</label><input id="am" v-model="f.amount" class="sc-input tnum" inputmode="decimal" /></div>
+        <div><label class="sc-label" for="am">{{ t('fees.amountPaid') }} <RequiredTag /></label><input id="am" v-model="f.amount" required class="sc-input tnum" inputmode="decimal" /></div>
         <div>
-          <label class="sc-label" for="me">{{ t('fees.howPaid') }}</label>
-          <select id="me" v-model="f.method" class="sc-input"><option v-for="m in methods" :key="m" :value="m">{{ t('payMethod.' + m) }}</option></select>
+          <label class="sc-label" for="me">{{ t('fees.howPaid') }} <RequiredTag /></label>
+          <select id="me" v-model="f.method" class="sc-input" required><option v-for="m in methods" :key="m" :value="m">{{ t('payMethod.' + m) }}</option></select>
         </div>
-        <div><label class="sc-label" for="rf">{{ t('fees.reference') }}</label><input id="rf" v-model="f.reference" class="sc-input" :placeholder="t('fees.fromBankApp')" /></div>
-        <div><label class="sc-label" for="pd">{{ t('fees.datePaid') }}</label><input id="pd" v-model="f.paidAt" type="date" class="sc-input" /></div>
+        <div><label class="sc-label" for="rf">{{ t('fees.reference') }} <RequiredTag /></label><input id="rf" v-model="f.reference" required class="sc-input" :placeholder="t('fees.fromBankApp')" /></div>
+        <div><label class="sc-label" for="pd">{{ t('fees.datePaid') }} <RequiredTag /></label><input id="pd" v-model="f.paidAt" type="date" class="sc-input" required /></div>
         <p v-if="err" class="text-[13px] text-sc-danger-700">⚠ {{ err }}</p>
         <div class="flex gap-2">
           <button class="sc-btn-secondary flex-1" @click="paying=null">{{ t('common.cancel') }}</button>
-          <button class="sc-btn-primary flex-1" :disabled="busy || !f.reference.trim()" @click="submit">{{ t('common.submit') }}</button>
+          <button class="sc-btn-primary flex-1" :disabled="busy || !f.reference.trim() || !(Number(f.amount) > 0) || !f.paidAt" @click="submit">{{ t('common.submit') }}</button>
         </div>
       </div>
     </div>

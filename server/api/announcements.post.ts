@@ -4,7 +4,7 @@ import { record } from '~~/server/utils/audit'
 import { notify, adminsFor } from '~~/server/services/notify'
 import { assertMyClassroom } from '~~/server/utils/scope'
 import { resolveScope } from '~~/server/utils/centre'
-import { resolveTargeting, audienceTargets } from '~~/server/services/announcements'
+import { resolveTargeting, audienceTargets, runDates, attachableImage } from '~~/server/services/announcements'
 
 /**
  * An admin publishes straight away. A teacher's newsletter waits for an admin —
@@ -20,6 +20,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: 'A newsletter needs a title and a message.' })
 
   if (b.classroomId) await assertMyClassroom(actor, Number(b.classroomId))
+  const dates = runDates(b.startsOn, b.endsOn)
+  const image_file_id = await attachableImage(b.imageFileId, actor.id)
 
   const scope = await resolveScope(event)
   const targeting = resolveTargeting(b, scope)
@@ -31,8 +33,7 @@ export default defineEventHandler(async (event) => {
       audience: b.audience || 'ALL', program: b.program || null,
       classroom_id: b.classroomId ? Number(b.classroomId) : null,
       tone: b.tone || 'INFO', is_banner: !!b.isBanner, pinned: !!b.pinned,
-      starts_on: b.startsOn ? new Date(b.startsOn) : null,
-      ends_on: b.endsOn ? new Date(b.endsOn) : null,
+      ...dates, image_file_id,
       created_by: actor.id,
       is_group_wide: targeting.isGroupWide,
       centres: { create: targeting.centreIds.map((centre_id) => ({ centre_id })) },

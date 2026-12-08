@@ -85,8 +85,11 @@ h1, h2, h3 { color: var(--sc-heading); font-weight: 600; }
   .sc-table tbody td { @apply px-3 border-b border-sc-n200 text-sc-n700; height: 44px; }
   .sc-table tbody tr:hover { @apply bg-sc-n50; }
 
+  /* Short labels ("In", "Paid") sit on one line on their own. Anything longer — a sentence,
+     an allergy list, a child's name — wraps inside the chip instead of spilling out of the
+     card or popup it sits in. */
   .sc-chip {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium whitespace-nowrap;
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium max-w-full break-words;
   }
   /* Status chips always carry a word, never colour alone */
   .sc-chip-success { @apply sc-chip bg-[#E8F5EF] text-sc-success-700; }
@@ -96,12 +99,36 @@ h1, h2, h3 { color: var(--sc-heading); font-weight: 600; }
   .sc-chip-neutral { @apply sc-chip bg-sc-n100 text-sc-n700; }
   .sc-chip-honey   { @apply sc-chip bg-sc-honey-100 text-sc-warning-700; }
 
+  /* A popup's box: never taller than the screen — a long one scrolls inside itself, so its
+     buttons are always reachable on a phone or a tablet turned sideways. */
+  .sc-modal {
+    @apply w-full min-w-0 max-h-[calc(100dvh_-_2rem)] overflow-y-auto overscroll-contain;
+  }
+
   /* Kindergarten accent #2: hexagon child avatars, and nowhere else */
   .sc-hex {
     clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
     @apply bg-sc-honey-100 object-cover;
   }
 }
+
+/* Phones: iOS Safari gives date/time inputs a built-in minimum width that ignores w-full,
+   so in a narrow column they spilled past the card edge. Let every field shrink to fit. */
+.sc-input { min-width: 0; max-width: 100%; }
+@supports (-webkit-touch-callout: none) { /* iOS only — desktop keeps its calendar button */
+  input[type='date'].sc-input, input[type='time'].sc-input {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+  }
+  input[type='date'].sc-input::-webkit-date-and-time-value,
+  input[type='time'].sc-input::-webkit-date-and-time-value { text-align: left; }
+}
+/* a long word or number (an account number, an email) wraps instead of widening the page */
+[data-skin='family'] main { overflow-wrap: anywhere; }
+/* A chip used as a full-width message ("Chloe tapped their card to go home…") reads as a
+   note: squarer corners, left-aligned, room for two or three lines. */
+[class*='sc-chip-'].w-full { border-radius: 8px; padding: 6px 10px; align-items: flex-start; text-align: left; }
 
 .fade-enter-active, .fade-leave-active { transition: opacity .3s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }

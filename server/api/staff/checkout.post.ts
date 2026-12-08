@@ -2,9 +2,7 @@ import { requireStaff } from '~~/server/utils/auth'
 import { handleScan, today } from '~~/server/services/attendance'
 import { record } from '~~/server/utils/audit'
 import { prisma } from '~~/server/utils/prisma'
-
-const same = (a?: string | null, b?: string | null) =>
-  !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
+import { assertMayCollect } from '~~/server/utils/collector'
 
 /**
  * Staff record who collected a child — after the child taps their card to go home, or
@@ -31,13 +29,7 @@ export default defineEventHandler(async (event) => {
   if (!att?.check_in_at || att.check_out_at)
     throw createError({ statusCode: 400, message: `${child.nickname || child.full_name} is not checked in.` })
 
-  const barred = child.guardians.find((g) => !g.can_pickup && same(g.name, who))
-    ?? child.pickups.find((p) => !p.is_active && same(p.name, who))
-  if (barred)
-    throw createError({ statusCode: 403, message: `${barred.name} is not allowed to collect ${child.nickname || child.full_name}.` })
-
-  const listed = child.guardians.some((g) => g.can_pickup && same(g.name, who))
-    || child.pickups.some((p) => p.is_active && same(p.name, who))
+  const listed = assertMayCollect(child, who)
 
   const res: any = await handleScan({ childId: child.id, method: 'MANUAL', userId: actor.id, pickedUpBy: who })
   await record(event, {

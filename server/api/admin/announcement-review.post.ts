@@ -4,6 +4,7 @@ import { record } from '~~/server/utils/audit'
 import { notify } from '~~/server/services/notify'
 import { resolveScope } from '~~/server/utils/centre'
 import { audienceTargets, canApprove, targetingOf } from '~~/server/services/announcements'
+import { today } from '~~/server/utils/time'
 
 export default defineEventHandler(async (event) => {
   const actor = requireAdmin(event)
@@ -38,6 +39,10 @@ export default defineEventHandler(async (event) => {
     })
     return { ok: true }
   }
+
+  // Publishing something already over would notify every family about old news.
+  if (!a.ends_on || a.ends_on < today())
+    throw createError({ statusCode: 400, message: 'Set a last day that has not passed before publishing.' })
 
   const edits: Record<string, any> = {}
   if (title?.trim() && title.trim() !== a.title) edits.title = title.trim()

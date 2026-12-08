@@ -312,7 +312,11 @@ async function save() {
         </div>
       </div>
 
+      <!-- Only once a class (or, for one child, the child or their class) is chosen: before that
+           it would name children from classes this activity is not about. -->
       <NoTempBanner :date="f.date" :classroom-id="f.scope === 'INDIVIDUAL' ? indivRoom : f.classroomId"
+                    :child-id="f.scope === 'INDIVIDUAL' ? f.childId : ''"
+                    :show="f.scope === 'INDIVIDUAL' ? !!(f.childId || indivRoom) : !!f.classroomId"
                     @update:ids="noTempIds = $event" />
 
       <div>

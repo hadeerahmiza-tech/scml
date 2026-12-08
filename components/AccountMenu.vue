@@ -19,11 +19,11 @@ function go(to) { open.value = false; navigateTo(to) }
         <span class="block text-[13px] font-medium text-sc-n900 max-w-[9rem] truncate">{{ user?.full_name }}</span>
         <span class="block text-[11px] text-sc-n500">{{ roleWord[user?.role] || user?.role }}</span>
       </span>
-      <span class="text-sc-n500 text-[10px]">▾</span>
+      <span class="hidden min-[400px]:inline text-sc-n500 text-[10px]">▾</span>
     </button>
 
     <div v-if="open" class="fixed inset-0 z-40" @click="open = false" />
-    <div v-if="open" role="menu" class="absolute right-0 top-11 w-60 sc-card shadow-lg z-50 overflow-hidden">
+    <div v-if="open" role="menu" class="absolute right-0 top-11 w-60 max-w-[calc(100vw-1.5rem)] sc-card shadow-lg z-50 overflow-hidden">
       <div class="px-3 py-2.5 border-b border-sc-n200">
         <div class="text-[13px] font-semibold text-sc-n900 truncate">{{ user?.full_name }}</div>
         <div class="text-[12px] text-sc-n500 truncate">{{ user?.email }}</div>

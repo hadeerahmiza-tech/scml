@@ -137,7 +137,10 @@ const t = (x) => new Date(x).toLocaleTimeString(dateLocale.value, { hour:'2-digi
         <button class="sc-btn-ghost h-8 ml-auto" @click="pickAll">{{ allPicked ? tt('care.clear') : tt('care.selectEveryone') }}</button>
       </div>
       <p class="sc-hint mb-3">{{ tt('care.anyChildHint') }}</p>
-      <NoTempBanner :date="atDay" :classroom-id="room" class="mb-3" @update:ids="noTempIds = $event" />
+      <!-- Only for the children picked, or the class chosen — not every class before one is chosen -->
+      <NoTempBanner :date="atDay" :classroom-id="room" class="mb-3"
+                    :child-ids="picked.length ? picked : null" :show="!!room || picked.length > 0"
+                    @update:ids="noTempIds = $event" />
       <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill,minmax(150px,1fr))">
         <button v-for="c in pool" :key="c.id" class="border rounded-md p-2 text-left transition-colors"
           :class="picked.includes(c.id) ? 'border-sc-orange bg-sc-orange-50' : 'border-sc-n200'"

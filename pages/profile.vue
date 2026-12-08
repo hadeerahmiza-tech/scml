@@ -67,8 +67,8 @@ async function save() {
     <section class="sc-card p-5 space-y-3">
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="fn">{{ t('cp.fullName') }}</label>
-          <input id="fn" v-model="f.full_name" class="sc-input" />
+          <label class="sc-label" for="fn">{{ t('cp.fullName') }} <RequiredTag /></label>
+          <input id="fn" v-model="f.full_name" class="sc-input" required />
         </div>
         <div>
           <label class="sc-label" for="ph">{{ t('common.phone') }}</label>
@@ -204,14 +204,14 @@ async function save() {
       <p v-if="moveErr" class="text-[13px] text-sc-danger-700">⚠ {{ moveErr }}</p>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="sc-label" for="mv-to">{{ t('parentBranch.moveTo') }}</label>
+          <label class="sc-label" for="mv-to">{{ t('parentBranch.moveTo') }} <RequiredTag /></label>
           <select id="mv-to" v-model="moveTo" class="sc-input">
             <option value="" disabled>{{ t('centres.chooseBranch') }}</option>
             <option v-for="c in (openBranches || []).filter((c) => c.id !== branch?.home?.id)" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </div>
         <div>
-          <label class="sc-label" for="mv-why">{{ t('parentBranch.why') }}</label>
+          <label class="sc-label" for="mv-why">{{ t('parentBranch.why') }} <RequiredTag /></label>
           <input id="mv-why" v-model="moveWhy" class="sc-input" :placeholder="t('parentBranch.whyPlaceholder')" />
         </div>
       </div>

@@ -2,7 +2,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const open = ['/login']
   const { user, fetchMe } = useAuth()
   if (!user.value) await fetchMe()
-  if (!user.value && !open.includes(to.path)) return navigateTo('/login')
+  // Remember where they were going, so the kiosk tablet comes back to Check-in.
+  if (!user.value && !open.includes(to.path))
+    return navigateTo(to.path === '/' ? '/login' : { path: '/login', query: { next: to.fullPath } })
   if (!user.value) return
 
   // Nobody gets past a starting password.

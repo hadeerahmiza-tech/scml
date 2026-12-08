@@ -5,6 +5,7 @@ import { record } from '~~/server/utils/audit'
 import { allCentres } from '~~/server/utils/prisma.unscoped'
 import { resolveScope, isInScope, ensureParentHome } from '~~/server/utils/centre'
 import { nextStudentId, sameChild } from '~~/server/services/studentId'
+import { normaliseCardUid } from '~~/server/utils/cardUid'
 
 /** Manual entry — the same records the importer produces, one at a time. */
 export default defineEventHandler(async (event) => {
@@ -15,7 +16,9 @@ export default defineEventHandler(async (event) => {
   need('gender', 'Gender'); need('classroom_id', 'Classroom')
   const motherFilled = b.mother_name?.trim() && b.mother_phone?.trim()
   const fatherFilled = b.father_name?.trim() && b.father_phone?.trim()
-  if (!motherFilled && !fatherFilled) throw createError({ statusCode: 400, message: "Give at least the mother's or father's name and phone." })
+  const guardianFilled = b.guardian_name?.trim() && b.guardian_phone?.trim()
+  if (!motherFilled && !fatherFilled && !guardianFilled)
+    throw createError({ statusCode: 400, message: 'Give the name and phone of at least one parent or guardian.' })
 
   const dob = new Date(b.dob)
   if (Number.isNaN(dob.getTime())) throw createError({ statusCode: 400, message: 'Enter a valid date of birth.' })
@@ -52,6 +55,11 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  if (b.nfc_uid != null && String(b.nfc_uid).trim()) {
+    const uid = normaliseCardUid(b.nfc_uid)
+    if (!uid) throw createError({ statusCode: 400, message: 'A card UID is made of the digits 0–9 and letters A–F only.' })
+    b.nfc_uid = uid
+  } else b.nfc_uid = null
   if (b.nfc_uid) {
     const c = await anyBranch.child.findUnique({
       where: { nfc_uid: b.nfc_uid },
@@ -83,12 +91,15 @@ export default defineEventHandler(async (event) => {
     },
   })
 
-  // Mother and/or father, each optionally with their own parent login; whichever was
-  // chosen as the primary contact gets is_primary/is_billing.
-  const primary = b.primary_parent === 'FATHER' ? 'FATHER' : 'MOTHER'
+  // Mother, father and/or another guardian (a grandparent, say), each optionally with their
+  // own parent login; whichever was chosen as the primary contact gets is_primary/is_billing.
+  const filled = [motherFilled && 'MOTHER', fatherFilled && 'FATHER', guardianFilled && 'GUARDIAN'].filter(Boolean)
+  const primary = filled.includes(b.primary_parent) ? b.primary_parent : filled[0]
+  const guardianRel = ['GUARDIAN', 'GRANDPARENT', 'OTHER'].includes(b.guardian_relationship) ? b.guardian_relationship : 'GUARDIAN'
   const parents = [
-    { role: 'MOTHER' as const, name: b.mother_name, phone: b.mother_phone, email: b.mother_email },
-    { role: 'FATHER' as const, name: b.father_name, phone: b.father_phone, email: b.father_email },
+    { slot: 'MOTHER', role: 'MOTHER', name: b.mother_name, phone: b.mother_phone, email: b.mother_email },
+    { slot: 'FATHER', role: 'FATHER', name: b.father_name, phone: b.father_phone, email: b.father_email },
+    { slot: 'GUARDIAN', role: guardianRel, name: b.guardian_name, phone: b.guardian_phone, email: b.guardian_email },
   ]
   for (const p of parents) {
     if (!p.name?.trim() || !p.phone?.trim()) continue
@@ -106,7 +117,7 @@ export default defineEventHandler(async (event) => {
       userId = u.id
       await ensureParentHome(u.id, child.centre_id)
     }
-    const isPrimary = p.role === primary
+    const isPrimary = p.slot === primary
     await prisma.childGuardian.create({
       data: {
         child_id: child.id, user_id: userId, name: p.name,

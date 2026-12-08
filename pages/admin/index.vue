@@ -12,7 +12,8 @@ const menuIcon = { BREAKFAST: '☀', MORNING_SNACK: '🍌', LUNCH: '🍚', AFTER
 const menuSlotKey = { BREAKFAST: 'breakfast', MORNING_SNACK: 'morningSnack', LUNCH: 'lunch', AFTERNOON_SNACK: 'afternoonSnack', DINNER: 'dinner' }
 const menuByBranch = computed(() => groupByBranch(menu.value))
 const h = computed(() => s.value?.headline || {})
-const banner = computed(() => (news.value || []).find(a => a.is_banner && a.status !== 'PENDING' && a.status !== 'REJECTED'))
+// Only one parents can see right now — not one that has ended or has not started yet.
+const banner = computed(() => (news.value || []).find(a => a.is_banner && a.status === 'PUBLISHED' && !a.expired && !a.scheduled))
 </script>
 
 <template>

@@ -1,7 +1,7 @@
 import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record } from '~~/server/utils/audit'
-import { notify, parentsForChild } from '~~/server/services/notify'
+import { notify, parentsForChild, adminsFor } from '~~/server/services/notify'
 import { assertNoHiddenNames } from '~~/server/services/incidentPrivacy'
 
 /**
@@ -49,13 +49,35 @@ export default defineEventHandler(async (event) => {
     include: { parties: { include: { child: true } } },
   })
 
+  // Families: each hears about their own child only.
+  const parentIds = new Set<number>()
   for (const p of incident.parties) {
-    await notify(await parentsForChild(p.child_id), {
+    const parents = await parentsForChild(p.child_id)
+    parents.forEach((id) => parentIds.add(id))
+    await notify(parents, {
       title: `Incident report — ${p.child.nickname || p.child.full_name}`,
       body: `${incident.type.toLowerCase()} · ${incident.severity.toLowerCase()}. Please open the app for details.`,
       link: '/parent/incidents', kind: 'URGENT', entity: 'Incident', entityId: incident.id, i18n_key: 'incidents.reportTitle'
     })
   }
+  // Staff: the branch's admins and the teachers of the involved children's classes — no
+  // other teacher. Not the person who wrote the report, and not anyone already told above
+  // as a parent of one of the children.
+  const rooms = [...new Set(incident.parties.map((p) => p.child.classroom_id).filter(Boolean))] as number[]
+  const classTeachers = rooms.length
+    ? (await prisma.classTeacher.findMany({ where: { classroom_id: { in: rooms } }, select: { user_id: true } })).map((t) => t.user_id)
+    : []
+  const staffIds = [...new Set([...(await adminsFor(incident.centre_id)), ...classTeachers])]
+    .filter((id) => id !== actor.id && !parentIds.has(id))
+  if (staffIds.length) {
+    const names = incident.parties.map((p) => p.child.nickname || p.child.full_name).join(', ')
+    await notify(staffIds, {
+      title: `Incident — ${names}`,
+      body: `${incident.type.toLowerCase()} · ${incident.severity.toLowerCase()}. Reported by ${actor.full_name}.`,
+      link: '/staff/incidents', kind: 'URGENT', entity: 'Incident', entityId: incident.id,
+    })
+  }
+
   await record(event, {
     action: 'INCIDENT_CREATED', severity: 'WARNING', entity: 'Incident', entityId: incident.id,
     entityLabel: incident.parties.map((p) => p.child.full_name).join(', '),

@@ -15,6 +15,10 @@ export default defineEventHandler(async (event) => {
   const b = await readBody(event)
   const need = (k: string, label: string) => { if (!b[k]) throw createError({ statusCode: 400, message: `${label} is required.` }) }
   need('full_name', 'Your child’s full name'); need('dob', 'Date of birth'); need('gender', 'Gender')
+  // Every child needs at least one parent or guardian on file — the person registering.
+  if (!['MOTHER', 'FATHER', 'GRANDPARENT', 'GUARDIAN', 'OTHER'].includes(b.relationship))
+    throw createError({ statusCode: 400, message: 'Say how you are related to your child.' })
+  if (!String(b.phone || '').trim()) throw createError({ statusCode: 400, message: 'Your phone number is required.' })
 
   const anyBranch = allCentres('the registering family may have no branch yet')
   const dob = new Date(b.dob)
@@ -66,7 +70,7 @@ export default defineEventHandler(async (event) => {
   await prisma.childGuardian.create({
     data: {
       child_id: child.id, user_id: actor.id, name: actor.full_name,
-      relationship: b.relationship || 'GUARDIAN', phone: b.phone || '',
+      relationship: b.relationship, phone: String(b.phone).trim(),
       email: actor.email, is_primary: true, is_billing: true,
     },
   })

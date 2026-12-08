@@ -22,6 +22,7 @@ export default defineEventHandler(async (event) => {
     bank: centreIds.length === 1 ? banks.get(centreIds[0]) : {},
     rows: invoices.map((i) => ({
       id: i.id, invoice_no: i.invoice_no, child: i.child.full_name, child_id: i.child_id,
+      child_nickname: i.child.nickname || i.child.full_name.split(' ')[0],
       bank: banks.get(i.centre_id) ?? {},
       period: `${String(i.period_month).padStart(2, '0')}/${i.period_year}`,
       due_on: i.due_on, total: Number(i.total), paid: Number(i.paid_amount), status: i.status,

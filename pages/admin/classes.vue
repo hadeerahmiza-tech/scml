@@ -48,7 +48,7 @@ async function removeRoom(r) {
       </div>
     </div>
     <div v-if="showAdd" class="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" @click.self="showAdd=false">
-      <div class="sc-card p-6 w-full max-w-lg space-y-3">
+      <div class="sc-card sc-modal p-6 w-full max-w-lg space-y-3">
         <h2 class="text-lg font-semibold">{{ editingId ? t('classes.editClassroom') : t('classes.addClassroom') }}</h2>
         <p v-if="err" class="text-[13px] text-sc-danger-700">⚠ {{ err }}</p>
         <div class="grid sm:grid-cols-2 gap-3">

@@ -29,5 +29,6 @@ useHead(() => ({
       <NuxtPage />
     </NuxtLayout>
     <LanguagePicker v-if="askLanguage" @done="chosen" />
+    <CardReaderNotice />
   </div>
 </template>

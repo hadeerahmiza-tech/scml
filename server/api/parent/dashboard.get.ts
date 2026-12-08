@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const date = today()
 
   const [atts, acts, memos, invoices] = await Promise.all([
-    prisma.attendance.findMany({ where: { child_id: { in: ids }, date }, include: { temperatures: { orderBy: { id: 'desc' } } } }),
+    prisma.attendance.findMany({ where: { child_id: { in: ids }, date }, include: { temperatures: { orderBy: { id: 'desc' } }, reentries: { orderBy: { id: 'asc' } } } }),
     prisma.activity.findMany({
       where: { deleted_at: null, participants: { some: { child_id: { in: ids } } } },
       orderBy: [{ date: 'desc' }, { id: 'desc' }], take: 30,
@@ -47,6 +47,8 @@ export default defineEventHandler(async (event) => {
           state, check_in_at: a?.check_in_at ?? null, check_out_at: a?.check_out_at ?? null,
           temperature: temp ? Number(temp.celsius) : null, is_fever: temp?.is_fever ?? false,
           absent_reason: a?.absent_reason ?? null,
+          // went out during the day (a clinic visit, lunch with you) and came back
+          reentries: (a?.reentries ?? []).map((r) => ({ left_at: r.left_at, returned_at: r.returned_at, reason: r.reason, reason_note: r.reason_note })),
         },
         // The latest two; the full log is on the Activities tab.
         activities: acts

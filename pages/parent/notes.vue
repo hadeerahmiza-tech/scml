@@ -54,14 +54,14 @@ const statusWord = computed(() => ({ NEW: t('notes.sent'), ACKNOWLEDGED: t('note
 
     <section class="sc-card p-4 space-y-3" style="border-radius:12px">
       <div v-if="kids.length > 1">
-        <label class="sc-label" for="kid">{{ t('notes.whichChild') }}</label>
-        <select id="kid" v-model="f.childId" class="sc-input">
+        <label class="sc-label" for="kid">{{ t('notes.whichChild') }} <RequiredTag /></label>
+        <select id="kid" v-model="f.childId" class="sc-input" required>
           <option v-for="k in kids" :key="k.id" :value="k.id">{{ k.nickname }} — {{ k.classroom }}</option>
         </select>
       </div>
 
       <div>
-        <span class="sc-label">{{ t('notes.whatAbout') }}</span>
+        <span class="sc-label">{{ t('notes.whatAbout') }} <RequiredTag /></span>
         <div class="flex flex-wrap gap-2">
           <button v-for="t in types" :key="t.v" type="button"
             class="px-3 py-1.5 rounded-full text-[13px] border"
@@ -71,8 +71,8 @@ const statusWord = computed(() => ({ NEW: t('notes.sent'), ACKNOWLEDGED: t('note
         <p v-if="hint" class="sc-hint mt-1.5">{{ hint }}</p>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="sc-label" for="fd">{{ t('notes.forDay') }}</label><input id="fd" v-model="f.forDate" type="date" class="sc-input" /></div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="sc-label" for="fd">{{ t('notes.forDay') }} <RequiredTag /></label><input id="fd" v-model="f.forDate" type="date" class="sc-input" required /></div>
         <div v-if="f.type==='EARLY_PICKUP'">
           <label class="sc-label" for="pt">{{ t('notes.pickupTime') }}</label>
           <input id="pt" v-model="f.pickupTime" type="time" class="sc-input tnum" />
@@ -84,12 +84,13 @@ const statusWord = computed(() => ({ NEW: t('notes.sent'), ACKNOWLEDGED: t('note
       </div>
 
       <div>
-        <label class="sc-label" for="bd">{{ t('notes.yourNote') }}</label>
-        <textarea id="bd" v-model="f.body" rows="3" class="sc-input h-auto py-2"
+        <label class="sc-label" for="bd">{{ t('notes.yourNote') }} <RequiredTag /></label>
+        <textarea id="bd" v-model="f.body" required rows="3" class="sc-input h-auto py-2"
                   :placeholder="t('pnotes.notePlaceholder')" />
       </div>
 
-      <button class="sc-btn-primary w-full" :disabled="busy || !f.body.trim() || !f.childId" @click="send">
+      <p v-if="!f.body.trim() || !f.childId || !f.forDate" class="sc-hint text-center">{{ t('common.fillRequired') }}</p>
+      <button class="sc-btn-primary w-full" :disabled="busy || !f.body.trim() || !f.childId || !f.forDate" @click="send">
         {{ busy ? t('common.sending') : t('notes.sendToTeacher') }}
       </button>
     </section>

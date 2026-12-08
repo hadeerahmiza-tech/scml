@@ -27,7 +27,7 @@ if (import.meta.client) { const t = setInterval(() => { if (document.visibilityS
       </span>
     </button>
     <div v-if="open" class="fixed inset-0 z-40" @click="open = false" />
-    <div v-if="open" class="absolute right-0 top-11 w-80 sc-card shadow-lg z-50 max-h-[26rem] overflow-y-auto">
+    <div v-if="open" class="fixed inset-x-3 top-14 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80 sc-card shadow-lg z-50 max-h-[min(26rem,calc(100vh_-_8rem))] overflow-y-auto">
       <header class="px-3 py-2 border-b border-sc-n200 flex items-center justify-between sticky top-0 bg-white">
         <span class="font-semibold text-sm">{{ tt('bell.title') }}</span>
         <button v-if="data?.unread" class="text-[12px] text-sc-orange-700" @click="markAll">{{ tt('bell.markAll') }}</button>
