@@ -1,6 +1,6 @@
 import { prisma } from '../utils/prisma'
 import { today } from '../utils/time'
-import { notify, parentsForChild } from './notify'
+import { notify, parentsForChild, adminsFor } from './notify'
 import { reentryPolicy } from '../utils/settings'
 import { allCentres } from '../utils/prisma.unscoped'
 // Imported explicitly: Nitro auto-imports server/utils only, not the app-side utils/ dir.
@@ -240,6 +240,22 @@ async function notifyReturn(childId: number, childName: string, reasonText: stri
   })
 }
 
+/**
+ * Whether a typed body temperature can be saved, and whether it is out of the normal range.
+ *
+ * 34.0–42.0 °C is normal. Outside it, staff are warned to check again and call the
+ * supervisor; if they still save it (`allowOutOfRange`), it is kept and marked. Below 30
+ * or above 45 is not a body temperature at all (365 for 36.5) and is never saved.
+ */
+export function checkCelsius(celsius: number, allowOutOfRange = false): boolean {
+  if (!(celsius >= 30 && celsius <= 45))
+    throw createError({ statusCode: 400, message: 'That is not a body temperature. Enter a reading between 30.0 and 45.0 °C.' })
+  const outOfRange = celsius < 34 || celsius > 42
+  if (outOfRange && !allowOutOfRange)
+    throw createError({ statusCode: 400, message: 'Temperature must be between 34.0 and 42.0 °C.' })
+  return outOfRange
+}
+
 export async function recordTemperature(opts: {
   attendanceId?: number
   uid?: string
@@ -248,6 +264,8 @@ export async function recordTemperature(opts: {
   context?: string
   userId?: number | null
   deviceId?: number | null
+  /** staff saw the out-of-range warning and saved it anyway */
+  allowOutOfRange?: boolean
 }) {
   let attId = opts.attendanceId
   if (!attId && opts.uid) {
@@ -259,18 +277,29 @@ export async function recordTemperature(opts: {
     attId = att.id
   }
   if (!attId) throw createError({ statusCode: 400, message: 'No check-in to attach this temperature to.' })
-  if (!(opts.celsius >= 34 && opts.celsius <= 42))
-    throw createError({ statusCode: 400, message: 'Temperature must be between 34.0 and 42.0 °C.' })
+  const out_of_range = checkCelsius(opts.celsius, !!opts.allowOutOfRange)
 
   const threshold = await feverThreshold()
   const is_fever = opts.celsius >= threshold
   const reading = await prisma.temperatureReading.create({
     data: {
       attendance_id: attId, celsius: opts.celsius, method: opts.method,
-      context: opts.context || 'CHECK_IN', is_fever,
+      context: opts.context || 'CHECK_IN', is_fever, out_of_range,
       taken_by: opts.userId ?? null, device_id: opts.deviceId ?? null,
     },
   })
+  // Saved after the warning: the branch's admins hear of it at once, like a fever.
+  if (out_of_range) {
+    const att = await prisma.attendance.findUnique({ where: { id: attId }, include: { child: true } })
+    if (att) {
+      const high = opts.celsius > 42
+      await notify(await adminsFor([att.centre_id]), {
+        title: `Temperature too ${high ? 'high' : 'low'} — ${att.child.full_name}`,
+        body: `${opts.celsius.toFixed(1)} °C recorded, outside 34.0–42.0 °C. Check the temperature again.`,
+        kind: 'URGENT', entity: 'TemperatureReading', entityId: reading.id,
+      })
+    }
+  }
   // A new fever is a new question: whatever staff decided about an earlier one (stay, or
   // go home) does not answer it. The kiosk asks again until someone decides.
   if (is_fever) {
@@ -284,7 +313,7 @@ export async function recordTemperature(opts: {
   // warning, only alongside a normal reading. On their birthday it is that, and only that.
   let greeting: string | undefined
   let birthday = false
-  if (!is_fever) {
+  if (!is_fever && !out_of_range) {
     const att = await prisma.attendance.findUnique({ where: { id: attId }, include: { child: true } })
     if (att) {
       birthday = isBirthday(att.child.dob, att.date)
@@ -297,7 +326,7 @@ export async function recordTemperature(opts: {
   }
 
   return {
-    result: 'CHECK_IN_COMPLETE' as ScanResult, attendance_id: attId, is_fever, celsius: opts.celsius,
+    result: 'CHECK_IN_COMPLETE' as ScanResult, attendance_id: attId, is_fever, out_of_range, celsius: opts.celsius,
     display: is_fever ? `FEVER ${opts.celsius}C` : `OK ${opts.celsius}C`,
     led: is_fever ? 'RED' : 'GREEN', reading_id: reading.id, greeting, birthday,
   }
@@ -378,6 +407,7 @@ export async function board(classroomIds?: number | number[]) {
         reason: r.reason, reason_note: r.reason_note,
       })),
       temperature: temp ? Number(temp.celsius) : null, is_fever: temp?.is_fever ?? false,
+      temp_out_of_range: temp?.out_of_range ?? false,
       // ALLOWED / SENT_HOME once staff have answered the fever pop-up; null while it waits.
       fever_decision: a?.fever_decision ?? null,
     }

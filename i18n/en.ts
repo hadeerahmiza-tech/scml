@@ -103,7 +103,7 @@ export default {
     aboveThreshold: 'Temperature {c}°C — above the fever threshold.',
     temperatureIs: 'Temperature: {c}°C',
     tempRequired: 'Required to complete a check-in.',
-    tempRange: 'Enter a reading between 34.0 and 42.0 °C.',
+    tempRange: 'That is not a body temperature. Enter a reading between 30.0 and 45.0 °C, like 36.6.',
     absentSick: 'Absent — sick',
     leave: 'Leave',
     saveTemp: 'Save temperature',
@@ -1352,6 +1352,14 @@ export default {
     reasonPlaceholder: 'e.g. Mother confirmed arrival was 7:50',
   },
 
+  tempCheck: {
+    tooHigh: 'Temperature too high: {c} °C', tooLow: 'Temperature too low: {c} °C',
+    body: 'Check the temperature again, and call the supervisor.',
+    checkAgain: 'Check again', saveAnyway: 'Save anyway',
+    saveAnywayHint: '“Save anyway” keeps this reading, marked as outside the normal range (34.0–42.0 °C), and tells the admins at once.',
+    savedFlagged: '{c} °C saved and marked as out of range. The admins have been told. Call the supervisor.',
+    outOfRange: 'Outside the normal range (34.0–42.0 °C)',
+  },
   loginPage: {
     tapCard: 'Teachers: tap your staff card to open Check-in.',
     couldNotSignIn: 'Could not sign in.',

@@ -22,8 +22,10 @@ const tempNeeded = computed(() => !!props.child.is_fever)
 const ready = computed(() => !!reason.value && (reason.value !== 'OTHER' || note.value.trim().length >= 3)
   && !tempWrong(temp.value) && (!tempNeeded.value || !!String(temp.value).trim()))
 
+const { confirmTemp } = useTempCheck()
 async function submit() {
   if (!ready.value) return
+  if (temp.value && !(await confirmTemp(temp.value))) { temp.value = ''; return }
   busy.value = true
   try {
     const r = await $fetch('/api/staff/reenter', {
@@ -31,6 +33,7 @@ async function submit() {
       body: {
         childId: props.child.id, reason: reason.value,
         note: reason.value === 'OTHER' ? note.value : null, celsius: temp.value || null,
+        outOfRangeOk: tempOutOfRange(temp.value),
       },
     })
     emit('done', r)

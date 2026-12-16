@@ -113,7 +113,9 @@ const initials = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map((w) 
           <span class="mt-0.5 font-semibold truncate max-w-full"
                 :style="{ fontSize: px(13, 11) }">{{ p.child.nickname }}</span>
           <span v-if="p.child.temperature" class="tnum"
-                :style="{ fontSize: px(12, 10) }">{{ p.child.temperature }}°</span>
+                :class="p.child.temp_out_of_range && 'font-bold text-sc-danger-700'"
+                :title="p.child.temp_out_of_range ? tt('tempCheck.outOfRange') : undefined"
+                :style="{ fontSize: px(12, 10) }">{{ p.child.temp_out_of_range ? '⚠ ' : '' }}{{ p.child.temperature }}°</span>
           <span v-if="p.child.allergies" class="truncate max-w-full text-sc-danger-700"
                 :style="{ fontSize: px(11, 9) }"
                 :title="p.child.allergies">⚠ {{ p.child.allergies }}</span>

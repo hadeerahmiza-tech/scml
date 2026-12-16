@@ -114,7 +114,7 @@ export default {
     aboveThreshold: 'Suhu {c}°C — melebihi had demam.',
     temperatureIs: 'Suhu: {c}°C',
     tempRequired: 'Diperlukan untuk melengkapkan daftar masuk.',
-    tempRange: 'Masukkan bacaan antara 34.0 dan 42.0 °C.',
+    tempRange: 'Itu bukan suhu badan. Masukkan bacaan antara 30.0 dan 45.0 °C, contohnya 36.6.',
     absentSick: 'Tidak hadir — sakit',
     leave: 'Cuti',
     saveTemp: 'Simpan suhu',
@@ -1365,6 +1365,14 @@ export default {
     reasonPlaceholder: 'cth. Ibu mengesahkan tiba pada 7:50',
   },
 
+  tempCheck: {
+    tooHigh: 'Suhu terlalu tinggi: {c} °C', tooLow: 'Suhu terlalu rendah: {c} °C',
+    body: 'Periksa suhu sekali lagi, dan panggil penyelia.',
+    checkAgain: 'Periksa semula', saveAnyway: 'Simpan juga',
+    saveAnywayHint: '“Simpan juga” menyimpan bacaan ini, ditanda di luar julat biasa (34.0–42.0 °C), dan memaklumkan admin dengan segera.',
+    savedFlagged: '{c} °C disimpan dan ditanda di luar julat. Admin telah dimaklumkan. Panggil penyelia.',
+    outOfRange: 'Di luar julat biasa (34.0–42.0 °C)',
+  },
   loginPage: {
     tapCard: 'Guru: ketik kad staf anda untuk membuka Daftar Masuk.',
     couldNotSignIn: 'Tidak dapat log masuk.',

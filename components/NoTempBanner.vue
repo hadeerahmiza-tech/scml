@@ -39,11 +39,14 @@ onUnmounted(() => clearInterval(timer))
 const draft = reactive({})
 const busy = ref(null)
 const err = ref('')
+const { confirmTemp } = useTempCheck()
 async function save(r) {
+  const v = draft[r.attendance_id]
+  if (!(await confirmTemp(v))) { delete draft[r.attendance_id]; return }
   err.value = ''; busy.value = r.attendance_id
   try {
     const res = await $fetch('/api/staff/temperature', {
-      method: 'POST', body: { attendanceId: r.attendance_id, celsius: draft[r.attendance_id] },
+      method: 'POST', body: { attendanceId: r.attendance_id, celsius: v, outOfRangeOk: tempOutOfRange(v) },
     })
     delete draft[r.attendance_id]
     emit('saved', { ...res, child: { display_name: r.name } })

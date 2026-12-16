@@ -1,23 +1,23 @@
 import { requireStaff } from '~~/server/utils/auth'
-import { handleScan, recordTemperature } from '~~/server/services/attendance'
+import { handleScan, recordTemperature, checkCelsius } from '~~/server/services/attendance'
 import { record } from '~~/server/utils/audit'
 import { prisma } from '~~/server/utils/prisma'
 
 /** Path B — manual. Always available: no device, no simulator flag, no admin role needed. */
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
-  const { childId, celsius } = await readBody(event)
+  const { childId, celsius, outOfRangeOk } = await readBody(event)
   if (!childId) throw createError({ statusCode: 400, message: 'Choose a child first.' })
   // Checked before the child is checked in: a mistyped reading (50 for 35.0) must stop the
   // check-in, not leave the child "in" with no temperature and an error on screen.
-  if (celsius != null && celsius !== '' && !(Number(celsius) >= 34 && Number(celsius) <= 42))
-    throw createError({ statusCode: 400, message: 'Temperature must be between 34.0 and 42.0 °C.' })
+  if (celsius != null && celsius !== '') checkCelsius(Number(celsius), !!outOfRangeOk)
 
   const res: any = await handleScan({ childId: Number(childId), method: 'MANUAL', userId: actor.id })
   let temp = null
   if (res.result === 'NEED_TEMP' && celsius != null && celsius !== '') {
     temp = await recordTemperature({
       attendanceId: res.attendance_id, celsius: Number(celsius), method: 'MANUAL', userId: actor.id,
+      allowOutOfRange: !!outOfRangeOk,
     })
   }
   const child = await prisma.child.findUnique({ where: { id: Number(childId) } })

@@ -14,7 +14,7 @@ import { resolveScope, isInScope } from '~~/server/utils/centre'
  */
 export default defineEventHandler(async (event) => {
   const actor = requireStaff(event)
-  const { checkId, celsius } = (await readBody(event).catch(() => null)) || {}
+  const { checkId, celsius, outOfRangeOk } = (await readBody(event).catch(() => null)) || {}
   const id = Number(checkId)
   const check = Number.isInteger(id) && id > 0
     ? await prisma.staffWellnessCheck.findUnique({ where: { id } })
@@ -29,5 +29,5 @@ export default defineEventHandler(async (event) => {
     if (scope.kind !== 'all' && !theirs.some((r) => isInScope(scope, r.centre_id)))
       throw createError({ statusCode: 403, message: 'That belongs to another branch.' })
   }
-  return recordStaffTemperature({ checkId: check.id, celsius: Number(celsius), method: 'MANUAL' })
+  return recordStaffTemperature({ checkId: check.id, celsius: Number(celsius), method: 'MANUAL', allowOutOfRange: !!outOfRangeOk })
 })

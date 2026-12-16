@@ -14,6 +14,10 @@ const { data: boardData, refresh, error: boardError } = await useFetch('/api/sta
 const board = ref(boardData.value || [])
 watch(boardData, (v) => { if (v) board.value = v })
 const { user, logout } = useAuth()
+// A reading outside 34.0–42.0 °C: warn, and save only if staff choose to (TempRangeWarning).
+const { confirmTemp } = useTempCheck()
+/** After an out-of-range reading was saved anyway: stays up until someone closes it. */
+function sayFlagged(r) { if (r?.out_of_range) say(tt('tempCheck.savedFlagged', { c: Number(r.celsius).toFixed(1) }), 'fever') }
 // Signed in by tapping a staff card on this tablet, not with a password: everything
 // recorded here goes under that person, and leaving Check-in signs them out.
 const cardSession = computed(() => !!user.value?.kiosk)
@@ -150,11 +154,14 @@ async function onTap(uid) {
 async function saveTapTemp() {
   const row = tapCurrent.value
   if (!row || !tempValid(tapTemp.value)) return
+  const v = tapTemp.value
+  if (!(await confirmTemp(v))) { tapTemp.value = ''; return }
   busy.value = true
   try {
     const r = row.kind === 'child'
-      ? await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: row.id, celsius: tapTemp.value } })
-      : await $fetch('/api/kiosk/staff-temperature', { method: 'POST', body: { checkId: row.id, celsius: tapTemp.value } })
+      ? await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: row.id, celsius: v, outOfRangeOk: tempOutOfRange(v) } })
+      : await $fetch('/api/kiosk/staff-temperature', { method: 'POST', body: { checkId: row.id, celsius: v, outOfRangeOk: tempOutOfRange(v) } })
+    sayFlagged(r)
     if (row.kind === 'child' && r.is_fever) openFever({ attendance_id: row.id, id: row.childId, nickname: row.name, temperature: r.celsius })
     showGreeting({ ...r, child: { display_name: row.name } })
     nextTapTemp()
@@ -391,13 +398,16 @@ const pickupResolved = computed(() =>
 )
 
 async function checkIn() {
+  const v = temp.value
+  if (v && !(await confirmTemp(v))) { temp.value = ''; return }
   busy.value = true
   try {
-    const r = await $fetch('/api/staff/checkin', { method: 'POST', body: { childId: selected.value.id, celsius: temp.value || null } })
+    const r = await $fetch('/api/staff/checkin', { method: 'POST', body: { childId: selected.value.id, celsius: v || null, outOfRangeOk: tempOutOfRange(v) } })
+    sayFlagged(r.temperature)
     if (r.temperature) showGreeting({ ...r.temperature, child: { display_name: selected.value.nickname } })
     if (r.temperature?.is_fever)
       openFever({ attendance_id: r.attendance_id, id: selected.value.id, nickname: selected.value.nickname, temperature: r.temperature.celsius })
-    else say(tt('kiosk.checkedIn', { name: selected.value.nickname }))
+    else if (!r.temperature?.out_of_range) say(tt('kiosk.checkedIn', { name: selected.value.nickname }))
     selected.value = null; await refresh()
   } catch (e) { say(e?.data?.message || tt('kiosk.couldNotCheckIn'), 'err') }
   finally { busy.value = false }
@@ -444,11 +454,14 @@ async function batchCheckIn(group) {
 async function saveQueueTemp() {
   const row = queueCurrent.value
   if (!row || !tempValid(queueTemp.value)) return
+  const v = queueTemp.value
+  if (!(await confirmTemp(v))) { queueTemp.value = ''; return }
   busy.value = true
   try {
     const r = await $fetch('/api/staff/temperature', {
-      method: 'POST', body: { attendanceId: row.attendanceId, celsius: queueTemp.value },
+      method: 'POST', body: { attendanceId: row.attendanceId, celsius: v, outOfRangeOk: tempOutOfRange(v) },
     })
+    sayFlagged(r)
     if (r.is_fever) openFever({ attendance_id: row.attendanceId, id: row.child.id, nickname: row.child.nickname, temperature: r.celsius })
     else showGreeting({ ...r, child: { display_name: row.child.nickname } })
     nextInQueue()
@@ -468,23 +481,29 @@ function closeQueue() {
 }
 
 async function addTemp() {
+  const v = temp.value
+  if (!(await confirmTemp(v))) { temp.value = ''; return }
   busy.value = true
   try {
-    const r = await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: selected.value.attendance_id, celsius: temp.value } })
+    const r = await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: selected.value.attendance_id, celsius: v, outOfRangeOk: tempOutOfRange(v) } })
     showGreeting({ ...r, child: selected.value })
     if (r.is_fever) openFever({ attendance_id: selected.value.attendance_id, id: selected.value.id, nickname: selected.value.nickname, temperature: r.celsius })
-    else say(tt('kiosk.tempRecorded', { c: r.celsius }))
+    if (r.out_of_range) sayFlagged(r)
+    else if (!r.is_fever) say(tt('kiosk.tempRecorded', { c: r.celsius }))
     selected.value = null; await refresh()
   } catch (e) { say(e?.data?.message || tt('kiosk.couldNotSave'), 'err') }
   finally { busy.value = false }
 }
 /** The reading a child left without, taken in the going-home popup; it stays open. */
 async function saveTempBeforeLeaving() {
+  const v = temp.value
+  if (!(await confirmTemp(v))) { temp.value = ''; return }
   busy.value = true
   try {
-    const r = await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: selected.value.attendance_id, celsius: temp.value } })
-    selected.value = { ...selected.value, state: 'IN', temperature: r.celsius, is_fever: r.is_fever }
-    if (r.is_fever) say(tt('kiosk.feverRecorded', { c: r.celsius }), 'fever')
+    const r = await $fetch('/api/staff/temperature', { method: 'POST', body: { attendanceId: selected.value.attendance_id, celsius: v, outOfRangeOk: tempOutOfRange(v) } })
+    selected.value = { ...selected.value, state: 'IN', temperature: r.celsius, is_fever: r.is_fever, temp_out_of_range: r.out_of_range }
+    if (r.out_of_range) sayFlagged(r)
+    else if (r.is_fever) say(tt('kiosk.feverRecorded', { c: r.celsius }), 'fever')
     temp.value = ''
   } catch (e) { say(e?.data?.message || tt('kiosk.couldNotSave'), 'err') }
   finally { busy.value = false }

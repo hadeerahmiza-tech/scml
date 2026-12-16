@@ -306,6 +306,8 @@ model TemperatureReading {
   method        CaptureMethod
   context       String        @default("CHECK_IN")
   is_fever      Boolean       @default(false)
+  /// below 34.0 or above 42.0 °C, saved anyway after the "check again, call the supervisor" warning
+  out_of_range  Boolean       @default(false)
   taken_at      DateTime      @default(now())
   taken_by      Int?
   device_id     Int?
@@ -444,6 +446,8 @@ model StaffWellnessCheck {
   date       DateTime       @db.Date
   celsius    Decimal?       @db.Decimal(4, 1)
   is_fever   Boolean        @default(false)
+  /// below 34.0 or above 42.0 °C, saved anyway after the warning
+  out_of_range Boolean      @default(false)
   method     CaptureMethod?
   device_id  Int?
   created_at DateTime       @default(now())

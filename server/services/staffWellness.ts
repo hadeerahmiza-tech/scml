@@ -46,23 +46,29 @@ export async function handleStaffTap(opts: { userId: number; method: CaptureMeth
   }
 }
 
-export async function recordStaffTemperature(opts: { checkId: number; celsius: number; method: CaptureMethod }) {
-  if (!(opts.celsius >= 34 && opts.celsius <= 42))
-    throw createError({ statusCode: 400, message: 'Temperature must be between 34.0 and 42.0 °C.' })
+export async function recordStaffTemperature(opts: { checkId: number; celsius: number; method: CaptureMethod; allowOutOfRange?: boolean }) {
+  const { checkCelsius } = await import('./attendance')
+  const out_of_range = checkCelsius(opts.celsius, !!opts.allowOutOfRange)
 
   const threshold = await feverThreshold()
   const is_fever = opts.celsius >= threshold
 
   const check = await prisma.staffWellnessCheck.update({
     where: { id: opts.checkId },
-    data: { celsius: opts.celsius, is_fever, method: opts.method },
+    data: { celsius: opts.celsius, is_fever, out_of_range, method: opts.method },
     include: { user: true },
   })
   const display_name = check.user.nickname || firstName(check.user.full_name)
   // Fever keeps the serious message — no cheerful greeting alongside a warning.
-  const greeting = is_fever ? undefined : await pickGreeting(display_name, opts.celsius)
+  const greeting = is_fever || out_of_range ? undefined : await pickGreeting(display_name, opts.celsius)
 
-  if (is_fever) {
+  if (out_of_range) {
+    await notify(await adminsFor(await centresOfUser(check.user_id)), {
+      title: `Temperature too ${opts.celsius > 42 ? 'high' : 'low'} — ${check.user.full_name}`,
+      body: `${opts.celsius.toFixed(1)} °C recorded, outside 34.0–42.0 °C. Check the temperature again.`,
+      kind: 'URGENT', entity: 'StaffWellnessCheck', entityId: check.id,
+    })
+  } else if (is_fever) {
     await notify(await adminsFor(await centresOfUser(check.user_id)), {
       title: `Fever — ${check.user.full_name}`,
       body: `${opts.celsius.toFixed(1)} °C recorded at check-in.`,

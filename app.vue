@@ -30,5 +30,6 @@ useHead(() => ({
     </NuxtLayout>
     <LanguagePicker v-if="askLanguage" @done="chosen" />
     <CardReaderNotice />
+    <TempRangeWarning />
   </div>
 </template>
