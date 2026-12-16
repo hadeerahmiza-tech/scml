@@ -1,7 +1,7 @@
 <script setup>
 // Its own page rather than the auth layout: the playground fills the screen behind the form.
 definePageMeta({ layout: false })
-const { login } = useAuth()
+const { login, user } = useAuth()
 const route = useRoute()
 const { t } = useLang()
 const { data: publicSettings } = await usePublicSettings()
@@ -22,6 +22,24 @@ function fill(d, go = false) {
   email.value = d.email; password.value = d.password; err.value = ''
   if (go) submit()
 }
+// On the kiosk tablet (the Si Comel Kiosk app), a staff card tapped here opens Check-in
+// under that person's name, without a password, if an admin has approved this tablet.
+const { reader, listenForCards } = useCardReader()
+const { data: tablet } = await useFetch('/api/kiosk/tablet', { default: () => ({ approved: false }) })
+async function cardSignIn(uid) {
+  if (busy.value) return
+  err.value = ''; busy.value = true
+  try {
+    const res = await $fetch('/api/auth/card-login', { method: 'POST', body: { uid } })
+    user.value = res.user
+    await navigateTo('/kiosk')
+  } catch (e) { err.value = e?.data?.message || t('loginPage.couldNotSignIn') }
+  finally { busy.value = false }
+}
+let stopListening = null
+onMounted(() => { stopListening = listenForCards(cardSignIn) })
+onUnmounted(() => stopListening?.())
+
 async function submit() {
   err.value = ''; busy.value = true
   try { await login(email.value, password.value, route.query.next) }
@@ -58,6 +76,11 @@ async function submit() {
             <span class="text-sky-600">{{ t('loginPage.welcome1') }}</span><span class="text-sc-orange-600">{{ t('loginPage.welcome2') }}</span>
           </h1>
           <p class="mt-2 text-[15px] text-sc-n700">{{ t('login.title', { name: publicSettings?.group_name || 'Si Comel' }) }}</p>
+
+          <p v-if="reader.native && tablet?.approved"
+             class="mt-5 rounded-xl bg-sky-50 border border-sky-200 px-4 py-3 text-[14px] text-sky-900">
+            💳 {{ t('loginPage.tapCard') }}
+          </p>
 
           <form class="mt-6 space-y-4" @submit.prevent="submit">
             <div>

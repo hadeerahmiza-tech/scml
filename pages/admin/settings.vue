@@ -34,6 +34,17 @@ async function saveKioskPin(pin) {
   } catch (e) { err.value = e?.data?.message || t('cp.couldNotSave') }
   finally { busy.value = null }
 }
+// Card sign-in: withdraw every tablet's approval at once (a lost tablet, a staff change).
+async function resetTablets() {
+  if (!confirm(t('settings.cardTabletsResetConfirm'))) return
+  err.value = ''; busy.value = 'tablets'
+  try {
+    await $fetch('/api/admin/kiosk-tablets-reset', { method: 'POST' })
+    ok.value = t('settings.cardTabletsResetDone')
+    setTimeout(() => (ok.value = ''), 4000)
+  } catch (e) { err.value = e?.data?.message || t('cp.couldNotSave') }
+  finally { busy.value = null }
+}
 const groupName = ref(""); watchEffect(() => { groupName.value = s.value?.group_name ?? "" })
 
 // Re-entry: the preset reasons staff pick from when a checked-out child comes back.
@@ -165,6 +176,12 @@ function addReason() {
         <button class="sc-btn-primary h-9" :disabled="busy==='kiosk_pin' || !kioskPinValid" @click="saveKioskPin(kioskPin)">{{ t('common.save') }}</button>
         <button v-if="s?.kiosk_pin_set" class="sc-btn-ghost h-9" :disabled="busy==='kiosk_pin'" @click="saveKioskPin('')">{{ t('settings.kioskPinClear') }}</button>
       </div>
+    </section>
+
+    <section v-if="iAmSuper" class="sc-card p-4">
+      <h2 class="font-semibold text-sc-n900 mb-1">{{ t('settings.cardTablets') }}</h2>
+      <p class="sc-hint mb-3">{{ t('settings.cardTabletsHint') }}</p>
+      <button class="sc-btn-secondary h-9" :disabled="busy==='tablets'" @click="resetTablets">{{ t('settings.cardTabletsReset') }}</button>
     </section>
 
     <section class="sc-card p-4">

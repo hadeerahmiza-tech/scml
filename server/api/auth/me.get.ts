@@ -20,7 +20,8 @@ export default defineEventHandler(async (event) => {
   ])
   return {
     ...actor,
-    must_change_pw: u?.must_change_pw ?? false,
+    // A card session opens only Check-in, so it is never sent to change the password.
+    must_change_pw: actor.kiosk ? false : (u?.must_change_pw ?? false),
     language: u?.language ?? null,
     has_children: (u?._count.guardianships ?? 0) > 0,
     brand,

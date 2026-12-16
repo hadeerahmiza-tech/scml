@@ -13,6 +13,7 @@ const props = defineProps({
   cell: { type: Number, default: 96 },       // hex width, point to point
   focused: Boolean,
   busy: Boolean,
+  scale: { type: Number, default: 1 },       // the tablet's zoom, already in `cell`
 })
 const emit = defineEmits(['open', 'quick', 'batch', 'focus'])
 const { t: tt } = useLang()
@@ -20,6 +21,10 @@ const { t: tt } = useLang()
 // Axial neighbours, flat-top. Pixel step is 3/4 of a width across, a full height down.
 const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
 const H = computed(() => props.cell * Math.sqrt(3) / 2)
+// Text and photos follow the zoom. Big or small is decided on the unzoomed cell, so
+// zooming makes everything larger together rather than jumping between two sizes.
+const big = computed(() => props.cell / props.scale > 120)
+const px = (large, small) => Math.round((big.value ? large : small) * props.scale) + 'px'
 
 function ringOf(k) {
   const out = []
@@ -104,13 +109,13 @@ const initials = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map((w) 
                 :aria-label="tt('kiosk.openChild', { name: p.child.nickname })"
                 @click="emit('open', p.child)">
           <ChildAvatar :name="p.child.nickname" :file-id="p.child.photo_file_id"
-                       :size="cell > 120 ? 36 : 26" :ring="p.child.state === 'IN'" />
+                       :size="Math.round((big ? 36 : 26) * scale)" :ring="p.child.state === 'IN'" />
           <span class="mt-0.5 font-semibold truncate max-w-full"
-                :style="{ fontSize: cell > 120 ? '13px' : '11px' }">{{ p.child.nickname }}</span>
+                :style="{ fontSize: px(13, 11) }">{{ p.child.nickname }}</span>
           <span v-if="p.child.temperature" class="tnum"
-                :style="{ fontSize: cell > 120 ? '12px' : '10px' }">{{ p.child.temperature }}°</span>
+                :style="{ fontSize: px(12, 10) }">{{ p.child.temperature }}°</span>
           <span v-if="p.child.allergies" class="truncate max-w-full text-sc-danger-700"
-                :style="{ fontSize: cell > 120 ? '11px' : '9px' }"
+                :style="{ fontSize: px(11, 9) }"
                 :title="p.child.allergies">⚠ {{ p.child.allergies }}</span>
         </button>
       </div>
@@ -126,10 +131,10 @@ const initials = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map((w) 
               }"
               :aria-label="tt('kiosk.focusClass', { name: group.name || tt('kiosk.noClassroom') })"
               @click="emit('focus', focused ? '' : group.key)">
-        <span class="opacity-70" :style="{ fontSize: cell > 120 ? '15px' : '12px' }">♛</span>
+        <span class="opacity-70" :style="{ fontSize: px(15, 12) }">♛</span>
         <span class="font-brand truncate max-w-full"
-              :style="{ fontSize: cell > 120 ? '15px' : '12px' }">{{ group.name || tt('kiosk.noClassroom') }}</span>
-        <span class="tnum font-semibold" :style="{ fontSize: cell > 120 ? '14px' : '11px' }">
+              :style="{ fontSize: px(15, 12) }">{{ group.name || tt('kiosk.noClassroom') }}</span>
+        <span class="tnum font-semibold" :style="{ fontSize: px(14, 11) }">
           {{ arrived }}/{{ group.children.length }}
         </span>
       </button>

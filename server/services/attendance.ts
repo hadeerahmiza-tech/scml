@@ -17,7 +17,9 @@ export { today }
  * home". Long enough that a child playing with the reader after arriving does not raise a
  * pickup request; a child who really leaves sooner is checked out by staff on the board.
  */
-export const DUPLICATE_WINDOW_MS = 30 * 60 * 1000
+// A second tap after this opens check-out ("who is collecting?"); before it, the tap only
+// says "already checked in", so a card held twice at the door does not open check-out.
+export const DUPLICATE_WINDOW_MS = 15 * 60 * 1000
 
 
 export async function feverThreshold() {

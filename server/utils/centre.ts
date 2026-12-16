@@ -52,7 +52,7 @@ async function centresOfMyChildren(userId: number): Promise<number[]> {
   ]))]
 }
 
-async function centresOfStaff(userId: number): Promise<number[]> {
+export async function centresOfStaff(userId: number): Promise<number[]> {
   const rows = await rawPrisma.userCentre.findMany({
     where: { user_id: userId },
     select: { centre_id: true },

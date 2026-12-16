@@ -7,6 +7,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo(to.path === '/' ? '/login' : { path: '/login', query: { next: to.fullPath } })
   if (!user.value) return
 
+  // A card sign-in (a staff card tapped on the kiosk tablet) opens Check-in and nothing
+  // else; leaving Check-in signs it out. The server refuses everything else anyway.
+  if (user.value.kiosk) return to.path === '/kiosk' ? undefined : navigateTo('/kiosk')
+
   // Nobody gets past a starting password.
   if (user.value.must_change_pw && to.path !== '/change-password') return navigateTo('/change-password')
   if (!user.value.must_change_pw && to.path === '/change-password') { /* allow voluntary change */ }

@@ -12,7 +12,11 @@ export function startingPassword(role: string) {
   return STARTING[role] ?? STARTING.TEACHER
 }
 
-export type Actor = { id: number; role: string; full_name: string; email: string }
+/**
+ * `kiosk`: signed in by tapping a staff card on an approved tablet, not with a password.
+ * Such a session opens Check-in and nothing else (server/middleware/session.ts).
+ */
+export type Actor = { id: number; role: string; full_name: string; email: string; kiosk?: boolean }
 
 /**
  * The key sessions are signed with. A placeholder in production would let anyone who
@@ -36,6 +40,22 @@ export function readActor(event: H3Event): Actor | null {
   if (!token) return null
   try {
     return jwt.verify(token, jwtSecret()) as Actor
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A tablet an admin has approved for card sign-in (server/utils/kioskTablet.ts). Signed
+ * with a key of its own, so this token can never pass for a session and back.
+ */
+export function signTablet(payload: object) {
+  return jwt.sign({ ...payload, typ: 'tablet' }, jwtSecret() + ':tablet', { expiresIn: '400d' })
+}
+export function verifyTablet(token: string): any | null {
+  try {
+    const p: any = jwt.verify(token, jwtSecret() + ':tablet')
+    return p?.typ === 'tablet' ? p : null
   } catch {
     return null
   }
