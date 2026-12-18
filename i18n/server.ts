@@ -392,6 +392,28 @@ export const SERVER_MS: [string, string][] = [
   ["Required for TRANSIT children", "Wajib untuk kanak-kanak TRANSIT"],
   ["Capacity must be between 1 and 60", "Kapasiti mesti antara 1 dan 60"],
   ["Duplicate of row {} in this same file", "Pendua baris {1} dalam fail yang sama"],
+  // Overtime (late pickup)
+  ["Late pickup — {}", "Lewat ambil — {1}"],
+  ["Picked up at {}, {} min after closing ({}). Overtime: {}. Charge or waive it.", "Diambil pada {1}, {2} minit selepas waktu tutup ({3}). Lebih masa: {4}. Kenakan caj atau kecualikan."],
+  ["Overtime charge for {}", "Caj lebih masa untuk {1}"],
+  ["Picked up {} min after closing on {}. Overtime: {}. It will be added to your next invoice.", "Diambil {1} minit selepas waktu tutup pada {2}. Lebih masa: {3}. Caj ini akan ditambah ke invois anda yang seterusnya."],
+  ["Overtime charge waived for {}", "Caj lebih masa dikecualikan untuk {1}"],
+  ["The overtime charge of {} for {} has been waived.", "Caj lebih masa sebanyak {1} untuk {2} telah dikecualikan."],
+  ["Overtime — {} ({} min late)", "Lebih masa — {1} (lewat {2} minit)"],
+  ["Enter the closing time as hours and minutes, e.g. 18:30.", "Masukkan waktu tutup dalam jam dan minit, cth. 18:30."],
+  ["Overtime prices must be a list.", "Harga lebih masa mesti dalam bentuk senarai."],
+  ["Minutes late must be a whole number from 1 to 720.", "Minit lewat mesti nombor bulat dari 1 hingga 720."],
+  ["Each overtime price must be more than RM 0 and at most RM {}.", "Setiap harga lebih masa mesti lebih daripada RM 0 dan paling banyak RM {1}."],
+  ["There are two prices for {} minutes late. Keep one.", "Terdapat dua harga untuk lewat {1} minit. Simpan satu sahaja."],
+  ["Keep overtime prices to {} or fewer.", "Hadkan harga lebih masa kepada {1} atau kurang."],
+  ["Add at least one overtime price before switching overtime on.", "Tambah sekurang-kurangnya satu harga lebih masa sebelum menghidupkan lebih masa."],
+  ["Choose which branch these prices are for.", "Pilih cawangan untuk harga ini."],
+  ["Choose to charge or waive.", "Pilih sama ada mengenakan caj atau mengecualikan."],
+  ["That overtime charge was not found.", "Caj lebih masa itu tidak ditemui."],
+  ["That overtime charge is already on an invoice, so it can no longer be changed.", "Caj lebih masa itu sudah dimasukkan ke invois, jadi tidak boleh diubah lagi."],
+  ["Enter an overtime amount more than RM 0 and at most RM 10000.", "Masukkan jumlah lebih masa lebih daripada RM 0 dan paling banyak RM 10000."],
+  ["Someone else has just changed this overtime charge. Reload and check it.", "Orang lain baru sahaja mengubah caj lebih masa ini. Muat semula dan semak."],
+  ["An overtime charge for {} changed while invoices were being created. Preview again.", "Caj lebih masa untuk {1} berubah semasa invois sedang dibuat. Pratonton semula."],
 ]
 
 /** Words the server puts inside a message, translated where they land. */

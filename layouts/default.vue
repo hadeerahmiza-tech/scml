@@ -43,6 +43,7 @@ const nav = computed(() => [
     { to: '/admin/invoices', label: t('nav.invoices'), icon: '▢', show: isAdmin.value },
     { to: '/admin/payments', label: t('nav.payments'), icon: '▥', show: isAdmin.value, badge: b.value.payments },
     { to: '/admin/fees', label: t('nav.feePlans'), icon: '▧', show: isAdmin.value },
+    { to: '/admin/overtime', label: t('nav.overtime'), icon: '◷', show: isAdmin.value, badge: b.value.overtime },
   ]},
   { group: t('nav.system'), items: [
     { to: '/admin/import', label: t('nav.import'), icon: '↥', show: isAdmin.value },

@@ -1,6 +1,7 @@
 import { requireStaff } from '~~/server/utils/auth'
 import { prisma } from '~~/server/utils/prisma'
 import { record, diff } from '~~/server/utils/audit'
+import { assessOvertime } from '~~/server/services/overtime'
 
 /** Correcting a saved time always demands a reason and is always audited. */
 export default defineEventHandler(async (event) => {
@@ -26,5 +27,8 @@ export default defineEventHandler(async (event) => {
     entityId: after.id, entityLabel: before.child.full_name,
     before: d.before, after: d.after, reason: String(reason),
   })
+  // A corrected check-out time may make a pickup late, or no longer late. Only a charge
+  // nobody has decided on yet follows the correction.
+  if (checkOutAt) await assessOvertime(after.id)
   return after
 })

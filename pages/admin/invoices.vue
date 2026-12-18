@@ -64,7 +64,11 @@ async function restoreInvoice(i) {
           <thead><tr><th>{{ t('common.child') }}</th><th>{{ t('inv.feePlan') }}</th><th class="text-right">{{ t('feePlans.colAmount') }}</th><th>{{ t('inv.result') }}</th></tr></thead>
           <tbody>
             <tr v-for="(p,i) in preview" :key="i">
-              <td>{{ p.child }}</td><td class="text-sc-n500">{{ p.plan || '—' }}</td>
+              <td>{{ p.child }}</td>
+              <td class="text-sc-n500">
+                {{ p.plan || (p.overtime_count ? '' : '—') }}
+                <span v-if="p.overtime_count" class="sc-chip-warning ml-1">{{ t('inv.plusOvertime', { n: money(p.overtime) }) }}</span>
+              </td>
               <td class="text-right tnum">{{ p.amount ? money(p.amount) : '—' }}</td>
               <td><span :class="p.status==='will create' ? 'sc-chip-success' : 'sc-chip-neutral'">{{ previewWord[p.status] ? t(previewWord[p.status]) : p.status }}</span></td>
             </tr>

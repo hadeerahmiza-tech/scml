@@ -212,6 +212,7 @@ model Child {
   incidents       IncidentParty[]
   transfers       TransferRequest[]
   fee_plans       FeePlan[]
+  overtime        OvertimeCharge[]
   centre          Centre                @relation(fields: [centre_id], references: [id])
 
   @@index([classroom_id])
@@ -269,6 +270,7 @@ model Attendance {
   child                Child                @relation(fields: [child_id], references: [id], onDelete: Cascade)
   temperatures         TemperatureReading[]
   reentries            AttendanceReentry[]
+  overtime             OvertimeCharge?
   centre               Centre               @relation(fields: [centre_id], references: [id])
 
   @@unique([child_id, date])
@@ -441,18 +443,18 @@ model GreetingMessage {
 /// A lightweight temperature/wellness log for staff, separate from Attendance
 /// (which is child-only). One row per person per day.
 model StaffWellnessCheck {
-  id         Int            @id @default(autoincrement())
-  user_id    Int
-  date       DateTime       @db.Date
-  celsius    Decimal?       @db.Decimal(4, 1)
-  is_fever   Boolean        @default(false)
+  id           Int            @id @default(autoincrement())
+  user_id      Int
+  date         DateTime       @db.Date
+  celsius      Decimal?       @db.Decimal(4, 1)
+  is_fever     Boolean        @default(false)
   /// below 34.0 or above 42.0 °C, saved anyway after the warning
-  out_of_range Boolean      @default(false)
-  method     CaptureMethod?
-  device_id  Int?
-  created_at DateTime       @default(now())
-  updated_at DateTime       @updatedAt
-  user       User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  out_of_range Boolean        @default(false)
+  method       CaptureMethod?
+  device_id    Int?
+  created_at   DateTime       @default(now())
+  updated_at   DateTime       @updatedAt
+  user         User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([user_id, date])
 }
@@ -763,13 +765,14 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id          Int      @id @default(autoincrement())
+  id          Int             @id @default(autoincrement())
   invoice_id  Int
   fee_plan_id Int?
   label       String
-  amount      Decimal  @db.Decimal(10, 2)
-  invoice     Invoice  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
-  fee_plan    FeePlan? @relation(fields: [fee_plan_id], references: [id])
+  amount      Decimal         @db.Decimal(10, 2)
+  invoice     Invoice         @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  fee_plan    FeePlan?        @relation(fields: [fee_plan_id], references: [id])
+  overtime    OvertimeCharge?
 }
 
 model Payment {
@@ -1000,6 +1003,7 @@ model Centre {
   settings       CentreSetting[]
   announcements  AnnouncementCentre[]
   daily_menus    DailyMenu[]
+  overtime       OvertimeCharge[]
   transfers_out  TransferRequest[]    @relation("TransferFrom")
   transfers_in   TransferRequest[]    @relation("TransferTo")
   logo           FileObject?          @relation("CentreLogo", fields: [logo_file_id], references: [id])
@@ -1087,4 +1091,44 @@ model TransferRequest {
 
   @@index([status])
   @@index([child_id])
+}
+
+enum OvertimeStatus {
+  PENDING
+  CHARGED
+  WAIVED
+}
+
+/// A child collected after the branch's closing time. Raised at check-out with the price
+/// the branch's tiers give; an admin then charges it (the amount may be changed) or waives
+/// it. A charge goes onto the child's next generated invoice, which links it here.
+model OvertimeCharge {
+  id              Int            @id @default(autoincrement())
+  centre_id       Int
+  /// one per day: a child checked out late twice in a day (a re-entry) is one charge
+  attendance_id   Int            @unique
+  child_id        Int
+  date            DateTime       @db.Date
+  /// the closing time it was measured from, e.g. "18:30", as the policy stood then
+  closing_time    String
+  checked_out_at  DateTime
+  minutes_late    Int
+  /// what the tiers gave; replaced by what the admin set when charging
+  amount          Decimal        @db.Decimal(10, 2)
+  status          OvertimeStatus @default(PENDING)
+  decided_by      Int?
+  decided_at      DateTime?
+  /// why it was waived, or a note on the charge
+  note            String?        @db.Text
+  /// set once billed; after that the decision cannot change
+  invoice_item_id Int?           @unique
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+  centre          Centre         @relation(fields: [centre_id], references: [id])
+  child           Child          @relation(fields: [child_id], references: [id], onDelete: Cascade)
+  attendance      Attendance     @relation(fields: [attendance_id], references: [id], onDelete: Cascade)
+  invoice_item    InvoiceItem?   @relation(fields: [invoice_item_id], references: [id], onDelete: SetNull)
+
+  @@index([centre_id, status])
+  @@index([child_id, status])
 }

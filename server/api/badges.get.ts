@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
   const memoWhere: any = { status: 'NEW', child: { ...centreWhere(scope) } }
   if (mine) memoWhere.child.classroom_id = { in: mine }
 
-  const [memos, incidents, registrations, transfers, payments, announcements, needTemp] = await Promise.all([
+  const [memos, incidents, registrations, transfers, payments, announcements, needTemp, overtime] = await Promise.all([
     prisma.parentMemo.count({ where: memoWhere }),
     // an incident nobody has acknowledged yet — for a teacher, only ones about their classes
     prisma.incident.count({ where: { deleted_at: null, parties: { some: { acknowledged_at: null } }, ...incidentsOfRooms(mine, actor.id) } }),
@@ -47,6 +47,8 @@ export default defineEventHandler(async (event) => {
     // Only what this admin can actually approve, or the dot never clears.
     isAdmin(actor) ? prisma.announcement.count({ where: { status: 'PENDING', deleted_at: null, ...approvableWhere(scope) } }) : 0,
     prisma.attendance.count({ where: { date: today(), check_in_at: { not: null }, check_out_at: null, temperatures: { none: {} } } }),
+    // Late pickups waiting to be charged or waived (scoped to the admin's branches).
+    isAdmin(actor) ? prisma.overtimeCharge.count({ where: { status: 'PENDING' } }) : 0,
   ])
-  return { memos, incidents, approvals: registrations + transfers, payments, announcements, needTemp }
+  return { memos, incidents, approvals: registrations + transfers, payments, announcements, needTemp, overtime }
 })

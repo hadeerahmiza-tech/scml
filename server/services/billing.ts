@@ -1,5 +1,6 @@
 import { prisma } from '../utils/prisma'
 import { allCentres } from '../utils/prisma.unscoped'
+import { invoiceLabel } from './overtime'
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
@@ -91,6 +92,20 @@ export async function generateInvoices(year: number, month: number, commit: bool
     return s.prefix + pad(s.next++)
   }
 
+  // Overtime an admin has charged and no invoice carries yet, up to the end of this month.
+  // It goes onto the child's next invoice generated, so a late pickup in December is billed
+  // on January's invoice.
+  const periodEnd = new Date(Date.UTC(year, month, 1))
+  const charges = await prisma.overtimeCharge.findMany({
+    where: {
+      status: 'CHARGED', invoice_item_id: null, date: { lt: periodEnd },
+      child_id: { in: children.map((c) => c.id) },
+    },
+    orderBy: { date: 'asc' },
+  })
+  const chargesOf = new Map<number, typeof charges>()
+  for (const c of charges) chargesOf.set(c.child_id, [...(chargesOf.get(c.child_id) || []), c])
+
   const preview: any[] = []
   for (const child of children) {
     if (already.has(child.id)) {
@@ -99,30 +114,55 @@ export async function generateInvoices(year: number, month: number, commit: bool
     }
     const matched = plansForChild(plans, child)
       .filter((p) => p.cycle !== 'ONE_OFF' || !alreadyBilledOneOff.has(`${p.id}:${child.id}`))
-    if (!matched.length) {
+    const ot = chargesOf.get(child.id) || []
+    if (!matched.length && !ot.length) {
       preview.push({ child_id: child.id, child: child.full_name, status: 'no fee plan', amount: null })
       continue
     }
-    const total = matched.reduce((sum, p) => sum + Number(p.amount), 0)
+    const overtime = ot.reduce((sum, c) => sum + Number(c.amount), 0)
+    const total = matched.reduce((sum, p) => sum + Number(p.amount), 0) + overtime
     preview.push({
       child_id: child.id, child: child.full_name, status: 'will create', amount: total,
       plan: matched.map((p) => p.name).join(' + '),
+      overtime: overtime || null, overtime_count: ot.length,
     })
 
     if (commit) {
       const issued = new Date(Date.UTC(year, month - 1, 1))
       const due = new Date(Date.UTC(year, month - 1, 10))
-      await withNumberRetry(async () => prisma.invoice.create({
-        data: {
-          invoice_no: await issueInvoiceNo(child.centre_id), child_id: child.id,
-          centre_id: child.centre_id,
-          period_month: month, period_year: year, issued_on: issued, due_on: due,
-          subtotal: total, total, status: 'UNPAID', created_by: userId,
-          items: { create: matched.map((p) => ({
-            fee_plan_id: p.id, label: `${p.name} — ${MONTHS[month - 1]} ${year}`, amount: p.amount,
-          })) },
-        },
-      }).catch((e) => { if (e?.code === 'P2002') issued_.delete(child.centre_id); throw e }))
+      // The invoice, its overtime lines and the link from each charge to its line are
+      // written together or not at all. The link is claimed only while still empty, so a
+      // charge billed by someone else in the meantime stops this invoice rather than
+      // appearing on two.
+      const db = allCentres('the child, their plans and overtime charges were read through the branch-scoped client above')
+      await withNumberRetry(async () => {
+        const invoice_no = await issueInvoiceNo(child.centre_id)
+        return db.$transaction(async (tx) => {
+          const inv = await tx.invoice.create({
+            data: {
+              invoice_no, child_id: child.id,
+              centre_id: child.centre_id,
+              period_month: month, period_year: year, issued_on: issued, due_on: due,
+              subtotal: total, total, status: 'UNPAID', created_by: userId,
+              items: { create: matched.map((p) => ({
+                fee_plan_id: p.id, label: `${p.name} — ${MONTHS[month - 1]} ${year}`, amount: p.amount,
+              })) },
+            },
+          })
+          for (const c of ot) {
+            const item = await tx.invoiceItem.create({
+              data: { invoice_id: inv.id, label: invoiceLabel(c), amount: c.amount },
+            })
+            const linked = await tx.overtimeCharge.updateMany({
+              where: { id: c.id, status: 'CHARGED', invoice_item_id: null },
+              data: { invoice_item_id: item.id },
+            })
+            if (!linked.count)
+              throw createError({ statusCode: 409, message: `An overtime charge for ${child.full_name} changed while invoices were being created. Preview again.` })
+          }
+          return inv
+        }).catch((e) => { if (e?.code === 'P2002') issued_.delete(child.centre_id); throw e })
+      })
     }
   }
   return preview

@@ -20,7 +20,7 @@ export default {
     import: 'Import', export: 'Eksport', auditLog: 'Log Audit',
     devices: 'Peranti', greetings: 'Ucapan', settings: 'Tetapan', branches: 'Cawangan', dailyMenu: 'Menu Harian',
     today: 'Hari Ini', notes: 'Nota', reports: 'Laporan', news: 'Berita', fees: 'Yuran',
-    myClasses: 'Kelas saya',
+    myClasses: 'Kelas saya', overtime: 'Lebih Masa',
   },
 
   account: {
@@ -202,6 +202,9 @@ export default {
   },
 
   fees: {
+    upcomingTitle: 'Akan dimasukkan ke invois seterusnya',
+    upcomingHint: 'Caj kerana mengambil anak selepas waktu tutup. Belum perlu dibayar: caj ini akan ditambah ke invois anda yang seterusnya.',
+    otLine: 'Diambil {n} minit selepas waktu tutup',
     showFor: 'Papar yuran untuk:',
     allChildren: 'Semua anak',
     owingShown: 'Baki perlu dibayar bagi yang dipaparkan: {amount}',
@@ -425,6 +428,33 @@ export default {
     cycleONE_OFF: 'sekali sahaja',
     deactivate: 'Nyahaktifkan',
     activate: 'Aktifkan',
+  },
+
+  ot: {
+    title: 'Lebih masa (lewat ambil)',
+    hint: 'Kanak-kanak yang diambil selepas waktu tutup disenaraikan di sini. Kenakan caj — ibu bapa akan dimaklumkan dan caj dimasukkan ke invois seterusnya — atau kecualikan.',
+    pricesTitle: 'Waktu tutup dan harga',
+    pricesHint: 'Setiap cawangan menetapkan sendiri. Tahap tertinggi yang dicapai digunakan: dengan 10 minit → RM 10 dan 15 minit → RM 15, kanak-kanak yang diambil lewat 12 minit dikenakan RM 10.',
+    chargeLate: 'Kenakan caj lewat ambil',
+    isOn: 'Hidup — anak yang diambil selepas waktu tutup disenaraikan di bawah untuk anda kenakan caj atau kecualikan.',
+    isOff: 'Mati — lewat ambil tidak disenaraikan dan tidak dikenakan caj.',
+    closingTime: 'Waktu tutup',
+    priceSteps: 'Harga',
+    lateBy: 'Lewat', minOrMore: 'minit atau lebih', minutesLate: 'Minit lewat', amountRm: 'Jumlah (RM)',
+    addStep: 'Tambah harga', noSteps: 'Belum ada harga. Tambah sekurang-kurangnya satu sebelum menghidupkan lebih masa.',
+    examples: 'Contoh:', exampleLine: 'Diambil lewat {n} minit', noCharge: 'tiada caj',
+    lastStepNote: 'Lebih lewat daripada tahap terakhir dikenakan harga tahap terakhir. Anda boleh mengubah jumlah sebelum mengenakan caj.',
+    latePickups: 'Lewat ambil',
+    filterPENDING: 'Perlu keputusan', filterCHARGED: 'Dikenakan caj', filterWAIVED: 'Dikecualikan', filterALL: 'Semua',
+    pickedUp: 'Diambil', late: 'Lewat', closes: 'tutup {time}', by: 'oleh {name}', minutes: '{n} minit',
+    amountFor: 'Jumlah lebih masa untuk {name}',
+    statusPENDING: 'perlu keputusan', statusCHARGED: 'dikenakan caj', statusWAIVED: 'dikecualikan',
+    onInvoice: 'dalam invois {no}', nextInvoice: 'akan dimasukkan ke invois seterusnya',
+    charge: 'Kenakan caj', updateCharge: 'Kemas kini caj', waive: 'Kecualikan',
+    waiveReason: 'Kecualikan lebih masa untuk {name}? Tambah sebab jika mahu (pilihan).',
+    chargedDone: 'Caj dikenakan. Ibu bapa telah dimaklumkan.', waivedDone: 'Dikecualikan.',
+    noneWaiting: 'Tiada lewat ambil yang menunggu keputusan.', none: 'Tiada lewat ambil di sini.',
+    couldNotLoad: 'Harga lebih masa tidak dapat dimuatkan.',
   },
 
   removal: {
@@ -1005,6 +1035,7 @@ export default {
   },
 
   inv: {
+    plusOvertime: '+ lebih masa ({n})',
     willCreate: 'akan dicipta',
     alreadyInvoiced: 'sudah diinvois',
     noFeePlan: 'tiada pelan bayaran',
@@ -1018,7 +1049,7 @@ export default {
     outstanding: 'Tertunggak',
     unpaid: 'Invois belum dibayar',
     generate: 'Jana invois bulanan',
-    generateHint: 'Satu invois bagi setiap kanak-kanak aktif menggunakan pelan bayaran program mereka. Menjalankannya dua kali tidak akan mengebil dua kali — kanak-kanak yang sudah diinvois untuk bulan itu dilangkau.',
+    generateHint: 'Satu invois bagi setiap kanak-kanak aktif menggunakan pelan bayaran program mereka. Menjalankannya dua kali tidak akan mengebil dua kali — kanak-kanak yang sudah diinvois untuk bulan itu dilangkau. Caj lebih masa yang telah dikenakan tetapi belum dibil turut dimasukkan.',
     month: 'Bulan',
     year: 'Tahun',
     createN: 'Cipta {n} invois',

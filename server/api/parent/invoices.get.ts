@@ -17,7 +17,19 @@ export default defineEventHandler(async (event) => {
     await Promise.all(centreIds.map(async (cid) => [cid, await getCentreSettings(cid)] as const)),
   )
 
+  // Overtime the centre has charged that no invoice carries yet: the family was told it
+  // is coming, so it is shown here until it lands on an invoice.
+  const upcoming = await prisma.overtimeCharge.findMany({
+    where: { child_id: { in: kids.map((k) => k!.id) }, status: 'CHARGED', invoice_item_id: null },
+    orderBy: { date: 'asc' },
+    include: { child: { select: { full_name: true, nickname: true } } },
+  })
+
   return {
+    upcoming: upcoming.map((c) => ({
+      id: c.id, child_id: c.child_id, date: c.date, minutes_late: c.minutes_late, amount: Number(c.amount),
+      child: c.child.full_name, child_nickname: c.child.nickname || c.child.full_name.split(' ')[0],
+    })),
     // Kept for the single-branch case the payments screen still reads.
     bank: centreIds.length === 1 ? banks.get(centreIds[0]) : {},
     rows: invoices.map((i) => ({

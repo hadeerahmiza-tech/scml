@@ -6,6 +6,7 @@ import { allCentres } from '../utils/prisma.unscoped'
 // Imported explicitly: Nitro auto-imports server/utils only, not the app-side utils/ dir.
 import { childTopName } from '../../utils/name'
 import { normaliseCardUid } from '../utils/cardUid'
+import { assessOvertime } from './overtime'
 export { today }
 
 /**
@@ -140,6 +141,8 @@ export async function handleScan(opts: {
     },
   })
   if (opts.notifyParents !== false) notifyPickup(child.id, childTopName(child), opts.pickedUpBy).catch(() => {})
+  // Collected after closing: the branch's admins decide whether to charge it.
+  await assessOvertime(out.id)
   return { result: 'CHECK_OUT' as ScanResult, attendance_id: out.id, child: pub(child), display: `Bye ${childTopName(child)}!`.slice(0, 32), led: 'GREEN', beep: 2 }
 }
 

@@ -1,5 +1,5 @@
 <script setup>
-const { t, dateLocale } = useLang()
+const { t, dateLocale, locale } = useLang()
 definePageMeta({ layout: 'family' })
 const { data, refresh } = await useFetch('/api/parent/invoices')
 const money = (n) => 'RM ' + Number(n || 0).toFixed(2)
@@ -17,6 +17,9 @@ const kidsBilled = computed(() => {
   return [...seen].map(([id, name]) => ({ id, name }))
 })
 const shown = computed(() => (data.value?.rows || []).filter((r) => forChild.value === 'all' || r.child_id === forChild.value))
+// Late-pickup charges the centre has set that are not on an invoice yet.
+const upcoming = computed(() => (data.value?.upcoming || []).filter((c) => forChild.value === 'all' || c.child_id === forChild.value))
+const many = computed(() => new Set((data.value?.upcoming || []).map((c) => c.child_id)).size > 1 || kidsBilled.value.length > 1)
 const owing = computed(() => shown.value
   .filter((r) => ['UNPAID', 'OVERDUE', 'PARTIAL'].includes(r.status))
   .reduce((n, r) => n + (r.total - r.paid), 0))
@@ -73,6 +76,21 @@ async function submit() {
       {{ t('fees.owingShown', { amount: money(owing) }) }}
     </p>
 
+    <section v-if="upcoming.length" class="sc-card p-4 border-sc-warning-700" style="border-radius:12px">
+      <h2 class="font-brand text-lg text-sc-ink">{{ t('fees.upcomingTitle') }}</h2>
+      <p class="sc-hint mb-2">{{ t('fees.upcomingHint') }}</p>
+      <ul class="text-[13px] text-sc-n700 divide-y divide-sc-n200">
+        <li v-for="c in upcoming" :key="c.id" class="flex justify-between gap-3 py-1.5">
+          <span>
+            <span v-if="many" class="font-medium text-sc-n900">{{ c.child_nickname }} · </span>
+            {{ new Date(c.date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) }}
+            · {{ t('fees.otLine', { n: c.minutes_late }) }}
+          </span>
+          <span class="tnum font-medium">{{ money(c.amount) }}</span>
+        </li>
+      </ul>
+    </section>
+
     <section class="space-y-3">
       <article v-for="i in shown" :key="i.id" class="sc-card p-4" style="border-radius:12px">
         <div class="flex items-start gap-2 flex-wrap">
@@ -86,7 +104,7 @@ async function submit() {
           </div>
         </div>
         <ul class="text-[13px] text-sc-n700 mt-2 border-t border-sc-n200 pt-2">
-          <li v-for="(it,j) in i.items" :key="j" class="flex justify-between"><span>{{ it.label }}</span><span class="tnum">{{ money(it.amount) }}</span></li>
+          <li v-for="(it,j) in i.items" :key="j" class="flex justify-between"><span>{{ serverText(it.label, locale) }}</span><span class="tnum">{{ money(it.amount) }}</span></li>
         </ul>
 
         <div v-for="p in i.payments" :key="p.id" class="mt-2 text-[13px] rounded-md p-2"

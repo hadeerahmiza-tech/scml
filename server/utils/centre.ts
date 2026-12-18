@@ -18,7 +18,7 @@ export type CentreScope = { kind: 'all' } | { kind: 'some'; ids: number[] }
  */
 export const SCOPED_MODELS = new Set([
   'Child', 'Classroom', 'Attendance', 'Device',
-  'ImportBatch', 'FeePlan', 'Invoice', 'Incident', 'Activity', 'DailyMenu',
+  'ImportBatch', 'FeePlan', 'Invoice', 'Incident', 'Activity', 'DailyMenu', 'OvertimeCharge',
 ])
 
 /** Set explicitly where the branch comes from something other than a signed-in person. */

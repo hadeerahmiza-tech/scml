@@ -10,7 +10,7 @@ export default {
     import: 'Import', export: 'Export', auditLog: 'Audit log',
     devices: 'Devices', greetings: 'Greetings', settings: 'Settings', branches: 'Branches', dailyMenu: 'Daily Menu',
     today: 'Today', notes: 'Notes', reports: 'Reports', news: 'News', fees: 'Fees',
-    myClasses: 'My classes',
+    myClasses: 'My classes', overtime: 'Overtime',
   },
 
   account: {
@@ -190,6 +190,9 @@ export default {
   },
 
   fees: {
+    upcomingTitle: 'Coming on your next invoice',
+    upcomingHint: 'Charges for collecting after closing time. Nothing to pay yet: they will be added to your next invoice.',
+    otLine: 'Collected {n} min after closing',
     showFor: 'Show fees for:',
     allChildren: 'All children',
     owingShown: 'Still to pay for what is shown: {amount}',
@@ -412,6 +415,33 @@ export default {
     cycleONE_OFF: 'one off',
     deactivate: 'Deactivate',
     activate: 'Activate',
+  },
+
+  ot: {
+    title: 'Overtime (late pickup)',
+    hint: 'A child collected after closing time is listed here. Charge it — the parents are told and it goes on their next invoice — or waive it.',
+    pricesTitle: 'Closing time and prices',
+    pricesHint: 'Each branch sets its own. The highest step reached applies: with 10 min → RM 10 and 15 min → RM 15, a child collected 12 minutes late is RM 10.',
+    chargeLate: 'Charge for late pickup',
+    isOn: 'On — a pickup after closing time is listed below for you to charge or waive.',
+    isOff: 'Off — late pickups are not listed or charged.',
+    closingTime: 'Closing time',
+    priceSteps: 'Prices',
+    lateBy: 'Late by', minOrMore: 'min or more', minutesLate: 'Minutes late', amountRm: 'Amount (RM)',
+    addStep: 'Add a price', noSteps: 'No prices yet. Add at least one before switching overtime on.',
+    examples: 'For example:', exampleLine: 'Collected {n} min late', noCharge: 'no charge',
+    lastStepNote: 'Later than the last step is charged the last step’s price. You can change any amount before charging.',
+    latePickups: 'Late pickups',
+    filterPENDING: 'To decide', filterCHARGED: 'Charged', filterWAIVED: 'Waived', filterALL: 'All',
+    pickedUp: 'Picked up', late: 'Late', closes: 'closes {time}', by: 'by {name}', minutes: '{n} min',
+    amountFor: 'Overtime amount for {name}',
+    statusPENDING: 'to decide', statusCHARGED: 'charged', statusWAIVED: 'waived',
+    onInvoice: 'on invoice {no}', nextInvoice: 'goes on the next invoice',
+    charge: 'Charge', updateCharge: 'Update charge', waive: 'Waive',
+    waiveReason: 'Waive the overtime for {name}? Add a reason if you like (optional).',
+    chargedDone: 'Charged. The parents have been told.', waivedDone: 'Waived.',
+    noneWaiting: 'No late pickups waiting for a decision.', none: 'No late pickups here.',
+    couldNotLoad: 'Could not load the overtime prices.',
   },
 
   removal: {
@@ -993,6 +1023,7 @@ export default {
 
   inv: {
     willCreate: 'will create',
+    plusOvertime: '+ overtime ({n})',
     alreadyInvoiced: 'already invoiced',
     noFeePlan: 'no fee plan',
     cancelReason: 'Reason for cancelling {no}? The parent will no longer see this invoice.',
@@ -1005,7 +1036,7 @@ export default {
     outstanding: 'Outstanding',
     unpaid: 'Unpaid invoices',
     generate: 'Generate monthly invoices',
-    generateHint: 'One invoice per active child using the fee plan for their programme. Running it twice never double-bills — children already invoiced for that month are skipped.',
+    generateHint: 'One invoice per active child using the fee plan for their programme. Running it twice never double-bills — children already invoiced for that month are skipped. Overtime you have charged and not yet billed is added too.',
     month: 'Month',
     year: 'Year',
     createN: 'Create {n} invoice(s)',

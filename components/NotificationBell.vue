@@ -8,7 +8,7 @@ async function go(n) {
   open.value = false; refresh()
   if (n.link) navigateTo(n.link)
 }
-const tone = { URGENT: 'sc-chip-danger', PAYMENT: 'sc-chip-warning', MEMO: 'sc-chip-info', NEWS: 'sc-chip-honey', ACTIVITY: 'sc-chip-success', PROGRESS: 'sc-chip-success' }
+const tone = { URGENT: 'sc-chip-danger', PAYMENT: 'sc-chip-warning', OVERTIME: 'sc-chip-warning', MEMO: 'sc-chip-info', NEWS: 'sc-chip-honey', ACTIVITY: 'sc-chip-success', PROGRESS: 'sc-chip-success' }
 // Only while the tab is in view.
 if (import.meta.client) { const t = setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 30000); onUnmounted(() => clearInterval(t)) }
 </script>
