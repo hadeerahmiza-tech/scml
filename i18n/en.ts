@@ -191,6 +191,9 @@ export default {
 
   fees: {
     upcomingTitle: 'Coming on your next invoice',
+    issuedBy: 'Issued by {name}', payTo: 'Pay to {name}',
+    severalBranches: 'Your invoices come from more than one branch. Pay each invoice to the branch that issued it.',
+    noBank: 'This branch has not added its bank details yet. Ask the office how to pay.',
     upcomingHint: 'Charges for collecting after closing time. Nothing to pay yet: they will be added to your next invoice.',
     otLine: 'Collected {n} min after closing',
     showFor: 'Show fees for:',

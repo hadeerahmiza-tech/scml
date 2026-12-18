@@ -203,6 +203,9 @@ export default {
 
   fees: {
     upcomingTitle: 'Akan dimasukkan ke invois seterusnya',
+    issuedBy: 'Dikeluarkan oleh {name}', payTo: 'Bayar kepada {name}',
+    severalBranches: 'Invois anda datang daripada lebih daripada satu cawangan. Bayar setiap invois kepada cawangan yang mengeluarkannya.',
+    noBank: 'Cawangan ini belum menambah butiran bank. Tanya pejabat cara membayar.',
     upcomingHint: 'Caj kerana mengambil anak selepas waktu tutup. Belum perlu dibayar: caj ini akan ditambah ke invois anda yang seterusnya.',
     otLine: 'Diambil {n} minit selepas waktu tutup',
     showFor: 'Papar yuran untuk:',

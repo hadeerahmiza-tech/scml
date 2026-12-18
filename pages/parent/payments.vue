@@ -19,6 +19,15 @@ const kidsBilled = computed(() => {
 const shown = computed(() => (data.value?.rows || []).filter((r) => forChild.value === 'all' || r.child_id === forChild.value))
 // Late-pickup charges the centre has set that are not on an invoice yet.
 const upcoming = computed(() => (data.value?.upcoming || []).filter((c) => forChild.value === 'all' || c.child_id === forChild.value))
+// Each branch collects into its own account, so "how to pay" is per branch: the branches
+// of the invoices still to pay among those shown (or all shown, when everything is paid).
+const branches = computed(() => {
+  const open = shown.value.filter((r) => r.status !== 'PAID')
+  const m = new Map()
+  for (const r of (open.length ? open : shown.value)) if (!m.has(r.centre.id)) m.set(r.centre.id, { ...r.centre, bank: r.bank })
+  return [...m.values()]
+})
+const branchTag = (c) => c.color ? { borderColor: c.color, color: c.color } : {}
 const many = computed(() => new Set((data.value?.upcoming || []).map((c) => c.child_id)).size > 1 || kidsBilled.value.length > 1)
 const owing = computed(() => shown.value
   .filter((r) => ['UNPAID', 'OVERDUE', 'PARTIAL'].includes(r.status))
@@ -51,15 +60,14 @@ async function submit() {
 
     <p v-if="ok" class="sc-card border-sc-success-700 bg-[#E8F5EF] text-sc-success-700 p-3" style="border-radius:12px">✓ {{ ok }}</p>
 
-    <section class="sc-card p-4" style="border-radius:12px">
-      <h2 class="font-brand text-lg text-sc-ink mb-2">{{ t('fees.howToPay') }}</h2>
-      <dl class="text-[14px] space-y-1 [&>div]:gap-3 [&_dd]:text-right [&_dd]:min-w-0 [&_dd]:break-words">
-        <div class="flex justify-between"><dt class="text-sc-n500">{{ t('fees.bank') }}</dt><dd class="font-medium">{{ data?.bank?.bank_name }}</dd></div>
-        <div class="flex justify-between"><dt class="text-sc-n500">{{ t('fees.accountName') }}</dt><dd class="font-medium">{{ data?.bank?.bank_holder }}</dd></div>
-        <div class="flex justify-between"><dt class="text-sc-n500">{{ t('fees.accountNumber') }}</dt><dd class="font-medium tnum">{{ data?.bank?.bank_account }}</dd></div>
-        <div class="flex justify-between"><dt class="text-sc-n500">{{ t('fees.duitnow') }}</dt><dd class="font-medium tnum">{{ data?.bank?.duitnow }}</dd></div>
-      </dl>
-      <p class="sc-hint mt-2">{{ t('fees.payHint') }}</p>
+    <section v-if="branches.length" class="sc-card p-4 space-y-3" style="border-radius:12px">
+      <h2 class="font-brand text-lg text-sc-ink">{{ t('fees.howToPay') }}</h2>
+      <p v-if="branches.length > 1" class="text-[13px] text-sc-n700">{{ t('fees.severalBranches') }}</p>
+      <div v-for="c in branches" :key="c.id" :class="branches.length > 1 && 'border-t border-sc-n200 pt-3'">
+        <h3 class="text-[14px] font-semibold mb-1" :style="c.color ? { color: c.color } : {}">{{ t('fees.payTo', { name: c.name }) }}</h3>
+        <BankDetails :bank="c.bank" />
+      </div>
+      <p class="sc-hint">{{ t('fees.payHint') }}</p>
     </section>
 
     <!-- Filter: all children, or one -->
@@ -96,6 +104,8 @@ async function submit() {
         <div class="flex items-start gap-2 flex-wrap">
           <div>
             <div class="font-semibold text-sc-n900">{{ i.child }}</div>
+            <span class="inline-block mt-0.5 mb-0.5 px-2 py-0.5 rounded-full border text-[11px] font-medium border-sc-n300 text-sc-n700"
+                  :style="branchTag(i.centre)">{{ t('fees.issuedBy', { name: i.centre.name }) }}</span>
             <div class="text-[12px] text-sc-n500">{{ i.invoice_no }} · {{ i.period }} · {{ t('fees.due') }} {{ new Date(i.due_on).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
           </div>
           <div class="ml-auto text-right">
@@ -132,6 +142,10 @@ async function submit() {
       <div class="sc-card sc-modal p-5 w-full max-w-sm space-y-3" style="border-radius:12px">
         <h2 class="font-brand text-xl text-sc-ink">{{ t('fees.tellUs') }}</h2>
         <p class="sc-hint">{{ paying.invoice_no }} — {{ paying.child }}</p>
+        <div class="rounded-md bg-sc-n50 p-3">
+          <h3 class="text-[13px] font-semibold mb-1" :style="paying.centre.color ? { color: paying.centre.color } : {}">{{ t('fees.payTo', { name: paying.centre.name }) }}</h3>
+          <BankDetails :bank="paying.bank" />
+        </div>
         <div><label class="sc-label" for="am">{{ t('fees.amountPaid') }} <RequiredTag /></label><input id="am" v-model="f.amount" required class="sc-input tnum" inputmode="decimal" /></div>
         <div>
           <label class="sc-label" for="me">{{ t('fees.howPaid') }} <RequiredTag /></label>

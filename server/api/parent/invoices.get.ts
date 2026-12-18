@@ -7,7 +7,10 @@ export default defineEventHandler(async (event) => {
   const invoices = await prisma.invoice.findMany({
     where: { child_id: { in: kids.map((k) => k!.id) }, status: { not: 'CANCELLED' } },
     orderBy: { id: 'desc' },
-    include: { child: true, items: true, payments: { orderBy: { id: 'desc' } } },
+    include: {
+      child: true, items: true, payments: { orderBy: { id: 'desc' } },
+      centre: { select: { id: true, name: true, brand_color: true } },
+    },
   })
   // You pay an invoice to the branch that issued it, and each branch collects into its own
   // account — so the details belong to the invoice, not to the family. A parent with a
@@ -36,6 +39,9 @@ export default defineEventHandler(async (event) => {
       id: i.id, invoice_no: i.invoice_no, child: i.child.full_name, child_id: i.child_id,
       child_nickname: i.child.nickname || i.child.full_name.split(' ')[0],
       bank: banks.get(i.centre_id) ?? {},
+      // The branch that issued it: the family pays that branch, whatever branch the app is
+      // coloured for (a family's eldest child decides that).
+      centre: { id: i.centre.id, name: i.centre.name, color: i.centre.brand_color },
       period: `${String(i.period_month).padStart(2, '0')}/${i.period_year}`,
       due_on: i.due_on, total: Number(i.total), paid: Number(i.paid_amount), status: i.status,
       items: i.items.map((it) => ({ label: it.label, amount: Number(it.amount) })),
