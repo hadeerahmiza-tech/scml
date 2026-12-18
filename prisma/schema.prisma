@@ -145,6 +145,7 @@ model Classroom {
   fee_plans       FeePlan[]
   incidents       Incident[]
   transfers_in    TransferRequest[]
+  activity_plans  ActivityPlan[]
   centre          Centre            @relation(fields: [centre_id], references: [id])
 
   @@unique([centre_id, name])
@@ -568,6 +569,7 @@ model Activity {
   domains      ActivityDomain[]
   participants ActivityParticipant[]
   photos       ActivityPhoto[]
+  plan         ActivityPlan?
 
   @@index([date])
   @@index([classroom_id, date])
@@ -1004,6 +1006,7 @@ model Centre {
   announcements  AnnouncementCentre[]
   daily_menus    DailyMenu[]
   overtime       OvertimeCharge[]
+  activity_plans ActivityPlan[]
   transfers_out  TransferRequest[]    @relation("TransferFrom")
   transfers_in   TransferRequest[]    @relation("TransferTo")
   logo           FileObject?          @relation("CentreLogo", fields: [logo_file_id], references: [id])
@@ -1131,4 +1134,53 @@ model OvertimeCharge {
 
   @@index([centre_id, status])
   @@index([child_id, status])
+}
+
+/// The teacher's RPA (Rancangan Pelaksanaan Aktiviti): their own record, for the centre's
+/// files and inspection. Written after an activity, or ahead of it and attached when the
+/// activity is recorded. Staff only — kept off Activity so nothing that reads an activity
+/// for parents can carry it by accident. Once attached, day, date, title, learning area and
+/// how many children come from the activity itself.
+model ActivityPlan {
+  id                Int        @id @default(autoincrement())
+  centre_id         Int
+  /// set once the activity is recorded; an RPA written ahead has none until then
+  activity_id       Int?       @unique
+  /// written ahead: which class, which day, the title and learning areas planned. Once
+  /// recorded, the activity's own are the ones shown.
+  classroom_id      Int?
+  date              DateTime?  @db.Date
+  title             String?
+  domain_ids        Int[]      @default([])
+  /// "Umur", e.g. "6 bulan ke atas"
+  age_group         String?
+  /// "Tema"
+  theme             String?
+  /// "Pengetahuan sedia ada"
+  prior_knowledge   String?    @db.Text
+  /// "Objektif"
+  objectives        String?    @db.Text
+  /// "Senarai bahan"
+  materials         String?    @db.Text
+  /// "Ruang aktiviti"
+  space             String?    @db.Text
+  /// "Langkah-langkah pelaksanaan"
+  steps             String?    @db.Text
+  /// "Pemerhatian" — what the teacher saw, for the class as a whole
+  observation_notes String?    @db.Text
+  /// "Refleksi"
+  reflection        String?    @db.Text
+  created_by        Int?
+  updated_by        Int?
+  /// "Disemak oleh": set by an admin; cleared when the teacher changes the RPA afterwards
+  reviewed_by       Int?
+  reviewed_at       DateTime?
+  created_at        DateTime   @default(now())
+  updated_at        DateTime   @updatedAt
+  activity          Activity?  @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+  classroom         Classroom? @relation(fields: [classroom_id], references: [id])
+  centre            Centre     @relation(fields: [centre_id], references: [id])
+
+  @@index([centre_id, date])
+  @@index([classroom_id, date])
 }

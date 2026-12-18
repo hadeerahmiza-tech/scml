@@ -30,6 +30,7 @@ const nav = computed(() => [
   ]},
   { group: t('nav.learning'), items: [
     { to: '/staff/activities', label: t('nav.activities'), icon: '✎', show: true },
+    { to: '/staff/rpa', label: t('rpa.short'), icon: '▤', show: true },
     { to: '/staff/progress', label: t('nav.progress'), icon: '↗', show: true },
     { to: '/admin/announcements', label: t('nav.newsletter'), icon: '▣', show: true, badge: b.value.announcements },
   ]},

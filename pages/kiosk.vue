@@ -8,7 +8,13 @@ const { data: devices, refresh: refreshDevices } = await useFetch('/api/kiosk/de
 const { data: staffWithCards } = await useFetch('/api/staff/cards')
 // '' is every class; otherwise a classroom id, or 'none' for children not yet placed.
 const focusKey = ref('')
-const { data: boardData, refresh, error: boardError } = await useFetch('/api/staff/board')
+// Taps saved on the tablet while the internet was down (useTapQueue), sent once it is back.
+const { taps: savedTaps, save: saveTap, remove: removeTap, noteServerTime } = useTapQueue()
+const { data: boardData, refresh, error: boardError } = await useFetch('/api/staff/board', {
+  // Each answer tells the tablet the server's time, so a saved tap is stamped correctly
+  // even on a tablet whose own clock is off.
+  onResponse({ response }) { noteServerTime(response.headers.get('date')) },
+})
 // The last board that loaded. A failed refresh (the Wi-Fi drops) empties boardData; the
 // screen keeps showing the children so staff can still check them in by hand meanwhile.
 const board = ref(boardData.value || [])
@@ -92,6 +98,73 @@ let stopListening = null
 onMounted(() => { stopListening = listenForCards(onTap) })
 onUnmounted(() => stopListening?.())
 
+// The tablet itself says when its Wi-Fi drops or returns, sooner than the next refresh.
+const browserOffline = ref(false)
+const offline = computed(() => browserOffline.value || connectionLost.value)
+function wentOffline() { browserOffline.value = true }
+function cameOnline() { browserOffline.value = false; refresh() }
+onMounted(() => {
+  browserOffline.value = navigator.onLine === false
+  window.addEventListener('offline', wentOffline)
+  window.addEventListener('online', cameOnline)
+  sendSavedTaps()
+})
+onUnmounted(() => {
+  window.removeEventListener('offline', wentOffline)
+  window.removeEventListener('online', cameOnline)
+})
+
+/** Whose card this is, from the last board that loaded: the screen can still greet them offline. */
+function nameForCard(uid) {
+  const c = (board.value || []).find((x) => x.nfc_uid === uid)
+  if (c) return c.nickname || c.name
+  return (staffWithCards.value || []).find((x) => x.nfc_uid === uid)?.full_name || ''
+}
+
+/**
+ * No internet: keep the tap on the tablet with the time it was made, and say so. Only if
+ * the tablet cannot keep it either is the child told it did not count.
+ */
+function saveOffline(uid) {
+  const name = nameForCard(uid)
+  if (!saveTap(uid, name)) { warnNotRecorded('offline'); return }
+  say(name ? tt('kiosk.tapSavedName', { name }) : tt('kiosk.tapSaved'))
+}
+
+/**
+ * Send the saved taps, oldest first, once the server answers again. Each goes through the
+ * same tap as a live one, stamped with when it really happened. Staff then take the
+ * temperatures and record collections from the board, as with any tap. A tap the server
+ * refuses (one saved on an earlier day) is dropped and named, so it can be done by hand.
+ */
+let sendingNow = false
+const sendingSaved = ref(false)
+async function sendSavedTaps() {
+  if (sendingNow || !savedTaps.value.length || browserOffline.value) return
+  sendingNow = true; sendingSaved.value = true
+  let sent = 0
+  const refused = []
+  try {
+    for (const tap of [...savedTaps.value]) {
+      try {
+        await $fetch('/api/kiosk/tap', { method: 'POST', body: { uid: tap.uid, at: tap.at } })
+        removeTap(tap.id); sent++
+        connectionLost.value = false
+      } catch (e) {
+        const kind = failureKind(e)
+        if (kind === 'offline') { connectionLost.value = true; break }
+        if (kind === 'signedOut') { signInAgain(); break }
+        removeTap(tap.id); refused.push(tap.name || tt('kiosk.unknownCard'))
+      }
+    }
+  } finally { sendingNow = false; sendingSaved.value = false }
+  if (sent) await refresh()
+  if (refused.length) say(tt('kiosk.savedTapsRefused', { n: refused.length, names: refused.join(', ') }), 'err')
+  else if (sent) say(tt('kiosk.savedTapsSent', { n: sent }))
+}
+// Every refresh that gets through is a sign the connection is back.
+watch(boardData, (v) => { if (v) sendSavedTaps() })
+
 /**
  * Readings still to take after a tap: [{ kind: 'child' | 'staff', id, name, allergies }].
  * A queue, because the next child may tap while the first one's forehead is being read.
@@ -111,6 +184,8 @@ function queueChildTemp(r, name) {
 }
 
 async function onTap(uid) {
+  // The tablet knows it has no network: no point waiting for a request to fail.
+  if (browserOffline.value) { saveOffline(uid); return }
   tapsPending.value++
   try {
     const r = await $fetch('/api/kiosk/tap', { method: 'POST', body: { uid } })
@@ -143,10 +218,11 @@ async function onTap(uid) {
     }
     await refresh()
   } catch (e) {
-    // Never a quiet failure: the child must not walk off thinking they are in.
+    // Never a quiet failure: the child must not walk off thinking they are in. With the
+    // network down the tap is kept and sent later instead.
     const kind = failureKind(e)
+    if (kind === 'offline') { connectionLost.value = true; saveOffline(uid); return }
     warnNotRecorded(kind, e?.data?.message)
-    if (kind === 'offline') connectionLost.value = true
     if (kind === 'signedOut') signInAgain()
   } finally { tapsPending.value-- }
 }
@@ -620,9 +696,6 @@ async function simulate(action, body = {}) {
       </button>
     </div>
 
-    <div v-if="connectionLost" class="bg-sc-danger-700 text-white px-4 sm:px-6 py-3 text-[15px] font-medium border-b border-sc-n200">
-      📡 {{ tt('kiosk.connectionLost') }}
-    </div>
 
     <div v-if="!readerUp && !noDevice" class="bg-sc-honey-100 text-sc-warning-700 px-4 sm:px-6 py-2 text-[13px] border-b border-sc-n200">
       {{ reader.native ? tt('kiosk.tabletReaderDown') : tt('kiosk.readerDown') }}
@@ -631,6 +704,15 @@ async function simulate(action, body = {}) {
 
     <!-- Messages: above every pop-up, at full strength, at the top of the screen -->
     <div class="fixed top-3 inset-x-3 z-[80] flex flex-col items-center gap-2 pointer-events-none">
+      <!-- No internet: stays up until it is back, so nobody thinks taps are going through -->
+      <div v-if="offline" class="rounded-full shadow-lg px-5 py-2.5 bg-sc-warning-700 text-white text-[15px] font-medium text-center max-w-xl"
+           role="status" aria-live="polite">
+        📡 {{ tt('kiosk.offlineSaving') }}
+        <span v-if="savedTaps.length" class="ml-1 inline-block bg-white/25 rounded-full px-2 tnum">{{ tt('kiosk.savedCount', { n: savedTaps.length }) }}</span>
+      </div>
+      <div v-else-if="savedTaps.length" class="rounded-full shadow-lg px-5 py-2.5 bg-white text-sc-n900 text-[14px] font-medium border border-sc-n200" role="status">
+        ⟳ {{ tt(sendingSaved ? 'kiosk.sendingSaved' : 'kiosk.savedWaiting', { n: savedTaps.length }) }}
+      </div>
       <div v-if="tapsPending" class="sc-card shadow-lg px-5 py-3 font-medium text-sc-n900 bg-white" aria-live="polite">
         💳 {{ tt('kiosk.readingCard') }}
       </div>

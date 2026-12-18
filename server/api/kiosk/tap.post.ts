@@ -4,6 +4,7 @@ import { assignmentWaitingAt } from '~~/server/services/nfcAssign'
 import { resolveScope } from '~~/server/utils/centre'
 import { normaliseCardUid } from '~~/server/utils/cardUid'
 import { prisma } from '~~/server/utils/prisma'
+import { today, malaysianDate } from '~~/server/utils/time'
 
 /**
  * Path A on a tablet — a card tapped on the reader plugged into the kiosk tablet.
@@ -23,7 +24,20 @@ export default defineEventHandler(async (event) => {
   const uid = normaliseCardUid(body?.uid)
   if (!uid) throw createError({ statusCode: 400, message: 'No card UID given.' })
 
-  const res: any = await handleScan({ uid, method: 'NFC', userId: actor.id })
+  // A tap the tablet saved while the internet was down, sent now with the time it was
+  // made. Only today's: yesterday's register is closed, and a tap that old is better
+  // recorded by hand than guessed at. A time a little ahead (a tablet clock running fast)
+  // is taken as now.
+  let at: Date | undefined
+  if (body?.at != null) {
+    const ms = Number(body.at)
+    if (!Number.isFinite(ms)) throw createError({ statusCode: 400, message: 'The saved tap time could not be read.' })
+    at = new Date(Math.min(ms, Date.now()))
+    if (+malaysianDate(at) !== +today())
+      throw createError({ statusCode: 400, message: 'This tap was saved on an earlier day, so it was not recorded. Record it by hand if needed.' })
+  }
+
+  const res: any = await handleScan({ uid, method: 'NFC', userId: actor.id, at, queued: !!at })
   // A staff card whose account has gone comes back empty from the wellness service.
   const out = res ?? { result: 'UNKNOWN_CARD', display: 'Card not registered', led: 'RED' }
 
@@ -32,7 +46,10 @@ export default defineEventHandler(async (event) => {
   const scope = await resolveScope(event)
   const centres = scope.kind === 'all' ? null : scope.ids
   await prisma.deviceEvent.create({
-    data: { device_id: null, kind: 'TABLET', uid, result: out.result, payload: { by: actor.id, centres } },
+    data: {
+      device_id: null, kind: 'TABLET', uid, result: out.result,
+      payload: { by: actor.id, centres, ...(at ? { queued: true, tapped_at: at.toISOString() } : {}) },
+    },
   })
 
   // Tell the tablet when an unknown card has just gone to an assignment waiting at this

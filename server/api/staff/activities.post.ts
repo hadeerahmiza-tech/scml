@@ -6,6 +6,7 @@ import { attachPhotos, notifyActivityParents, splitPhotoParts } from '~~/server/
 import { assertPhotosEnabled } from '~~/server/utils/settings'
 import { assertMyClassroom, assertChildrenInMyRooms } from '~~/server/utils/scope'
 import { today } from '~~/server/utils/time'
+import { planForStaff } from '~~/server/services/activityPlan'
 
 /**
  * One entry updates every participating child's parents — and only children who checked
@@ -68,6 +69,16 @@ export default defineEventHandler(async (event) => {
   if (await prisma.child.count({ where: { id: { in: participantIds }, centre_id: { not: centreId } } }))
     throw createError({ statusCode: 400, message: 'Every child in an activity must be at the same branch as its classroom.' })
 
+  // Recorded from an RPA written ahead: it must still be waiting, and at the same branch.
+  const planId = b.planId ? Number(b.planId) : null
+  if (planId) {
+    const { plan } = await planForStaff(actor, planId)
+    if (plan.activity_id)
+      throw createError({ statusCode: 400, message: 'That RPA is already attached to another activity.' })
+    if (plan.centre_id !== centreId)
+      throw createError({ statusCode: 400, message: 'That RPA was written for another branch.' })
+  }
+
   const activity = await prisma.activity.create({
     data: {
       centre_id: centreId,
@@ -93,14 +104,23 @@ export default defineEventHandler(async (event) => {
       throw e
     }
   }
+  // The RPA now belongs to this activity; its day, title and class follow the activity's.
+  // Only one waiting RPA is taken, so two saves at once cannot both claim it.
+  let planLinked = false
+  if (planId) {
+    planLinked = (await prisma.activityPlan.updateMany({
+      where: { id: planId, activity_id: null },
+      data: { activity_id: activity.id, classroom_id: activity.classroom_id, date: activity.date, title: activity.title },
+    })).count === 1
+  }
   // Only the parents of children who took part — never the whole class.
   const notified = await notifyActivityParents(activity, photos, true)
   await record(event, {
     action: 'ACTIVITY_CREATED', entity: 'Activity', entityId: activity.id, entityLabel: activity.title,
-    after: { scope, participants: participantIds.length, photos: photos?.uploaded ?? 0, closeups: photos ? [...photos.closeups.values()].reduce((a, n) => a + n, 0) : 0 },
+    after: { scope, plan: planLinked ? planId : undefined, participants: participantIds.length, photos: photos?.uploaded ?? 0, closeups: photos ? [...photos.closeups.values()].reduce((a, n) => a + n, 0) : 0 },
   })
   return {
-    ok: true, id: activity.id, participants: participantIds.length, notified,
+    ok: true, id: activity.id, participants: participantIds.length, notified, planLinked,
     uploaded: photos?.uploaded ?? 0, tagged: photos?.tagged ?? 0, withheld: photos?.withheld ?? [],
     closeups: photos ? [...photos.closeups.values()].reduce((a, n) => a + n, 0) : 0,
   }

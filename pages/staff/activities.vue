@@ -22,8 +22,28 @@ const busy = ref(false); const err = ref(''); const ok = ref('')
 const f = reactive({
   scope: 'CLASS', classroomId: '', childId: '', date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }),
   title: '', description: '', startTime: '', endTime: '', domainIds: [],
-  participantIds: [], notes: {},
+  participantIds: [], notes: {}, planId: '',
 })
+
+// RPAs written ahead and still waiting for their activity. Choosing one fills in the
+// activity from it, and saving attaches it ("Start from an RPA written ahead").
+const { data: waitingPlans, refresh: refreshPlans } = await useFetch('/api/staff/rpa', { query: { status: 'planned' } })
+const planOptions = computed(() => waitingPlans.value?.plans || [])
+const planLabel = (p) => `${new Date(p.date).toLocaleDateString(dateLocale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' })} · ${p.title}${p.classroom ? ' — ' + p.classroom : ''}`
+function applyPlan() {
+  const p = planOptions.value.find((x) => String(x.id) === String(f.planId))
+  if (!p) return
+  if (f.scope === 'INDIVIDUAL') f.scope = 'CLASS'
+  Object.assign(f, {
+    classroomId: p.classroom_id || f.classroomId, date: String(p.date).slice(0, 10),
+    title: p.title || f.title, domainIds: [...(p.domain_ids || [])],
+  })
+}
+watch(() => f.planId, applyPlan)
+if (route.query.plan) {
+  showForm.value = true
+  if (planOptions.value.some((x) => String(x.id) === String(route.query.plan))) { f.planId = String(route.query.plan); applyPlan() }
+}
 
 // Children in without a temperature are flagged; the teacher can take it right here.
 const noTempIds = ref(new Set())
@@ -216,6 +236,7 @@ async function save() {
     const r = await $fetch('/api/staff/activities', { method: 'POST', body: fd })
 
     ok.value = tt('activities.savedCount', { n: r.participants, p: r.notified })
+      + (r.planLinked ? ' ' + tt('rpa.planAttached') : '')
       + (r.uploaded ? ' ' + tt('act.photosUploaded', { n: r.uploaded }) : '')
       + (r.closeups ? ' ' + tt('act.closeupsUploaded', { n: r.closeups }) : '')
     if (held.length) {
@@ -225,7 +246,8 @@ async function save() {
       held.forEach(([id]) => delete formPhotos.closeups[id])
     }
 
-    Object.assign(f, { title: '', description: '', startTime: '', endTime: '', domainIds: [], notes: {} })
+    Object.assign(f, { title: '', description: '', startTime: '', endTime: '', domainIds: [], notes: {}, planId: '' })
+    if (r.planLinked) refreshPlans()
     formPhotos.files = []; formPhotos.closeups = {}; releaseAll()
     showForm.value = false
     await refresh()
@@ -259,6 +281,14 @@ async function save() {
 
     <!-- entry form: whole class, or one specific child -->
     <section v-if="showForm" class="sc-card p-5 space-y-4">
+      <div v-if="planOptions.length" class="rounded-md border border-sc-n200 bg-sc-n50 p-3">
+        <label class="sc-label" for="fp">📝 {{ tt('rpa.fromPlan') }}</label>
+        <select id="fp" v-model="f.planId" class="sc-input">
+          <option value="">{{ tt('rpa.fromPlanNone') }}</option>
+          <option v-for="p in planOptions" :key="p.id" :value="String(p.id)">{{ planLabel(p) }}</option>
+        </select>
+        <p class="sc-hint mt-1">{{ tt('rpa.fromPlanHint') }}</p>
+      </div>
       <div>
         <span class="sc-label">{{ tt('activities.whoFor') }}</span>
         <div class="flex gap-2 flex-wrap">
@@ -431,6 +461,13 @@ async function save() {
             <div class="tnum">{{ new Date(a.date).toLocaleDateString(dateLocale, { timeZone:'Asia/Kuala_Lumpur' }) }}</div>
             <div v-if="a.start_time" class="tnum">{{ a.start_time }}–{{ a.end_time }}</div>
             <div class="mt-1">{{ tt('teacher.nChildren', { n: a.participants.length }) }}</div>
+            <!-- The teacher's RPA: staff only, never shown to parents -->
+            <NuxtLink :to="`/staff/rpa/${a.id}`" class="inline-flex items-center gap-1.5 mt-2 sc-btn-secondary h-8 px-3 text-[12px]">
+              📝 {{ tt('rpa.short') }}
+              <span :class="a.rpa === 'REVIEWED' ? 'sc-chip-success' : a.rpa === 'WRITTEN' ? 'sc-chip-warning' : 'sc-chip-neutral'">
+                {{ tt('rpa.state.' + (a.rpa || 'NONE')) }}
+              </span>
+            </NuxtLink>
           </div>
         </div>
         <div class="mt-3 pt-2 border-t border-sc-n200">

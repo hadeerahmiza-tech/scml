@@ -1,5 +1,5 @@
 import { prisma } from '../utils/prisma'
-import { today } from '../utils/time'
+import { today, malaysianDate } from '../utils/time'
 import { notify, parentsForChild, adminsFor } from './notify'
 import { reentryPolicy } from '../utils/settings'
 import { allCentres } from '../utils/prisma.unscoped'
@@ -58,7 +58,16 @@ export async function handleScan(opts: {
   pickedUpBy?: string | null
   /** false when the caller tells the parents itself (a child sent home with a fever) */
   notifyParents?: boolean
+  /**
+   * When the card was really tapped, for a tap the kiosk saved while the internet was down
+   * and sends now. Arrival, going-home and coming-back requests take this time, not the
+   * moment it arrived. Recording who collected a child is always now: staff do that.
+   */
+  at?: Date
+  /** The tap was saved offline and sent later (marks the check-in `was_queued`). */
+  queued?: boolean
 }) {
+  const tappedAt = opts.at ?? new Date()
   let child: any = null
   if (opts.childId) {
     child = await prisma.child.findUnique({ where: { id: opts.childId }, include: { classroom: true } })
@@ -78,7 +87,7 @@ export async function handleScan(opts: {
 
   if (!child) return { result: 'UNKNOWN_CARD' as ScanResult, display: 'Card not registered', led: 'RED' }
 
-  const date = today()
+  const date = opts.at ? malaysianDate(opts.at) : today()
   let att = await prisma.attendance.findUnique({ where: { child_id_date: { child_id: child.id, date } } })
 
   // --- check in ---
@@ -86,10 +95,10 @@ export async function handleScan(opts: {
     att = att
       ? await prisma.attendance.update({
           where: { id: att.id },
-          data: { check_in_at: new Date(), check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null, absent_reason: null },
+          data: { check_in_at: tappedAt, check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null, absent_reason: null, was_queued: !!opts.queued },
         })
       : await prisma.attendance.create({
-          data: { child_id: child.id, centre_id: child.centre_id, date, check_in_at: new Date(), check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null },
+          data: { child_id: child.id, centre_id: child.centre_id, date, check_in_at: tappedAt, check_in_method: opts.method, check_in_by: opts.userId ?? null, check_in_device: opts.deviceId ?? null, was_queued: !!opts.queued },
         }).catch(async (e) => {
           // Two check-ins for the same child at the same moment (a double tap, two
           // tablets): the first wins and this one reads the row it made.
@@ -108,14 +117,14 @@ export async function handleScan(opts: {
   // ALREADY_OUT so the reader's firmware needs no change.
   if (att.check_out_at) {
     if (opts.method !== 'MANUAL' && (await reentryPolicy()).enabled) {
-      await prisma.attendance.update({ where: { id: att.id }, data: { reentry_requested_at: new Date() } })
+      await prisma.attendance.update({ where: { id: att.id }, data: { reentry_requested_at: tappedAt } })
       return { result: 'ALREADY_OUT' as ScanResult, attendance_id: att.id, child: pub(child), display: 'See a teacher to come back in', led: 'YELLOW', beep: 1 }
     }
     return { result: 'ALREADY_OUT' as ScanResult, attendance_id: att.id, child: pub(child), display: 'Already checked out', led: 'RED' }
   }
 
   // --- duplicate tap guard applies to the device path only ---
-  const since = Date.now() - +att.check_in_at
+  const since = +tappedAt - +att.check_in_at
   if (opts.method !== 'MANUAL' && since < DUPLICATE_WINDOW_MS) {
     // A temperature skipped at the door ("Later") is asked for again by the next tap.
     const needs_temp = !(await prisma.temperatureReading.count({ where: { attendance_id: att.id } }))
@@ -124,7 +133,7 @@ export async function handleScan(opts: {
 
   // --- going home: nobody leaves until staff record who is collecting them ---
   if (!opts.pickedUpBy) {
-    const req = await prisma.attendance.update({ where: { id: att.id }, data: { pickup_requested_at: new Date() } })
+    const req = await prisma.attendance.update({ where: { id: att.id }, data: { pickup_requested_at: tappedAt } })
     return {
       result: 'PENDING_PICKUP' as ScanResult, attendance_id: req.id, child: pub(child),
       display: 'Who is collecting?', led: 'YELLOW', beep: 1,

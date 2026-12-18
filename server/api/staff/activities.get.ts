@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
       domains: { include: { domain: true } },
       participants: { include: { child: true } },
       photos: true,
+      plan: { select: { reviewed_at: true } },
     },
   })
   return acts.map((a) => ({
@@ -29,5 +30,7 @@ export default defineEventHandler(async (event) => {
     photos: a.photos.filter((ph) => !ph.child_id).map((ph) => ({ id: ph.id, file_id: ph.file_id })),
     // Close-ups sit under the child they are of, not in the group strip.
     closeups: a.photos.filter((ph) => ph.child_id).map((ph) => ({ id: ph.id, file_id: ph.file_id, child_id: ph.child_id })),
+    // The teacher's RPA: none yet, written, or written and reviewed.
+    rpa: a.plan ? (a.plan.reviewed_at ? 'REVIEWED' : 'WRITTEN') : null,
   }))
 })
