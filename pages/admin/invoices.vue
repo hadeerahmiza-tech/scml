@@ -1,22 +1,37 @@
 <script setup>
-const { t, dateLocale } = useLang()
+const { t, dateLocale, locale } = useLang()
 definePageMeta({ title: 'nav.invoices' })
 const status = ref('')
 const { data, refresh } = await useFetch('/api/admin/invoices', { query: { status } })
 const money = (n) => 'RM ' + Number(n||0).toLocaleString(dateLocale.value,{minimumFractionDigits:2,maximumFractionDigits:2})
 const now = new Date()
 const g = reactive({ year: now.getFullYear(), month: now.getMonth()+1 })
-const preview = ref(null); const busy = ref(false)
+const preview = ref(null); const busy = ref(false); const genErr = ref(''); const genOk = ref('')
 // The preview's result words come from the server; shown in the viewer's language.
-const previewWord = { 'will create': 'inv.willCreate', 'already invoiced': 'inv.alreadyInvoiced', 'no fee plan': 'inv.noFeePlan' }
+const previewWord = { 'will create': 'inv.willCreate', 'already invoiced': 'inv.alreadyInvoiced', 'no fee plan': 'inv.noFeePlan', created: 'inv.created', failed: 'inv.failed' }
+const resultChip = { 'will create': 'sc-chip-success', created: 'sc-chip-success', failed: 'sc-chip-danger' }
+// After creating, the list stays up showing what happened to each child.
+const done = ref(false)
 const chip = { PAID:'sc-chip-success', UNPAID:'sc-chip-warning', OVERDUE:'sc-chip-danger', PARTIAL:'sc-chip-warning', CANCELLED:'sc-chip-neutral', DRAFT:'sc-chip-neutral' }
+// Why nothing can be created, so an empty "Create 0" never leaves the admin guessing.
+const willCreate = computed(() => (preview.value || []).filter((p) => p.status === 'will create').length)
+const failed = computed(() => (preview.value || []).filter((p) => p.status === 'failed').length)
+const noPlan = computed(() => (preview.value || []).filter((p) => p.status === 'no fee plan').length)
+const already = computed(() => (preview.value || []).filter((p) => p.status === 'already invoiced').length)
 async function run(commit) {
-  busy.value = true
+  busy.value = true; genErr.value = ''; genOk.value = ''; done.value = false
   try {
     const r = await $fetch('/api/admin/invoices-generate', { method:'POST', body:{ ...g, commit } })
     preview.value = r.preview
-    if (commit) { preview.value = null; await refresh() }
-  } finally { busy.value = false }
+    if (commit) {
+      done.value = true
+      const made = r.preview.filter((p) => p.status === 'created').length
+      if (made) genOk.value = t('inv.createdN', { n: made })
+      if (failed.value) genErr.value = t('inv.failedN', { n: failed.value })
+      await refresh()
+    }
+  } catch (e) { genErr.value = e?.data?.message || t('inv.couldNotGenerate') }
+  finally { busy.value = false }
 }
 
 const cancelBusy = ref(null)
@@ -55,9 +70,20 @@ async function restoreInvoice(i) {
         <div><label class="sc-label" for="mo">{{ t('inv.month') }}</label><input id="mo" v-model="g.month" type="number" min="1" max="12" class="sc-input w-24 tnum" /></div>
         <div><label class="sc-label" for="yr">{{ t('inv.year') }}</label><input id="yr" v-model="g.year" type="number" class="sc-input w-28 tnum" /></div>
         <button class="sc-btn-secondary" :disabled="busy" @click="run(false)">{{ t('centres.preview') }}</button>
-        <button v-if="preview" class="sc-btn-primary" :disabled="busy" @click="run(true)">
-          {{ t('inv.createN', { n: preview.filter(p=>p.status==='will create').length }) }}
+        <button v-if="preview && willCreate" class="sc-btn-primary" :disabled="busy" @click="run(true)">
+          {{ t('inv.createN', { n: willCreate }) }}
         </button>
+      </div>
+      <p v-if="genErr" class="mt-3 text-[13px] text-sc-danger-700">⚠ {{ genErr }}</p>
+      <p v-if="genOk" class="mt-3 text-[13px] text-sc-success-700">✓ {{ genOk }}</p>
+      <div v-if="preview && !willCreate && !done" class="mt-3 text-[13px] rounded-md bg-sc-honey-100 text-sc-n900 p-3 space-y-1">
+        <p class="font-medium">{{ t('inv.nothingToCreate') }}</p>
+        <p v-if="!preview.length">{{ t('inv.noActiveChildren') }}</p>
+        <p v-if="noPlan">
+          {{ t('inv.noPlanCount', { n: noPlan }) }}
+          <NuxtLink to="/admin/fees" class="text-sc-orange-700 underline">{{ t('nav.feePlans') }}</NuxtLink>
+        </p>
+        <p v-if="already">{{ t('inv.alreadyCount', { n: already }) }}</p>
       </div>
       <div v-if="preview" class="mt-3 max-h-56 overflow-y-auto border border-sc-n200 rounded-md">
         <table class="sc-table">
@@ -70,7 +96,10 @@ async function restoreInvoice(i) {
                 <span v-if="p.overtime_count" class="sc-chip-warning ml-1">{{ t('inv.plusOvertime', { n: money(p.overtime) }) }}</span>
               </td>
               <td class="text-right tnum">{{ p.amount ? money(p.amount) : '—' }}</td>
-              <td><span :class="p.status==='will create' ? 'sc-chip-success' : 'sc-chip-neutral'">{{ previewWord[p.status] ? t(previewWord[p.status]) : p.status }}</span></td>
+              <td>
+                <span :class="resultChip[p.status] || 'sc-chip-neutral'">{{ previewWord[p.status] ? t(previewWord[p.status]) : p.status }}</span>
+                <div v-if="p.error" class="text-[12px] text-sc-danger-700 mt-0.5">{{ serverText(p.error, locale) }}</div>
+              </td>
             </tr>
           </tbody>
         </table>

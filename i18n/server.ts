@@ -392,6 +392,8 @@ export const SERVER_MS: [string, string][] = [
   ["Required for TRANSIT children", "Wajib untuk kanak-kanak TRANSIT"],
   ["Capacity must be between 1 and 60", "Kapasiti mesti antara 1 dan 60"],
   ["Duplicate of row {} in this same file", "Pendua baris {1} dalam fail yang sama"],
+  ["This child already has an invoice for this month.", "Kanak-kanak ini sudah mempunyai invois untuk bulan ini."],
+  ["This invoice could not be created.", "Invois ini tidak dapat dicipta."],
   // Overtime (late pickup)
   ["Late pickup — {}", "Lewat ambil — {1}"],
   ["Picked up at {}, {} min after closing ({}). Overtime: {}. Charge or waive it.", "Diambil pada {1}, {2} minit selepas waktu tutup ({3}). Lebih masa: {4}. Kenakan caj atau kecualikan."],

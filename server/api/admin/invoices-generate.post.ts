@@ -9,7 +9,10 @@ export default defineEventHandler(async (event) => {
   const preview = await generateInvoices(y, m, !!commit, actor.id)
   if (commit) await record(event, {
     action: 'INVOICE_GENERATED', entity: 'Invoice', entityLabel: `${m}/${y}`,
-    after: { created: preview.filter((p) => p.status === 'will create').length },
+    after: {
+      created: preview.filter((p) => p.status === 'created').length,
+      failed: preview.filter((p) => p.status === 'failed').length,
+    },
   })
   return { year: y, month: m, committed: !!commit, preview }
 })

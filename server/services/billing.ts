@@ -66,7 +66,14 @@ export async function generateInvoices(year: number, month: number, commit: bool
     where: { status: 'ACTIVE', deleted_at: null }, include: { classroom: true },
   })
   const plans = await prisma.feePlan.findMany({ where: { is_active: true } })
-  const existing = await prisma.invoice.findMany({ where: { period_year: year, period_month: month } })
+  // A child has one invoice a month whichever branch issued it — the database holds to that.
+  // Read across branches: a child who moved here may already have been billed for this
+  // month by the branch they left, which the branch-scoped client would not show, and
+  // creating a second would be refused.
+  const existing = await allCentres('one invoice per child per month, whichever branch issued it').invoice.findMany({
+    where: { period_year: year, period_month: month, child_id: { in: children.map((c) => c.id) } },
+    select: { child_id: true },
+  })
   const already = new Set(existing.map((i) => i.child_id))
 
   // A ONE_OFF plan must only ever bill a child once, regardless of which month generation runs in.
@@ -128,42 +135,65 @@ export async function generateInvoices(year: number, month: number, commit: bool
     })
 
     if (commit) {
-      const issued = new Date(Date.UTC(year, month - 1, 1))
-      const due = new Date(Date.UTC(year, month - 1, 10))
-      // The invoice, its overtime lines and the link from each charge to its line are
-      // written together or not at all. The link is claimed only while still empty, so a
-      // charge billed by someone else in the meantime stops this invoice rather than
-      // appearing on two.
-      const db = allCentres('the child, their plans and overtime charges were read through the branch-scoped client above')
-      await withNumberRetry(async () => {
-        const invoice_no = await issueInvoiceNo(child.centre_id)
-        return db.$transaction(async (tx) => {
-          const inv = await tx.invoice.create({
-            data: {
-              invoice_no, child_id: child.id,
-              centre_id: child.centre_id,
-              period_month: month, period_year: year, issued_on: issued, due_on: due,
-              subtotal: total, total, status: 'UNPAID', created_by: userId,
-              items: { create: matched.map((p) => ({
-                fee_plan_id: p.id, label: `${p.name} — ${MONTHS[month - 1]} ${year}`, amount: p.amount,
-              })) },
-            },
-          })
-          for (const c of ot) {
-            const item = await tx.invoiceItem.create({
-              data: { invoice_id: inv.id, label: invoiceLabel(c), amount: c.amount },
-            })
-            const linked = await tx.overtimeCharge.updateMany({
-              where: { id: c.id, status: 'CHARGED', invoice_item_id: null },
-              data: { invoice_item_id: item.id },
-            })
-            if (!linked.count)
-              throw createError({ statusCode: 409, message: `An overtime charge for ${child.full_name} changed while invoices were being created. Preview again.` })
-          }
-          return inv
-        }).catch((e) => { if (e?.code === 'P2002') issued_.delete(child.centre_id); throw e })
-      })
+      // One child's failure is reported on their row and the rest carry on, so a single
+      // problem never leaves the whole branch unbilled with nothing said.
+      const row = preview[preview.length - 1]
+      try {
+        await createInvoice(child, matched, ot, total)
+        row.status = 'created'
+      } catch (e: any) {
+        row.status = 'failed'
+        row.error = e?.code === 'P2002' && String(e?.meta?.target ?? '').includes('child_id')
+          ? 'This child already has an invoice for this month.'
+          : (e?.statusCode && e?.message) || 'This invoice could not be created.'
+        console.error('[billing] invoice for child', child.id, 'failed', e)
+      }
     }
+  }
+
+  async function createInvoice(child: any, matched: any[], ot: any[], total: number) {
+    const issued = new Date(Date.UTC(year, month - 1, 1))
+    const due = new Date(Date.UTC(year, month - 1, 10))
+    const data = (invoice_no: string) => ({
+      invoice_no, child_id: child.id,
+      centre_id: child.centre_id,
+      period_month: month, period_year: year, issued_on: issued, due_on: due,
+      subtotal: total, total, status: 'UNPAID' as const, created_by: userId,
+      items: { create: matched.map((p) => ({
+        fee_plan_id: p.id, label: `${p.name} — ${MONTHS[month - 1]} ${year}`, amount: p.amount,
+      })) },
+    })
+    const dropCounter = (e: any) => { if (e?.code === 'P2002') issued_.delete(child.centre_id); throw e }
+
+    // No overtime: a single write, as invoices have always been made.
+    if (!ot.length) {
+      return withNumberRetry(async () =>
+        prisma.invoice.create({ data: data(await issueInvoiceNo(child.centre_id)) }).catch(dropCounter))
+    }
+
+    // With overtime: the invoice, its overtime lines and the link from each charge to its
+    // line are written together or not at all. The link is claimed only while still empty,
+    // so a charge billed by someone else in the meantime stops this invoice rather than
+    // appearing on two.
+    const db = allCentres('the child, their plans and overtime charges were read through the branch-scoped client above')
+    return withNumberRetry(async () => {
+      const invoice_no = await issueInvoiceNo(child.centre_id)
+      return db.$transaction(async (tx) => {
+        const inv = await tx.invoice.create({ data: data(invoice_no) })
+        for (const c of ot) {
+          const item = await tx.invoiceItem.create({
+            data: { invoice_id: inv.id, label: invoiceLabel(c), amount: c.amount },
+          })
+          const linked = await tx.overtimeCharge.updateMany({
+            where: { id: c.id, status: 'CHARGED', invoice_item_id: null },
+            data: { invoice_item_id: item.id },
+          })
+          if (!linked.count)
+            throw createError({ statusCode: 409, message: `An overtime charge for ${child.full_name} changed while invoices were being created. Preview again.` })
+        }
+        return inv
+      }).catch(dropCounter)
+    })
   }
   return preview
 }
